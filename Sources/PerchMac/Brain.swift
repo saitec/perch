@@ -94,6 +94,13 @@ public final class Brain {
             job.claude.ask(notes + words)
         }
     }
+    /// News of Perch's own, on the island like a finished job.
+    func tell(_ about: String, _ words: String) {
+        let turn = Turn(ask: about, answer: words, state: .done)
+        turns.append(turn)
+        unseen.insert(turn.id)
+        landed += 1
+    }
     private func begin(_ turn: Turn) {
         turns.append(turn)
         shown = turn.id

@@ -126,6 +126,14 @@ public struct Invite: Codable, Equatable, Sendable {
         Invite(device: UUID().uuidString, key: SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }, mac: mac, port: port, hosts: hosts, site: site, room: room)
     }
 
+    /// A web app's address, cleaned up. Only https, so nobody on the way can change the page
+    /// or hear the Mac's secret. This computer itself is the one exception, for the checks.
+    public static func site(_ words: String) -> String? {
+        guard let link = URL(string: words.trimmingCharacters(in: .whitespacesAndNewlines)), let host = link.host()?.lowercased(), !host.isEmpty, link.user() == nil else { return nil }
+        guard link.scheme == "https" || (link.scheme == "http" && ["127.0.0.1", "localhost"].contains(host)) else { return nil }
+        return "\(link.scheme!)://\(host)\(link.port.map { ":\($0)" } ?? "")"
+    }
+
     /// With a site, any camera opens the web app and the iPhone app reads the same code.
     /// The key stands behind the #, which browsers never send anywhere.
     public var link: URL {
@@ -138,16 +146,15 @@ public struct Invite: Codable, Equatable, Sendable {
         return URL(string: site.map { "\($0)/#\(facts)" } ?? "perch://pair?\(facts)")!
     }
     public init?(link: URL) {
-        let isOurs = link.scheme == "perch" && link.host() == "pair", isWeb = ["https", "http"].contains(link.scheme)
-        guard isOurs || isWeb, let facts = isOurs ? link.query(percentEncoded: true) : link.fragment(percentEncoded: true) else { return nil }
+        let isOurs = link.scheme == "perch" && link.host() == "pair", web = Self.site(link.absoluteString)
+        guard isOurs || web != nil, let facts = isOurs ? link.query(percentEncoded: true) : link.fragment(percentEncoded: true) else { return nil }
         var parts = URLComponents()
         parts.percentEncodedQuery = facts
         let value = { (name: String) in parts.queryItems?.first { $0.name == name }?.value }
         guard let device = value("d"), UUID(uuidString: device) != nil, let mac = value("m"), let port = value("p").flatMap(UInt16.init),
               let key = value("k").flatMap({ Data(base64Encoded: $0.replacing("-", with: "+").replacing("_", with: "/")) }), key.count == 32 else { return nil }
         let room = value("r").flatMap { $0.count == 64 && $0.allSatisfy(\.isHexDigit) ? $0 : nil }
-        var site: String?
-        if isWeb, room != nil, let host = link.host() { site = "\(link.scheme!)://\(host)\(link.port.map { ":\($0)" } ?? "")" }
+        let site = room == nil ? nil : web
         self.init(device: device, key: key, mac: mac, port: port, hosts: (value("h") ?? "").split(separator: ",").map(String.init), site: site, room: site == nil ? nil : room)
     }
 }

@@ -8,6 +8,7 @@
 #    ./build.sh dmg        and makes the installer, build/Perch.dmg
 #    ./build.sh check      runs the checks
 #    ./build.sh pictures   redraws docs/pictures
+#    ./build.sh film       draws the Mac's moving parts for Site/film
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -22,6 +23,7 @@ build() { swift build -c release --build-system native "$@"; }
 case "${1:-}" in
   check) build --product perch-check; exec "$(build --show-bin-path)/perch-check" ;;
   pictures) build --product perch-pictures; exec "$(build --show-bin-path)/perch-pictures" "${2:-docs/pictures}" ;;
+  film) build --product perch-pictures; exec "$(build --show-bin-path)/perch-pictures" "${2:-build/film}" film ;;
 esac
 
 build --product Perch

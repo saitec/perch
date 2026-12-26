@@ -21,7 +21,7 @@ export default {
     const secret = request.headers.get('Authorization')?.replace(/^Bearer /, '')
     if (secret && hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret))) !== room) return new Response('Not your room.', { status: 403 })
     const origin = request.headers.get('Origin')
-    if (!secret && origin && new URL(origin).host !== url.host) return new Response('Not from here.', { status: 403 })
+    if (!secret && origin && origin !== url.origin) return new Response('Not from here.', { status: 403 })
     const clean = new Request(`https://room/${secret ? 'mac' : 'guest'}`, { headers: { Upgrade: 'websocket' } })
     return env.ROOMS.get(env.ROOMS.idFromName(room)).fetch(clean)
   },
