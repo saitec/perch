@@ -86,8 +86,8 @@ struct Desk<Content: View>: View {
     }
     let work = brain { $0.turns = [Turn(ask: busy.ask, step: busy.step, state: .working, trail: ["terminal.fill"])] }
     let ask = Card(title: "Send the PDF?", detail: "To Ada, in Mail: Screenshots.pdf, 12 pages", from: "Mail")
-    let ready = Turn(ask: busy.ask, answer: "Your PDF is ready\n\n12 pages, in Screenshots.pdf.", state: .done, files: [paper.path], mess: Mess(windows: 2, files: 1))
-    let tidied = Turn(ask: busy.ask, answer: "Your PDF is ready\n\n12 pages, in Screenshots.pdf.", state: .done, files: [paper.path], mess: Mess(files: 1))
+    let ready = Turn(ask: busy.ask, answer: "Sent to Ada\n\n12 pages, in Screenshots.pdf.", state: .done, files: [paper.path], mess: Mess(windows: 2, files: 1))
+    let tidied = Turn(ask: busy.ask, answer: "Sent to Ada\n\n12 pages, in Screenshots.pdf.", state: .done, files: [paper.path], mess: Mess(files: 1))
     let smooth = { (x: Double) in x * x * (3 - 2 * x) }
     light("run", 36, work) { (2 + $0 / 30, smooth(($0 + 1) / 36)) }
     light("glow", 90, work) { (3.2 + $0 / 15, 1) }
