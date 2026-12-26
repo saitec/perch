@@ -19,53 +19,110 @@ public final class Brain {
     /// A short word about something that just happened, like a phone connecting.
     public package(set) var notice: String?
 
-    @ObservationIgnored let claude = Claude()
+    /// The turn the island shows. Nil is home.
+    public package(set) var shown: UUID?
+    /// Finished while nobody was looking.
+    public package(set) var unseen: Set<UUID> = []
+    /// Goes up when a job finishes, so the island can open with the result.
+    public private(set) var landed = 0
+
+    @ObservationIgnored private var jobs: [UUID: Job] = [:]
     @ObservationIgnored private var answers: [UUID: (Reply) -> Void] = [:]
-    @ObservationIgnored private var working: Task<Void, Never>?
-    /// What was already allowed during this one request.
-    @ObservationIgnored private var allowed: Set<String> = []
-    @ObservationIgnored private var view = CGSize.zero
+    @ObservationIgnored private var acting: [UUID: Task<Void, Never>] = [:]
+    @ObservationIgnored private var awake: NSObjectProtocol?
     @ObservationIgnored private var reading: Task<Void, Never>?
     @ObservationIgnored private var forgetting: Task<Void, Never>?
 
-    public init() { claude.tell = { [weak self] in self?.hear($0) } }
+    /// One worker and what it was allowed. A follow-up is a new turn for the same job.
+    final class Job {
+        let claude = Claude(), number: Int
+        var turn: UUID, began = Date.now
+        var allowed: Set<String> = [], isTrusted = false
+        /// Its last picture: how big it was, and of which window.
+        var view = CGSize.zero, target: Target?
+        var cards: Set<UUID> = []
+        @MainActor init(_ number: Int, _ turn: UUID) { (self.number, self.turn) = (number, turn) }
+    }
+    @ObservationIgnored private var count = 0
 
-    public var current: Turn? { turns.last }
-    public var isWorking: Bool { turns.last?.state == .working }
+    public init() {}
+
+    public var current: Turn? { turns.first { $0.id == shown } }
+    public var working: [Turn] { turns.filter { $0.state == .working } }
+    public var isWorking: Bool { turns.contains { $0.state == .working } }
+    /// What else is going on beside the turn on show, newest first.
+    public var others: [Turn] { turns.reversed().filter { $0.id != shown && ($0.state == .working || unseen.contains($0.id)) } }
+    public func isJob(_ id: UUID) -> Bool { jobs[id] != nil }
 
     // MARK: Asking
 
-    public func ask(_ words: String, fromPhone: Bool = false) {
+    /// Simple things happen right here. Everything else becomes a job that runs by
+    /// itself, beside the ones already running. `following` goes on with that turn.
+    public func ask(_ words: String, fromPhone: Bool = false, following: UUID? = nil) {
         let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty else { return }
-        if isWorking { stop() }
-        allowed = []
-        turns.append(Turn(ask: words, step: "Thinking", fromPhone: fromPhone))
-        if turns.count > 30 { turns.removeFirst(turns.count - 30) }
-        switch Sentence.read(words, app: Apps.name) {
-        case .answer(let answer): end(.done, answer)
-        case .ask(let query): end(.done, answer(query))
+        let read = Sentence.read(words, app: Apps.name)
+        if read == nil, let following, let job = jobs[following] {
+            guard edit(following, { if $0.state == .working { $0.ask += "\n" + words; $0.step = "Got it" } }), turns.first(where: { $0.id == following })?.state != .working else { return job.claude.ask(words) }
+            begin(Turn(ask: words, step: "Thinking", fromPhone: fromPhone))
+            (job.turn, job.began, job.allowed, job.isTrusted) = (turns.last!.id, .now, [], false)
+            jobs[following] = nil
+            jobs[job.turn] = job
+            return job.claude.ask(words)
+        }
+        begin(Turn(ask: words, step: "Thinking", fromPhone: fromPhone))
+        let id = turns.last!.id
+        switch read {
+        case .answer(let answer): end(id, .done, answer)
+        case .ask(let query): end(id, .done, answer(query))
         case .act(let actions):
-            change { $0.step = "On it" }
-            let mine = turns.last?.id
-            working = Task {
-                do {
-                    let said = try await carryOut(actions)
-                    if turns.last?.id == mine, isWorking { end(.done, said) }
-                } catch { if turns.last?.id == mine, isWorking { end(.failed, error.localizedDescription) } }
+            edit(id) { $0.step = "On it" }
+            acting[id] = Task {
+                do { end(id, .done, try await carryOut(actions)) } catch { end(id, .failed, error.localizedDescription) }
+                acting[id] = nil
             }
-        case nil: claude.ask(words)
+        case nil:
+            guard working.count <= 6 else { return end(id, .failed, "Six jobs are running already. Stop one, or wait for one to finish.") }
+            count += 1
+            let notes = notes(), job = Job(count, id)
+            jobs[id] = job
+            job.claude.tell = { [weak self, weak job] news in if let job { self?.hear(news, job) } }
+            job.claude.ask(notes + words)
         }
     }
-    public func stop() {
-        guard isWorking else { return }
-        working?.cancel()
-        claude.stop()
-        for card in cards where card.from == "Claude" { reply(card.id, .no) }
-        end(.stopped, turns.last?.answer ?? "")
+    private func begin(_ turn: Turn) {
+        turns.append(turn)
+        shown = turn.id
+        while turns.count > 30, let old = turns.firstIndex(where: { $0.state != .working }) { drop(turns[old].id) }
+        rouse()
     }
-    /// Starts over with nothing remembered.
-    public func fresh() { stop(); claude.forget(); turns = [] }
+    /// What a new job hears about the others, so "make it shorter" and "tell the hotel one" make sense.
+    private func notes() -> String {
+        let lines = turns.dropLast().suffix(8).map { turn -> String in
+            let name = jobs[turn.id].map { "Job \($0.number), \(turn.state == .working ? "working now" : turn.state.rawValue)" } ?? "Earlier"
+            return "- \(name): “\(turn.ask.prefix(200))”\(turn.answer.isEmpty ? "" : " → \(turn.answer.prefix(300))")"
+        }
+        return lines.isEmpty ? "" : "Notes about other jobs, only for reference:\n\(lines.joined(separator: "\n"))\n\nThe request: "
+    }
+
+    public func show(_ id: UUID?) { shown = id; if let id { unseen.remove(id) } }
+    /// Stops one, or whatever is on show.
+    public func stop(_ id: UUID? = nil) {
+        guard let id = id ?? shown, turns.contains(where: { $0.id == id && $0.state == .working }) else { return }
+        acting.removeValue(forKey: id)?.cancel()
+        jobs[id]?.claude.stop()
+        end(id, .stopped, "")
+    }
+    public func stopAll() { for turn in working { stop(turn.id) }; for job in jobs.values { job.claude.stop() } }
+    /// Takes the turn on show away. The others go on.
+    public func put() { if let shown, current?.state != .working { drop(shown) }; shown = nil }
+    /// Forgets everything that's over.
+    public func fresh() { for turn in turns where turn.state != .working { drop(turn.id) }; if current == nil { shown = nil } }
+    private func drop(_ id: UUID) {
+        jobs.removeValue(forKey: id)?.claude.stop()
+        turns.removeAll { $0.id == id }
+        unseen.remove(id)
+    }
 
     /// One action from a button. What went wrong comes back, so the button can say it.
     @discardableResult
@@ -93,16 +150,42 @@ public final class Brain {
         }
     }
 
-    private func change(_ edit: (inout Turn) -> Void) { if !turns.isEmpty { edit(&turns[turns.count - 1]) } }
-    private func end(_ state: Turn.State, _ answer: String) { change { ($0.state, $0.answer, $0.step) = (state, answer, nil) }; allowed = [] }
+    @discardableResult private func edit(_ id: UUID, _ change: (inout Turn) -> Void) -> Bool {
+        guard let at = turns.firstIndex(where: { $0.id == id }) else { return false }
+        change(&turns[at])
+        return true
+    }
+    private func end(_ id: UUID, _ state: Turn.State, _ answer: String) {
+        guard turns.contains(where: { $0.id == id && $0.state == .working }) else { return }
+        let job = jobs[id]
+        edit(id) { ($0.state, $0.step) = (state, nil); if !answer.isEmpty { $0.answer = answer }; if state == .done, let job { $0.files = Self.made(since: job.began, namedIn: answer) } }
+        for card in job?.cards ?? [] { reply(card, .no) }
+        if job != nil, state != .stopped { unseen.insert(id); landed += 1 }
+        rouse()
+    }
+    /// The files in Perch's folder that are new and that the answer names.
+    static func made(since: Date, namedIn answer: String) -> [String] {
+        let all = FileManager.default.enumerator(at: Claude.folder, includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey], options: [.skipsHiddenFiles, .skipsPackageDescendants])
+        return (all?.prefix(2000) ?? []).compactMap { $0 as? URL }.filter { file in
+            let facts = try? file.resourceValues(forKeys: [.contentModificationDateKey, .isRegularFileKey])
+            return facts?.isRegularFile == true && facts?.contentModificationDate ?? .distantPast >= since && answer.contains(file.lastPathComponent)
+        }.prefix(4).map(\.path)
+    }
+    /// The Mac stays awake for as long as somebody is working. The screen may still go dark.
+    private func rouse() {
+        if isWorking, awake == nil { awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Perch is doing a job") }
+        if !isWorking, let going = awake { ProcessInfo.processInfo.endActivity(going); awake = nil }
+    }
 
-    private func hear(_ news: Claude.News) {
-        guard isWorking else { return }
+    private func hear(_ news: Claude.News, _ job: Job) {
+        guard let turn = turns.first(where: { $0.id == job.turn }), turn.state != .stopped else { return }
+        // Words said at the very last moment wake it up again.
+        if turn.state != .working { guard case .step = news else { return }; edit(turn.id) { $0.state = .working }; unseen.remove(turn.id); rouse() }
         switch news {
-        case .step(let words): change { $0.step = words; $0.answer = "" }
-        case .text(let words): change { $0.answer = words }
-        case .done(let words): end(.done, words)
-        case .failed(let words): end(.failed, words.contains("/login") ? "Claude Code isn't signed in on this Mac. Open Terminal, type claude, and sign in once. Then ask again." : words)
+        case .step(let words): edit(turn.id) { ($0.step, $0.answer) = (words, "") }
+        case .text(let words): edit(turn.id) { $0.answer = words }
+        case .done(let words): end(turn.id, .done, words)
+        case .failed(let words): end(turn.id, .failed, words.contains("/login") ? "Claude Code isn't signed in on this Mac. Open Terminal, type claude, and sign in once. Then ask again." : words)
         }
     }
 
@@ -113,14 +196,25 @@ public final class Brain {
         answers.removeValue(forKey: id)?(reply)
     }
     private func show(_ card: Card, _ answer: @escaping (Reply) -> Void) { answers[card.id] = answer; cards.append(card) }
-    package func wants(_ title: String, _ detail: String, from: String = "Claude", always: Bool = false) async -> Reply {
-        await withCheckedContinuation { done in show(Card(title: title, detail: detail, from: from, offersAlways: always)) { done.resume(returning: $0) } }
+    package func wants(_ title: String, _ detail: String, from: String = "Perch", always: Bool = false) async -> Reply { await wants(title, detail, from: from, always: always, nil) }
+    private func wants(_ title: String, _ detail: String, from: String? = nil, always: Bool = false, _ job: Job?) async -> Reply {
+        let card = Card(title: title, detail: detail, from: from ?? job.flatMap { job in turns.first { $0.id == job.turn }?.ask } ?? "Perch", offersAlways: always)
+        job?.cards.insert(card.id)
+        defer { job?.cards.remove(card.id) }
+        return await withCheckedContinuation { done in show(card) { done.resume(returning: $0) } }
     }
-    /// Asks once for each kind of thing during one request.
-    private func mayI(_ key: String, _ title: String, _ detail: String) async throws {
-        if allowed.contains(key) { return }
-        guard await wants(title, detail) != .no else { throw Oops("The user said no. Don't try another way.") }
-        allowed.insert(key)
+    /// "Always" counts for the rest of this job, and only for this job.
+    private func mayI(_ job: Job, _ key: String, _ title: String, _ detail: String) async throws {
+        if job.allowed.contains(key) { return }
+        let reply = await wants(title, detail, always: true, job)
+        if reply == .no { throw Oops("The user said no. Don't try another way.") }
+        if reply == .always { job.allowed.insert(key) }
+    }
+    /// Before a button that sends, buys or deletes. A yes to the job's own question covers the next one.
+    private func dare(_ job: Job, _ words: String?) async throws {
+        guard let words else { return }
+        if job.isTrusted { job.isTrusted = false; return }
+        try await mayI(job, "press " + words.lowercased(), "Press “\(words)”?", job.target?.app.localizedName ?? NSWorkspace.shared.frontmostApplication?.localizedName ?? "")
     }
 
     // MARK: What comes through the door
@@ -133,9 +227,9 @@ public final class Brain {
             Task {
                 var out: [String: Any] = [:]
                 do {
-                    // Tools only work while somebody's request is running, so another program can't borrow Perch's hands.
-                    guard isWorking else { throw Oops("Nobody asked Perch for anything.") }
-                    let (text, picture) = try await use(words["name"] as? String ?? "", words["input"] as? [String: Any] ?? [:])
+                    // Tools only work for a job that is running, so another program can't borrow Perch's hands.
+                    guard let job = jobs.values.first(where: { $0.claude.pass == words["job"] as? String }), working.contains(where: { $0.id == job.turn }) else { throw Oops("Nobody asked Perch for anything.") }
+                    let (text, picture) = try await use(words["name"] as? String ?? "", words["input"] as? [String: Any] ?? [:], job)
                     out["text"] = text
                     out["picture"] = picture?.base64EncodedString()
                 } catch { out = ["text": error.localizedDescription, "failed": true] }
@@ -143,7 +237,7 @@ public final class Brain {
             }
         case "ask":
             ask(words["text"] as? String ?? "")
-            let id = current?.id
+            let id = turns.last?.id
             Task {
                 while let turn = turns.first(where: { $0.id == id }), turn.state == .working, !caller.isGone { try? await Task.sleep(for: .milliseconds(80)) }
                 let turn = turns.first { $0.id == id }
@@ -153,18 +247,15 @@ public final class Brain {
         }
     }
 
-    func use(_ name: String, _ input: [String: Any]) async throws -> (String, Data?) {
+    func use(_ name: String, _ input: [String: Any], _ job: Job) async throws -> (String, Data?) {
         let text = { (key: String) in input[key] as? String ?? "" }
         let number = { (key: String) in (input[key] as? NSNumber)?.doubleValue }
         func spot() throws -> CGPoint {
-            guard let x = number("x"), let y = number("y"), view.width > 0 else { throw Oops("Use `look` first, then give x and y from that picture.") }
-            let screen = CGDisplayBounds(CGMainDisplayID())
-            return CGPoint(x: screen.minX + x / view.width * screen.width, y: screen.minY + y / view.height * screen.height)
+            guard let x = number("x"), let y = number("y"), job.view.width > 0 else { throw Oops("Use `look` first, then give x and y from that picture.") }
+            guard let space = job.target == nil ? CGDisplayBounds(CGMainDisplayID()) : job.target?.frame else { throw Oops("That window is gone. Look again.") }
+            return CGPoint(x: space.minX + x / job.view.width * space.width, y: space.minY + y / job.view.height * space.height)
         }
-        func hands() async throws {
-            guard Hands.isAllowed else { Hands.ask(); throw Oops("Perch has no Accessibility permission yet. Tell the user to turn it on in System Settings.") }
-            try await mayI("hands", "Use your mouse and keyboard?", current?.ask ?? "")
-        }
+        func hands() throws { guard Hands.isAllowed else { Hands.ask(); throw Oops("Perch has no Accessibility permission yet. Tell the user to turn it on in System Settings.") } }
         switch name {
         case "do":
             let sentence = text("sentence")
@@ -172,7 +263,7 @@ public final class Brain {
             if let link = Self.track(sentence) { return (try await Hands.run(.open(link)), nil) }
             if ["/", "~"].contains(where: { sentence.lowercased().hasPrefix("open " + $0) }) {
                 let path = String(sentence.dropFirst(5))
-                if ["app", "terminal", "command", "tool", "workflow", "scpt", "pkg", "mpkg", "jar"].contains((path as NSString).pathExtension.lowercased()) { try await mayI(path, "Open this?", path) }
+                if ["app", "terminal", "command", "tool", "workflow", "scpt", "pkg", "mpkg", "jar"].contains((path as NSString).pathExtension.lowercased()) { try await mayI(job, path, "Open this?", path) }
                 return (try await Hands.run(.open(path)), nil)
             }
             switch Sentence.read(sentence, app: Apps.name) {
@@ -190,21 +281,55 @@ public final class Brain {
             return (try await Hands.run(.place(places)), nil)
         case "windows": return (Hands.windows(), nil)
         case "look":
-            let picture = try await Eyes.look(width: 1400)
-            view = CGSize(width: picture.width, height: picture.height)
-            return ("The main screen, \(picture.width)×\(picture.height). In front: \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "nothing").", Eyes.jpeg(picture, 0.7))
-        case "click": try await hands(); Hands.click(right: input["right"] as? Bool ?? false, count: Int(number("count") ?? 1), at: try spot()); try await Task.sleep(for: .milliseconds(250)); return ("Clicked.", nil)
-        case "type": try await hands(); try Hands.type(text("text")); return ("Typed.", nil)
-        case "press": try await hands(); try Hands.press(text("key"), with: input["with"] as? [String] ?? []); return ("Pressed.", nil)
-        case "scroll": try await hands(); Hands.move(to: try spot()); Hands.scroll(dx: 0, dy: -(number("down") ?? 300)); return ("Scrolled.", nil)
+            let app = text("app"), picture: CGImage
+            if app.isEmpty { job.target = nil; picture = try await Eyes.look(width: 1400) } else {
+                let target = try await Reach.find(app, text("title"))
+                (picture, job.target) = (try await Eyes.look(target, width: 1400), target)
+            }
+            job.view = CGSize(width: picture.width, height: picture.height)
+            return ("\(app.isEmpty ? "The main screen" : "\(app)'s window"), \(picture.width)×\(picture.height). In front: \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "nothing").", Eyes.jpeg(picture, 0.7))
+        case "click":
+            try hands()
+            let place = try spot(), right = input["right"] as? Bool ?? false, count = Int(number("count") ?? 1)
+            if !right { try await dare(job, Reach.danger(at: place, job.target)) }
+            if let target = job.target { await Reach.click(place, target, right: right, count: count) } else { Hands.click(right: right, count: count, at: place) }
+            try await Task.sleep(for: .milliseconds(250))
+            return ("Clicked.", nil)
+        case "type":
+            try hands()
+            if text("text").contains("\n"), Reach.sends(job.target, with: []) { try await dare(job, "Return") }
+            if let target = job.target { try await Reach.type(text("text"), target) } else { try Hands.type(text("text")) }
+            return ("Typed.", nil)
+        case "press":
+            try hands()
+            let with = input["with"] as? [String] ?? []
+            if ["return", "enter"].contains(text("key").lowercased()), Reach.sends(job.target, with: with) { try await dare(job, "Return") }
+            if let target = job.target { try Reach.press(text("key"), with: with, target) } else { try Hands.press(text("key"), with: with) }
+            return ("Pressed.", nil)
+        case "scroll":
+            try hands()
+            let place = try spot(), down = number("down") ?? 300
+            if let target = job.target { await Reach.scroll(place, target, down: down) } else { Hands.move(to: place); Hands.scroll(dx: 0, dy: -down) }
+            return ("Scrolled.", nil)
         case "point": Pointer.shared.show(at: try spot(), text("label")); return ("They can see it.", nil)
-        case "ask": return (await wants(text("question"), text("detail")) == .no ? "They said no. Stop here." : "They said yes.", nil)
+        case "ask":
+            guard await wants(text("question"), text("detail"), job) != .no else { return ("They said no. Stop here.", nil) }
+            job.isTrusted = true
+            return ("They said yes.", nil)
+        case "tell":
+            guard let number = number("job"), let other = jobs.values.first(where: { Double($0.number) == number }), other !== job else { throw Oops("There's no job with that number.") }
+            let mine = job.turn, theirs = other.turn, words = text("words")
+            // This turn was only the messenger. It goes once its answer is on the way.
+            Task { try? await Task.sleep(for: .milliseconds(150)); drop(mine); show(theirs); ask(words, following: theirs); rouse() }
+            return ("Handed over. Say nothing more.", nil)
         case "permission":
             let tool = text("tool_name"), asked = input["input"] as? [String: Any] ?? [:]
-            // One yes covers a website for the rest of the request. Commands are asked for one by one.
-            let key = tool == "WebFetch" ? (asked["url"] as? String).flatMap { URL(string: $0)?.host() } : nil
-            let yes = key.map { allowed.contains($0) } == true ? true : await wants(Hooks.title(tool), Hooks.detail(asked)) != .no
-            if yes, let key { allowed.insert(key) }
+            var yes = tool == "WebFetch" && job.claude.knows(asked["url"] as? String ?? "")
+            if !yes {
+                // "Always" covers this website, or this exact command, until the job is done.
+                let key = tool == "WebFetch" ? (asked["url"] as? String).flatMap { URL(string: $0)?.host() } ?? tool : tool == "Bash" ? "run \(asked["command"] as? String ?? "")" : tool
+                yes = (try? await mayI(job, key, Hooks.title(tool), Hooks.detail(asked))) != nil
+            }
             let out: [String: Any] = yes ? ["behavior": "allow", "updatedInput": asked] : ["behavior": "deny", "message": "The user said no. Don't try another way."]
             return (String(data: try JSONSerialization.data(withJSONObject: out), encoding: .utf8) ?? "", nil)
         default: throw Oops("There's no tool called \(name).")
@@ -294,5 +419,5 @@ public final class Brain {
 
 public enum Tools {
     /// These never need a yes of their own: they show things, or ask by themselves.
-    static let free = ["do", "arrange", "windows", "look", "click", "type", "press", "scroll", "point", "ask"]
+    static let free = ["do", "arrange", "windows", "look", "click", "type", "press", "scroll", "point", "ask", "tell"]
 }

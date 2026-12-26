@@ -16,7 +16,8 @@ Perch controls a Mac from its notch and from an iPhone. SwiftUI only: no web vie
 
 ## Rules
 
-1. Everything that acts goes through `Action` and `Brain.carryOut`. Never add a second way.
+0. The point of Perch is the engine: say it once, and it gets done alone. `Brain.ask` starts a job, `Claude` is one worker, `Reach` works behind the windows, `Halo` is the glow. Anything that stops a job to ask must earn it.
+1. Everything that acts goes through `Brain`: `carryOut` for simple things, `use` for a job's tools. Never add a third way.
 2. Anything that can't be undone sets `needsYes`.
 3. A command waiting for a yes is always shown whole.
 4. A sentence is understood completely or not at all. Add a line to `perch-check` for each new one.

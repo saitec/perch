@@ -99,16 +99,40 @@ public final class Island {
     /// After an answer it stays long enough to read, then goes back up.
     private func settle() {
         leaving?.cancel()
-        guard isHeld, !isNear, !brain.isWorking, draft.isEmpty, let turn = brain.current, turn.state != .working else { return }
+        guard isHeld, !isNear, draft.isEmpty, let turn = brain.current, turn.state != .working else { return }
         leaving = Task {
             try? await Task.sleep(for: .seconds(min(4 + Double(turn.answer.count) / 18, 25)))
-            if !Task.isCancelled, !isNear, !isHearing, !brain.isWorking, draft.isEmpty { close() }
+            if !Task.isCancelled, !isNear, !isHearing, draft.isEmpty { close() }
         }
     }
-    /// Notices when an answer lands.
-    private func follow() {
-        withObservationTracking { _ = brain.isWorking } onChange: { [weak self] in Task { @MainActor in self?.settle(); self?.follow() } }
+    /// A job goes on without you: the island shows that it heard, then goes back up and glows.
+    private func tuck() {
+        settle()
+        guard let id = brain.current?.id, brain.isJob(id) else { return }
+        leaving?.cancel()
+        leaving = Task {
+            try? await Task.sleep(for: .seconds(1.4))
+            if !Task.isCancelled, !isNear, !isHearing, draft.isEmpty, brain.current?.state == .working { close() }
+        }
     }
+    /// A finished job opens the island with its result, unless you're in the middle of something here.
+    private func follow() {
+        let before = brain.landed
+        withObservationTracking { _ = brain.isWorking; _ = brain.landed } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                if brain.landed != before {
+                    bloom()
+                    if !isHearing, draft.isEmpty, let turn = brain.turns.last(where: { $0.state != .working && brain.unseen.contains($0.id) }) { brain.show(turn.id); isHeld = true }
+                }
+                settle()
+                follow()
+            }
+        }
+    }
+    /// The glow brightens once when a job is done.
+    private(set) var isBlooming = false
+    private func bloom() { isBlooming = true; Task { try? await Task.sleep(for: .seconds(2.2)); isBlooming = false } }
     public func close() {
         leaving?.cancel()
         if isHearing { ear.cancel() }
@@ -116,7 +140,7 @@ public final class Island {
         panel?.resignKey()
         panel?.orderFrontRegardless()
     }
-    func escape() { if isHearing { ear.cancel(); isHearing = false } else if brain.isWorking { brain.stop() } else { close() } }
+    func escape() { if isHearing { ear.cancel(); isHearing = false } else { close() } }
 
     /// Opens with the cursor in the field.
     public func write() {
@@ -140,7 +164,7 @@ public final class Island {
             if Date.now.timeIntervalSince(since) < 0.3 {
                 ear.cancel()
                 isHearing = false
-                if isHeld, draft.isEmpty, !brain.isWorking { close() } else { write() }
+                if isHeld, draft.isEmpty { close() } else { write() }
             } else { heard() }
         }
     }
@@ -154,13 +178,15 @@ public final class Island {
         Task {
             let words = await ear.finish()
             isHearing = false
-            if !words.isEmpty { brain.ask(words) } else if ear.trouble == nil { close() }
+            if !words.isEmpty { brain.ask(words); tuck() } else if ear.trouble == nil { close() }
         }
     }
     func send() {
         let words = draft
         draft = ""
-        brain.ask(words)
+        // Typed under an answer, it goes on with that one.
+        brain.ask(words, following: brain.current?.id)
+        tuck()
     }
 }
 

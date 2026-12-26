@@ -32,6 +32,7 @@ public struct IslandView: View {
             } else { resting.padding(.horizontal, flare).transition(.opacity) }
         }
         .foregroundStyle(Ink.words).background(.black).clipShape(shape)
+        .background { Halo(shape: shape, mood: glow, still: still, at: at) }
         .overlay { if !crown.hasNotch { shape.stroke(.white.opacity(0.13), lineWidth: 0.5) } }
         .shadow(color: .black.opacity(isOpen ? 0.35 : 0), radius: 18, y: 8)
         .contentShape(shape)
@@ -47,6 +48,12 @@ public struct IslandView: View {
         .environment(\.controlActiveState, .key).environment(\.appearsActive, true).environment(\.colorScheme, .dark)
         .onChange(of: island.focus) { isTyping = true }
         .ignoresSafeArea()
+    }
+
+    private var glow: Halo<NotchShape>.Mood? {
+        if !brain.cards.isEmpty { return .asking }
+        if island.isBlooming { return .done }
+        return brain.working.contains { brain.isJob($0.id) } || at != nil && brain.isWorking ? .working : nil
     }
 
     // MARK: Closed
@@ -70,7 +77,7 @@ public struct IslandView: View {
     }
     /// The one thing worth a glance: work, somebody waiting, a timer, music.
     private func wing(left: Bool) -> AnyView? {
-        if brain.isWorking { return left ? AnyView(Orb(.thinking, at: at).frame(width: 18, height: 18)) : nil }
+        if brain.isWorking { return left ? AnyView(Orb(.thinking, at: at).frame(width: 18, height: 18)) : brain.working.count > 1 ? AnyView(Text("\(brain.working.count)").font(.system(size: 12, weight: .semibold)).monospacedDigit()) : nil }
         if brain.sessions.contains(where: { $0.state == .waiting }) { return left ? AnyView(Orb(.asking, at: at).frame(width: 18, height: 18)) : nil }
         if let ends = Clock.shared.ends { return left ? AnyView(Image(systemName: "timer").font(.system(size: 12, weight: .semibold))) : AnyView(TimerText(ends: ends).font(.system(size: 11, weight: .semibold)).fixedSize()) }
         if let playing = Music.shared.now, playing.isPlaying { return left ? AnyView(player(18)) : AnyView(Image(systemName: "waveform").font(.system(size: 12, weight: .semibold)).symbolEffect(.variableColor.iterative, isActive: at == nil && !still).foregroundStyle(Ink.soft)) }
@@ -113,6 +120,7 @@ public struct IslandView: View {
             VStack(spacing: 14) {
                 if let turn = brain.current { talk(turn).transition(.blurReplace) }
                 field
+                if !brain.others.isEmpty { VStack(spacing: 4) { ForEach(brain.others.prefix(4)) { row($0) } }.transition(.opacity) }
                 if brain.current == nil { home.transition(.opacity) }
             }
         }
@@ -135,23 +143,43 @@ public struct IslandView: View {
             // Long answers scroll inside; short ones take only the room they need.
             ScrollView { TurnView(turn, mood: turn.state == .working ? .thinking : .resting, at: at) }
                 .scrollBounceBehavior(.basedOnSize).frame(maxHeight: 330).fixedSize(horizontal: false, vertical: true)
+            if !turn.files.isEmpty { HStack(spacing: 8) { ForEach(turn.files, id: \.self) { file($0) } } }
             if turn.state == .failed, Claude.program == nil, turn.answer.contains("claude.com") { Button("Get Claude Code") { openURL(URL(string: "https://claude.com/claude-code")!) }.buttonStyle(Pill()) }
         }
+    }
+
+    /// Something it made. Click to open it, or drag it anywhere.
+    private func file(_ path: String) -> some View {
+        let url = URL(fileURLWithPath: path)
+        return Button { NSWorkspace.shared.open(url) } label: {
+            HStack(spacing: 7) {
+                Image(nsImage: NSWorkspace.shared.icon(forFile: path)).resizable().frame(width: 20, height: 20)
+                Text(url.lastPathComponent).font(.system(size: 13, weight: .medium)).lineLimit(1).truncationMode(.middle)
+            }
+            .padding(.leading, 8).padding(.trailing, 12).frame(height: 34).background(Ink.wash, in: .rect(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(.plain).onDrag { NSItemProvider(contentsOf: url) ?? NSItemProvider() }.help("Open")
+    }
+    private func row(_ turn: Turn) -> some View {
+        Button { brain.show(turn.id) } label: {
+            SessionRow(Session(id: turn.id.uuidString, folder: turn.ask, state: turn.state == .working ? .working : .done, last: turn.step ?? turn.answer)).padding(.vertical, 4).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var field: some View {
         HStack(spacing: 8) {
             if brain.current == nil { Orb(brain.isWorking ? .thinking : .resting, at: at).frame(width: 30, height: 30) }
             HStack(spacing: 6) {
-                TextField("Ask your Mac", text: $island.draft, prompt: Text("Ask your Mac").foregroundStyle(Ink.faint))
+                TextField("Ask your Mac", text: $island.draft, prompt: Text(brain.current == nil ? "Ask your Mac" : "Add to this").foregroundStyle(Ink.faint))
                     .textFieldStyle(.plain).font(.system(size: 14)).focused($isTyping).onSubmit { island.send() }
                 Button { island.listen() } label: { Label("Talk", systemImage: "mic.fill") }.buttonStyle(Dot(24)).help("Talk, or hold ⌃⌥Space")
             }
             .padding(.leading, 14).padding(.trailing, 5).frame(height: 34).background(Ink.wash, in: Capsule())
             .overlay { Capsule().stroke(.white.opacity(isTyping ? 0.3 : 0), lineWidth: 1) }
             .contentShape(Capsule()).onTapGesture { island.write() }
-            if brain.isWorking { Button { brain.stop() } label: { Label("Stop", systemImage: "stop.fill") }.buttonStyle(Dot(34, on: true)).help("Stop") } else if brain.current != nil {
-                Button { brain.fresh() } label: { Label("Start over", systemImage: "xmark") }.buttonStyle(Dot(34)).help("Start over")
+            if brain.current?.state == .working { Button { brain.stop() } label: { Label("Stop", systemImage: "stop.fill") }.buttonStyle(Dot(34, on: true)).help("Stop") } else if brain.current != nil {
+                Button { brain.put() } label: { Label("Done", systemImage: "xmark") }.buttonStyle(Dot(34)).help("Done")
             }
         }
     }
@@ -196,8 +224,8 @@ public struct IslandView: View {
             } else {
                 // Nothing playing, so say what this field is good for.
                 VStack(alignment: .leading, spacing: 6) {
-                    ForEach(["Chrome on the left, Slack on the right", "Dark mode and volume 30"], id: \.self) { idea in
-                        Button { brain.ask(idea) } label: { Text(idea).font(.system(size: 12)).foregroundStyle(Ink.soft).lineLimit(1).minimumScaleFactor(0.85).padding(.horizontal, 11).frame(height: 27).background(Ink.wash, in: Capsule()) }.buttonStyle(.plain)
+                    ForEach(["Turn today's screenshots into one PDF", "Chrome on the left, Slack on the right"], id: \.self) { idea in
+                        Button { island.draft = idea; island.send() } label: { Text(idea).font(.system(size: 12)).foregroundStyle(Ink.soft).lineLimit(1).minimumScaleFactor(0.85).padding(.horizontal, 11).frame(height: 27).background(Ink.wash, in: Capsule()) }.buttonStyle(.plain)
                     }
                 }
                 Spacer(minLength: 0)

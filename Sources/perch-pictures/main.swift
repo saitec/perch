@@ -66,6 +66,8 @@ sample.apps = ["Safari", "Slack", "Notes", "Terminal", "Figma"]
 (sample.canTouch, sample.canSee) = (true, true)
 let done = Turn(ask: "Chrome on the left, Slack on the right", answer: "Chrome is on the left, Slack on the right.", state: .done)
 let busy = Turn(ask: "Find the invoice from March and tell me the total", step: "Looking through Documents", state: .working)
+let other = Turn(ask: "Compare the three hotels in my email", step: "Reading booking.com", state: .working)
+let made = Turn(ask: "Turn today's screenshots into one PDF", answer: "All 14 are in **Screenshots.pdf**, in the order you took them.", state: .done, files: ["/tmp/Screenshots.pdf"])
 let long = Turn(ask: "What's on my screen?", answer: "A pull request in Safari. **Two checks failed**, both in the tests for `Framer`: an empty message isn't expected there.\n\nThe rest is green, and nobody has reviewed it yet.", state: .done)
 let card = Card(title: "Run this command?", detail: "git push origin main", from: "website", offersAlways: true)
 let sessions = [Session(id: "1", folder: "website", state: .waiting, last: "Fix the header on small screens"), Session(id: "2", folder: "perch", state: .working, last: "Add a timer to the island")]
@@ -81,10 +83,12 @@ MainActor.assumeIsolated {
     draw("island-home", wide, into: folder, island(brain()))
     draw("island-agents", wide, into: folder, island(brain { $0.sessions = sessions }))
     draw("island-listening", wide, into: folder, island(brain(), ear: Ear(showing: "Chrome on the left, Slack on the", level: 0.7)))
-    draw("island-working", wide, into: folder, island(brain { $0.turns = [busy] }))
-    draw("island-answer", wide, into: folder, island(brain { $0.turns = [long] }))
+    draw("island-glow", CGSize(width: 760, height: 120), into: folder, island(brain { $0.turns = [busy] }, open: false))
+    draw("island-glow-asking", CGSize(width: 760, height: 200), into: folder, island(brain { $0.turns = [busy]; $0.cards = [card] }))
+    draw("island-working", wide, into: folder, island(brain { $0.turns = [other, busy]; $0.shown = busy.id }))
+    draw("island-answer", wide, into: folder, island(brain { $0.turns = [other, made]; $0.shown = made.id }))
     draw("island-asking", wide, into: folder, island(brain { $0.cards = [card] }))
-    draw("island-pill", wide, into: folder, island(brain { $0.turns = [done] }, hasNotch: false))
+    draw("island-pill", wide, into: folder, island(brain { $0.turns = [done]; $0.shown = done.id }, hasNotch: false))
     draw("island-pill-working", CGSize(width: 760, height: 120), into: folder, island(brain { $0.turns = [busy] }, hasNotch: false, open: false))
 
     var talked = sample, waiting = sample, agents = sample

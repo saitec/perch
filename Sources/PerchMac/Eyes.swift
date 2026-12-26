@@ -19,6 +19,18 @@ enum Eyes {
         return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: settings)
     }
 
+    /// One window, even when others cover it.
+    static func look(_ target: Target, width: Int) async throws -> CGImage {
+        guard isAllowed else { await ask(); throw Oops("Perch needs Screen Recording to see. It's in Settings, under Privacy & Security.") }
+        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+        guard let window = content.windows.first(where: { $0.windowID == target.window }) else { throw Oops("That window is gone. Look again.") }
+        let settings = SCStreamConfiguration()
+        settings.width = min(width, Int(window.frame.width * 2))
+        settings.height = max(1, Int(Double(settings.width) * window.frame.height / max(window.frame.width, 1)))
+        (settings.showsCursor, settings.ignoreShadowsSingleWindow) = (false, true)
+        return try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: window), configuration: settings)
+    }
+
     static func plan(_ width: Int) async throws -> (SCContentFilter, SCStreamConfiguration) {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         guard let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() }) ?? content.displays.first else { throw Oops("No screen is on.") }

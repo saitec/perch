@@ -131,7 +131,7 @@ public struct AskPage: View {
     @State private var pressed: Date?
     @FocusState private var isTyping: Bool
     public init(link: Link, at: Double? = nil) { (self.link, self.at) = (link, at) }
-    private var isWorking: Bool { link.state.turns.last?.state == .working }
+    private var working: Turn? { link.state.turns.last { $0.state == .working } }
 
     public var body: some View {
         VStack(spacing: 0) {
@@ -158,7 +158,7 @@ public struct AskPage: View {
             if let trouble = ear.trouble { Text(trouble).font(.system(size: 14)).foregroundStyle(Ink.bad).multilineTextAlignment(.center) }
             HStack(spacing: 10) {
                 if !link.state.turns.isEmpty, !ear.isOn {
-                    Button { isWorking ? link.send(.stop) : link.send(.fresh) } label: { Label(isWorking ? "Stop" : "Start over", systemImage: isWorking ? "stop.fill" : "square.and.pencil") }.buttonStyle(Dot(46, on: isWorking))
+                    Button { if let working { link.send(.stop(working.id)) } else { link.send(.fresh) } } label: { Label(working == nil ? "Clear" : "Stop", systemImage: working == nil ? "xmark" : "stop.fill") }.buttonStyle(Dot(46, on: working != nil))
                 }
                 Group {
                     if ear.isOn {

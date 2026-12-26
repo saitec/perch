@@ -37,12 +37,13 @@ let tools: [[String: Any]] = [
     tool("do", "One simple thing, said as a sentence: open or quit an app, open a website, a link or a full file path, volume 40, brighter, mute, pause, next song, dark mode, lock, sleep, take a screenshot, keep awake, timer for 5 minutes, search the web for something.", ["sentence": word], needs: ["sentence"]),
     tool("arrange", "Put windows in place, opening the apps if needed. Leave app out for the window in front.", ["windows": ["type": "array", "items": ["type": "object", "properties": ["app": word, "spot": ["type": "string", "enum": spots], "display": ["type": "string", "enum": ["laptop", "big"]]], "required": ["spot"]] as [String: Any]]], needs: ["windows"]),
     tool("windows", "The screens, the app in front, and every open window.", [:]),
-    tool("look", "A picture of the main screen.", [:]),
+    tool("look", "A picture of one app's window, even behind others. click, type, press and scroll then act in that window, without disturbing the person. Opens the app if needed. title picks a window by words in its title. Without app: the whole main screen, and your clicks move the person's pointer.", ["app": word, "title": word]),
     tool("click", "Click a spot in the last picture from look.", ["x": number, "y": number, "count": number, "right": ["type": "boolean"]], needs: ["x", "y"]),
     tool("type", "Type text where the cursor is.", ["text": word], needs: ["text"]),
     tool("press", "Press a key, like return, tab, escape, down or a letter, holding cmd, shift, option or control.", ["key": word, "with": ["type": "array", "items": word]], needs: ["key"]),
     tool("scroll", "Scroll at a spot in the last picture. down is in pixels; below zero goes up.", ["x": number, "y": number, "down": number], needs: ["x", "y"]),
     tool("point", "Show the person a spot on their screen, with a few words beside it.", ["x": number, "y": number, "label": word], needs: ["x", "y", "label"]),
+    tool("tell", "Hand this request to another job from the notes, when it is really a change to that job.", ["job": number, "words": word], needs: ["job", "words"]),
     tool("ask", "Ask the person yes or no, on the Mac and their phone, and wait. Use it before anything that can't be undone.", ["question": word, "detail": word], needs: ["question"]),
     tool("permission", "Used by Claude Code itself to ask for permission.", ["tool_name": word, "input": ["type": "object"], "tool_use_id": word]),
 ]
@@ -65,7 +66,7 @@ func serve() {
         case "tools/call":
             nonisolated(unsafe) let (id, name, input) = (id, about["name"] as? String ?? "", about["arguments"] as? [String: Any] ?? [:])
             work.async {
-                let back = knock(["perch": "tool", "name": name, "input": input]) ?? ["text": "Perch isn't running.", "failed": true]
+                let back = knock(["perch": "tool", "name": name, "input": input, "job": ProcessInfo.processInfo.environment["PERCH_JOB"] ?? ""]) ?? ["text": "Perch isn't running.", "failed": true]
                 var content: [[String: Any]] = [["type": "text", "text": back["text"] as? String ?? ""]]
                 if let picture = back["picture"] as? String { content.append(["type": "image", "data": picture, "mimeType": "image/jpeg"]) }
                 send(id, "result", ["content": content, "isError": back["failed"] as? Bool ?? false] as [String: Any])

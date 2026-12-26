@@ -15,8 +15,34 @@ Perch is not Openbar, and Openbar's authors don't endorse it.
 The way you talk to it follows Atticus, https://github.com/saarthurr/atticus-mac
 at commit 453974b175d87abe0fe107d94d69f6dabd5ed878, MIT License
 Copyright (c) 2026 SaarthurR
-The look was redrawn in SwiftUI. No Atticus code is included.
+The look was redrawn in SwiftUI. Sources/PerchMac/Reach.swift, the way clicks and
+keys reach a window that is not in front, is adapted from its Atticus.swift, which
+adapted it from Cua Driver, https://github.com/trycua/cua, MIT License.
 
 Fonts, both under the SIL Open Font License 1.1, texts in Phone/App/Fonts:
 Pacifico, Copyright 2018 The Pacifico Project Authors
 Space Grotesk, Copyright 2020 The Space Grotesk Project Authors
+
+The license of Atticus:
+
+MIT License
+
+Copyright (c) 2026 SaarthurR
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

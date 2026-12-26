@@ -14,8 +14,10 @@ public struct Turn: Codable, Equatable, Identifiable, Sendable {
     public var answer: String
     public var state: State
     public var fromPhone: Bool
-    public init(id: UUID = UUID(), ask: String, step: String? = nil, answer: String = "", state: State = .working, fromPhone: Bool = false) {
-        (self.id, self.ask, self.step, self.answer, self.state, self.fromPhone) = (id, ask, step, answer, state, fromPhone)
+    /// What it made, as paths on the Mac.
+    public var files: [String] = []
+    public init(id: UUID = UUID(), ask: String, step: String? = nil, answer: String = "", state: State = .working, fromPhone: Bool = false, files: [String] = []) {
+        (self.id, self.ask, self.step, self.answer, self.state, self.fromPhone, self.files) = (id, ask, step, answer, state, fromPhone, files)
     }
 }
 
@@ -91,7 +93,7 @@ public enum FromPhone: Codable, Sendable {
     case hello(name: String)
     /// The new key is safely stored; the one in the picture can go.
     case kept
-    case ask(String), stop, fresh
+    case ask(String), stop(UUID), fresh
     case act(Action)
     case reply(card: UUID, Reply)
     case touch(Touch)

@@ -304,31 +304,35 @@ enum Hands {
         try needAccess()
         for (index, line) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
             if index > 0 { try press("return") }
-            // macOS takes about twenty letters in one go. Never cut an emoji in half.
-            var piece: [UniChar] = []
-            func send() {
-                guard !piece.isEmpty else { return }
+            for piece in pieces(line) {
                 for down in [true, false] {
                     let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down)
                     event?.flags = []
                     event?.keyboardSetUnicodeString(stringLength: piece.count, unicodeString: piece)
                     event?.post(tap: .cghidEventTap)
                 }
-                piece = []
             }
-            for letter in line {
-                let units = Array(String(letter).utf16)
-                if piece.count + units.count > 18 { send() }
-                piece += units
-            }
-            send()
         }
+    }
+    /// macOS takes about twenty letters in one go. Never cut an emoji in half.
+    static func pieces(_ line: Substring) -> [[UniChar]] {
+        var all: [[UniChar]] = [[]]
+        for letter in line {
+            let units = Array(String(letter).utf16)
+            if all[all.count - 1].count + units.count > 18 { all.append([]) }
+            all[all.count - 1] += units
+        }
+        return all.filter { !$0.isEmpty }
+    }
+    static func key(_ name: String, _ with: [String]) throws -> (CGKeyCode, CGEventFlags) {
+        guard let code = keys[name.lowercased()] else { throw Oops("There's no key called \(name).") }
+        var flags = CGEventFlags()
+        for name in with { guard let flag = holds[name.lowercased()] else { throw Oops("There's no key called \(name).") }; flags.insert(flag) }
+        return (code, flags)
     }
     static func press(_ key: String, with: [String] = []) throws {
         try needAccess()
-        guard let code = keys[key.lowercased()] else { throw Oops("There's no key called \(key).") }
-        var flags = CGEventFlags()
-        for name in with { guard let flag = holds[name.lowercased()] else { throw Oops("There's no key called \(name).") }; flags.insert(flag) }
+        let (code, flags) = try Self.key(key, with)
         for down in [true, false] {
             let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)
             event?.flags = flags

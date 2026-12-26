@@ -175,7 +175,7 @@ public final class Phones {
         case .kept: kept(guest)
         case _ where !guest.isIn: guest.close()
         case .ask(let text): brain.ask(String(text.prefix(4000)), fromPhone: true)
-        case .stop: brain.stop()
+        case .stop(let turn): brain.stop(turn)
         case .fresh: brain.fresh()
         case .act(let action): Task { if let problem = await brain.act(action) { guest.send(.trouble(problem)) } }
         case .reply(let card, let reply): brain.reply(card, reply)

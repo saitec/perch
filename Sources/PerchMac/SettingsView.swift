@@ -69,7 +69,6 @@ struct GeneralPage: View {
             Section {
                 LabeledContent("Claude Code") { if Claude.program != nil { Text("Found") } else { Link("Get it", destination: URL(string: "https://claude.com/claude-code")!) } }
                 Picker("Model", selection: $model) { ForEach(Claude.models, id: \.0) { Text($0.1).tag($0.0) } }
-                    .onChange(of: model) { Brain.shared.claude.stop() }
             } header: { Text("Bigger requests") }
             Section {
                 Toggle("Open at login", isOn: $startsUp).onChange(of: startsUp) {

@@ -170,8 +170,37 @@ final class Box: @unchecked Sendable { var home: Home?; var works = true }
     check("and nothing listens any more", phones.online.isEmpty)
     link.stop()
 }
+/// Jobs with a stand-in for Claude Code: many at once, corrected, stopped, and picked up after a fall.
+@MainActor func jobs() async {
+    Claude.standIn = FileManager.default.currentDirectoryPath + "/Mac/stand-in.py"
+    let brain = Brain()
+    brain.ask("please wait for me")
+    guard let first = brain.current?.id else { return check("a job starts", false) }
+    await until("a job gets going") { brain.current?.step == "Waiting" }
+    brain.ask("tidy my notes")
+    let second = brain.current?.id
+    await until("another one finishes beside it") { brain.turns.last?.answer == "Did it: tidy my notes" }
+    check("and the first goes on", brain.working.map(\.id) == [first] && brain.others.map(\.id) == [first])
+    check("a finished job is news", brain.landed == 1 && second.map { brain.unseen.contains($0) } == true)
+    brain.ask("make it blue", following: first)
+    await until("words said mid-job reach it") { brain.turns.first { $0.id == first }?.answer == "You said: make it blue" }
+    brain.ask("and now green please", following: first)
+    await until("a follow-up goes to the same worker") { brain.current?.answer == "Did it: and now green please" }
+    check("without a second one", !brain.isJob(first) && brain.turns.count == 3)
+    brain.ask("fall over once")
+    await until("a job cut off picks itself up") { brain.current?.answer == "Picked it up again." }
+    brain.ask("wait for me again")
+    await until("one more to stop") { brain.current?.step == "Waiting" }
+    brain.stop()
+    check("stop stops it", brain.current?.state == .stopped && !brain.isWorking)
+    for words in ["Send", "Send Message", "Buy now", "Place your order", "Delete…", "Pay $20", "Submit"] { check("“\(words)” needs a yes", Reach.isDanger(words)) }
+    for words in ["Sender", "Search", "Save", "Sign in", "Next", "Payments", "Orders"] { check("“\(words)” doesn't", !Reach.isDanger(words)) }
+    check("links are told apart", Claude.links(in: "See https://a.com/x?q=1, and <https://b.org/>.") == ["https://a.com/x?q=1", "https://b.org"])
+    brain.stopAll()
+}
 Task { @MainActor in
     await together()
+    await jobs()
     print(bad == 0 ? "✓ All \(good) checks passed" : "\(bad) of \(good + bad) checks failed")
     exit(bad == 0 ? 0 : 1)
 }

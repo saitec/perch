@@ -29,7 +29,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         Phones.shared.start()
         if !UserDefaults.standard.bool(forKey: "met") { UserDefaults.standard.set(true, forKey: "met"); Self.settings(.general) }
     }
-    public func applicationWillTerminate(_ note: Notification) { frontDoor?.shut(); Brain.shared.claude.stop(); Phones.shared.stop() }
+    public func applicationWillTerminate(_ note: Notification) { frontDoor?.shut(); Brain.shared.stopAll(); Phones.shared.stop() }
     public func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows: Bool) -> Bool { Self.settings(.general); return false }
 
     static func settings(_ page: Page) {
