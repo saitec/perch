@@ -26,8 +26,8 @@ struct Halo<Outline: Shape>: View {
         let breath = still ? 0.5 : 0.5 + 0.5 * sin(time * 1.5)
         let paint = AngularGradient(colors: colors(mood), center: .center, angle: .degrees(still ? 0 : (time * 26).truncatingRemainder(dividingBy: 360)))
         return ZStack {
-            shape.stroke(paint, lineWidth: 9).blur(radius: 9).opacity(mood == .done ? 0.95 : 0.4 + 0.25 * breath)
-            shape.stroke(paint, lineWidth: 2.5).blur(radius: 1.2).opacity(mood == .done ? 1 : 0.55 + 0.25 * breath)
+            shape.stroke(paint, lineWidth: 16).blur(radius: 13).opacity(mood == .done ? 0.9 : 0.34 + 0.22 * breath)
+            shape.stroke(paint, lineWidth: 5).blur(radius: 4).opacity(mood == .done ? 0.9 : 0.3 + 0.2 * breath)
         }
     }
     /// The bird's own blue and orange.

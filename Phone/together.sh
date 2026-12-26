@@ -31,25 +31,69 @@ perch=/Applications/Perch.app/Contents/Helpers/perch
 sum() { [[ "$("$perch" "7 x 6")" == *42* ]]; }
 prove "Perch runs and does sums" sum
 
+# The engine: a job works in windows that are behind others.
+open -a TextEdit; sleep 4; osascript -e 'tell application "TextEdit" to make new document'; sleep 1
+front() { osascript -e 'tell application "System Events" to get name of first process whose frontmost is true'; }
+letter() { [[ "$(osascript -e 'tell application "TextEdit" to get text of document 1')" == *"Dear Ada"* ]]; }
+osascript -e 'tell application "TextEdit" to set bounds of window 1 to {200, 120, 800, 600}' -e 'tell application "Finder" to open home' -e 'tell application "Finder" to set bounds of window 1 to {100, 80, 940, 700}' -e 'tell application "Finder" to activate'; sleep 2
+was=$(front)
+"$perch" "please write in TextEdit: Dear Ada, the notch did this." > together/said.txt 2>&1 &
+sleep 4; screencapture -x together/mac-glow.png
+prove "a job writes in a window behind others" letter
+screencapture -x together/mac-working.png
+echo "in front before: $was, now: $(front)"
+still() { [[ "$(front)" == "$was" ]]; }
+prove "and what was in front stays there" still
+prove "it leaves the file it made" grep -q "Dear Ada" "$HOME/Perch/letter.txt"
+wait; cat together/said.txt; sleep 1; screencapture -x together/mac-done.png
+
+# The same in a web page, where keys and clicks have to look real.
+echo '<title>empty</title><textarea style="position:fixed;inset:0;width:100%;height:100%;font-size:40px" oninput="document.title=this.value"></textarea>' > /tmp/page.html
+page() { osascript -e "tell application \"System Events\" to tell process \"$1\" to get name of every window" | grep -q "Hello page"; }
+for browser in "Safari" "Google Chrome"; do
+  [[ "$browser" == Safari ]] && open -a Safari /tmp/page.html || open -na "Google Chrome" --args --no-first-run --no-default-browser-check /tmp/page.html
+  sleep 8; osascript -e 'tell application "Finder" to activate'; sleep 1
+  "$perch" "please write in $browser: Hello page" || true
+  prove "a job writes in $browser behind others" page "$browser"
+  still || echo "  but $(front) came forward"
+done
+cp ~/Perch/*.jpg ~/Perch/stand-in.log together/ 2>/dev/null || true
+
 press() {
   osascript - "$1" <<'APPLE'
 on run argv
   set wanted to item 1 of argv
+  set seen to ""
   tell application "System Events" to tell process "Perch"
-    repeat with thing in (entire contents of window 1)
-      try
-        if (name of thing is wanted or description of thing is wanted or title of thing is wanted) and (role of thing is in {"AXButton", "AXRadioButton"}) then
-          click thing
-          return "pressed " & wanted
+    repeat with pane in windows
+      repeat with thing in (entire contents of pane)
+        set called to {}
+        try
+          set called to called & {name of thing}
+        end try
+        try
+          set called to called & {description of thing}
+        end try
+        try
+          set seen to seen & (role of thing) & " " & (item 1 of called) & linefeed
+        end try
+        if called contains wanted then
+          try
+            if role of thing is in {"AXButton", "AXRadioButton"} then
+              click thing
+              return "pressed " & wanted
+            end if
+          end try
         end if
-      end try
+      end repeat
     end repeat
-    error "no " & wanted
+    error "no " & wanted & " in:" & linefeed & seen
   end tell
 end run
 APPLE
 }
-press Phones || true; sleep 1; press "Add a phone"; sleep 2; press "Copy link"; sleep 1
+open /Applications/Perch.app; sleep 2; screencapture -x together/mac-settings.png
+press Phones || true; sleep 1; press "Add a phone" || true; sleep 2; press "Copy link" || true; sleep 1
 code=$(pbpaste); printf '' | pbcopy
 [[ "$code" == perch://pair* ]] || { echo "✗ a code to scan"; screencapture -x together/mac.png; exit 1; }
 
@@ -76,31 +120,9 @@ phone -say "dark mode"
 dark() { [[ "$(defaults read -g AppleInterfaceStyle)" == Dark ]]; }
 prove "the phone turns the Mac dark" dark
 
-# A job from the phone, in windows that are behind others.
-front() { osascript -e 'tell application "System Events" to get name of first process whose frontmost is true'; }
-letter() { [[ "$(osascript -e 'tell application "TextEdit" to get text of document 1')" == *"Dear Ada"* ]]; }
-osascript -e 'tell application "TextEdit" to set bounds of window 1 to {200, 120, 800, 600}' -e 'tell application "Finder" to open home' -e 'tell application "Finder" to set bounds of window 1 to {100, 80, 940, 700}' -e 'tell application "Finder" to activate'; sleep 2
-was=$(front)
-phone -say "please write in TextEdit: Dear Ada, the notch did this."
-prove "a job writes in a window behind others" letter
-screencapture -x together/mac-working.png; xcrun simctl io "$id" screenshot together/phone-working.png
-echo "in front before: $was, now: $(front)"
-still() { [[ "$(front)" == "$was" ]]; }
-prove "and what was in front stays there" still
-prove "it leaves the file it made" grep -q "Dear Ada" "$HOME/Perch/letter.txt"
-sleep 1; screencapture -x together/mac-done.png
-
-# The same in a web page, where keys and clicks have to look real.
-echo '<title>empty</title><textarea style="position:fixed;inset:0;width:100%;height:100%;font-size:40px" oninput="document.title=this.value"></textarea>' > /tmp/page.html
-page() { osascript -e "tell application \"System Events\" to tell process \"$1\" to get name of every window" | grep -q "Hello page"; }
-for browser in "Safari" "Google Chrome"; do
-  [[ "$browser" == Safari ]] && open -a Safari /tmp/page.html || open -na "Google Chrome" --args --no-first-run --no-default-browser-check /tmp/page.html
-  sleep 8; osascript -e 'tell application "Finder" to activate'; sleep 1
-  "$perch" "please write in $browser: Hello page" || true
-  prove "a job writes in $browser behind others" page "$browser"
-  still || echo "  but $(front) came forward"
-done
-cp ~/Perch/*.jpg ~/Perch/stand-in.log together/ 2>/dev/null || true
+phone -say "please write in TextEdit: And this came from the phone."
+prove "the phone starts a job" grep -q "from the phone" "$HOME/Perch/letter.txt"
+sleep 1; screencapture -x together/mac-from-phone.png; xcrun simctl io "$id" screenshot together/phone-job.png
 phone -page screen; sleep 8
 xcrun simctl io "$id" screenshot together/phone-screen.png; screencapture -x together/mac.png
 phone -page ask; sleep 5; xcrun simctl io "$id" screenshot together/phone-ask.png
