@@ -71,8 +71,8 @@ final class Traces {
         files += (isShared ? named.map { URL(filePath: $0) } : Self.made(since: began)).filter { !files.contains($0) }
     }
     /// The newest things in Perch's folder. A new folder counts as one.
-    static func made(since: Date, in folder: URL = Claude.folder) -> [URL] {
-        let all = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.creationDateKey, .isDirectoryKey], options: [.skipsHiddenFiles, .skipsPackageDescendants])
+    static func made(since: Date) -> [URL] {
+        let all = FileManager.default.enumerator(at: Claude.folder, includingPropertiesForKeys: [.creationDateKey, .isDirectoryKey], options: [.skipsHiddenFiles, .skipsPackageDescendants])
         var found: [URL] = [], seen = 0
         while seen < 3000, let file = all?.nextObject() as? URL {
             seen += 1

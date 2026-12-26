@@ -83,7 +83,7 @@ private struct Passes {
 
 public struct PhonesPage: View {
     @State private var phones: Phones
-    public init(_ phones: Phones = .shared) { _phones = State(initialValue: phones) }
+    public init(_ phones: Phones? = nil) { _phones = State(initialValue: phones ?? .shared) }
     public var body: some View {
         VStack(spacing: 18) {
             if let invite = phones.invite {

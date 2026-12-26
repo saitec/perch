@@ -36,7 +36,7 @@ public final class Phones {
     @ObservationIgnored public private(set) var port: UInt16 = 0
 
     /// The web app's address: this build's, or your own with `defaults write studio.perch.mac web https://…`.
-    public static var site: String? {
+    public nonisolated static var site: String? {
         let site = (UserDefaults.standard.string(forKey: "web") ?? Bundle.main.object(forInfoDictionaryKey: "PerchWeb") as? String ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
         return site.hasPrefix("http") ? site : nil
     }
