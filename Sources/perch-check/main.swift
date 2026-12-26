@@ -57,8 +57,14 @@ let ideas = Shelf.all.flatMap(\.ideas)
 for idea in ideas { check("“\(idea.words)” is four words at most", idea.words.isBrief); check("\(idea.symbol) is a symbol", NSImage(systemSymbolName: idea.symbol, accessibilityDescription: nil) != nil) }
 for shelf in Shelf.all(after: ["Mute"]) { check("\(shelf.symbol) is a symbol", NSImage(systemSymbolName: shelf.symbol, accessibilityDescription: nil) != nil) }
 check("no idea twice", Set(ideas.map(\.words)).count == ideas.count)
-let jobIdeas = ["Tidy my desktop", "Screenshots to PDF", "Sum up this page", "Compare my open tabs"]
+let jobIdeas = ["Tidy my desktop", "Screenshots to PDF", "Sum up this page", "Compare my open tabs", "Run my tests", "What changed today?", "Is the build green?", "Push my branch"]
 for idea in ideas { check("“\(idea.words)” \(jobIdeas.contains(idea.words) ? "is a job" : "happens at once")", (read(idea.words) == nil) == jobIdeas.contains(idea.words)) }
+// The phone moves through them with the same Browse as the island.
+var browse = Browse(after: ["Mute"])
+check("what you asked before is the first shelf", browse.picked.words == "Mute" && browse.along == 0)
+check("one step across", browse.look(across: 1) && browse.picked.words == "Tidy my desktop" && browse.way == 1)
+check("and back", browse.look(across: -1) && browse.picked.words == "Mute" && browse.way == -1)
+check("back past the first one is out", !browse.look(across: -1) && !browse.look(down: -1) && browse.picked.words == "Mute")
 @MainActor func looking() {
     let brain = Brain(), island = Island(brain: brain)
     check("a closed island has no ideas", !island.look(down: 1) && island.spot == nil)

@@ -7,7 +7,9 @@ import { spawn } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { webcrypto as crypto } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { Framer, base64, join, shake } from './public/line.js'
+import { all as shelves } from './public/ideas.js'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 const port = 8791, site = `http://127.0.0.1:${port}`, shots = new URL('shots/', import.meta.url).pathname
@@ -153,6 +155,50 @@ try {
   await phone.getByRole('button', { name: 'Send' }).click()
   await until(() => mac.has('ask')?._0 === 'please turn the kitchen lights off', 'And sends what it heard')
 
+  console.log('Ideas')
+  // The Web folder also lives on its own, in the copy Cloudflare makes.
+  let swift = ''
+  try { swift = readFileSync(new URL('../Sources/PerchKit/Ideas.swift', import.meta.url), 'utf8') } catch {}
+  if (swift) {
+    const list = swift.split('static let all = [')[1].split('/// What you asked')[0]
+    sure([...list.matchAll(/(?:Shelf|Idea)\("([^"]+)"(?:, "([^"]+)")?/g)].map(([one, a, b]) => one.startsWith('Shelf') ? a : b).join() === shelves.flatMap(one => [one.name, ...one.ideas.map(idea => idea.words)]).join(), 'The same ideas as on the Mac')
+  }
+  const lit = page => page.locator('.column .on').textContent()
+  mac.news({ turns: [] })
+  sure(!await phone.locator('#ideas').isVisible(), 'They wait until somebody reaches for them')
+  await phone.getByRole('button', { name: 'Ideas' }).click()
+  sure(await lit(phone) === 'Tidy my desktop', 'One touch opens them')
+  sure(await phone.evaluate(() => { const on = document.querySelector('.rail [aria-current=true]').getBoundingClientRect(); return Math.abs(on.left + on.width / 2 - innerWidth / 2) < 2 }), 'The shelf you’re on is in the middle')
+  const drag = async (x, y) => { const box = await phone.locator('#ideas').boundingBox(), a = box.x + box.width / 2, b = box.y + 90; await phone.mouse.move(a, b); await phone.mouse.down(); await phone.mouse.move(a + x, b + y, { steps: 6 }); await phone.mouse.up() }
+  await drag(-70, 0)
+  sure(await lit(phone) === 'Sum up this page', 'A swipe goes to the next shelf')
+  await drag(0, -60)
+  sure(await lit(phone) === 'Google today\'s news', 'And up to the next one')
+  await shot('ideas')
+  await drag(0, -30)
+  sure(await phone.locator('#ideas').isVisible(), 'Half a swipe isn’t a tap')
+  sure(mac.has('ask')._0 === 'please turn the kitchen lights off', 'Swiping sends nothing')
+  await phone.locator('.column .on').click()
+  await until(() => mac.has('ask')._0 === 'Google today\'s news', 'A tap sends it')
+  sure(!await phone.locator('#ideas').isVisible(), 'And puts them away')
+  mac.news({ turns: [{ ...turn, ask: 'Mute' }] })
+  await laptop.locator('#words').focus()
+  await laptop.keyboard.press('ArrowDown')
+  await until(async () => await lit(laptop) === 'Mute', 'What you asked before comes first')
+  await laptop.keyboard.press('ArrowRight'); await laptop.keyboard.press('ArrowDown')
+  sure(await lit(laptop) === 'Screenshots to PDF', 'Arrows go along them')
+  await laptop.keyboard.press('Escape')
+  sure(!await laptop.locator('#ideas').isVisible(), 'Escape puts them away')
+  await laptop.keyboard.press('ArrowDown')
+  await laptop.keyboard.type('h')
+  sure(!await laptop.locator('#ideas').isVisible() && await laptop.locator('#words').inputValue() === 'h', 'So does typing')
+  await laptop.locator('#words').fill('')
+  await laptop.keyboard.press('ArrowDown')
+  await laptop.locator('.column .on').waitFor()
+  mac.news({ cards: [{ id: crypto.randomUUID().toUpperCase(), title: 'Go on?', detail: '', offersAlways: false }] })
+  await until(async () => await says(laptop) === 'Go on?' && !await laptop.locator('#ideas').isVisible(), 'A question goes before them')
+  mac.news({ cards: [], turns: [turn] })
+
   console.log('Looking')
   await phone.getByRole('button', { name: 'See your Mac' }).click()
   await until(() => mac.has('watch')?.width > 300, 'The screen starts')
@@ -222,7 +268,7 @@ try {
     await page.close()
   }
   sure(await laptop.evaluate(() => { const all = [...document.querySelectorAll('[id]')].map(one => one.id); return all.length === new Set(all).size }), 'Every name on the page is used once')
-  const weight = (await Promise.all(['', 'app.js', 'line.js', 'style.css', 'figtree.woff2', 'bloom.js', 'sky.js'].map(name => fetch(`${site}/${name}`).then(one => one.arrayBuffer())))).reduce((sum, one) => sum + one.byteLength, 0) / 1024
+  const weight = (await Promise.all(['', 'app.js', 'line.js', 'style.css', 'figtree.woff2', 'bloom.js', 'sky.js', 'ideas.js'].map(name => fetch(`${site}/${name}`).then(one => one.arrayBuffer())))).reduce((sum, one) => sum + one.byteLength, 0) / 1024
   sure(weight < 160, `It loads ${Math.round(weight)} KB, under 160`)
   sure(calls.every(one => one.startsWith(site) || one.startsWith('blob:') || one.startsWith('data:')), 'It calls nobody else')
   sure(!errors.filter(one => !/WebSocket/.test(one)).length, `No errors on the page ${errors.filter(one => !/WebSocket/.test(one))[0] ?? ''}`)

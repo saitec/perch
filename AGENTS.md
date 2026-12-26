@@ -7,7 +7,7 @@ Perch controls a Mac from its notch, a browser or an iPhone. The apps are SwiftU
 | Folder | What |
 |---|---|
 | `Sources/PerchKit` | Shared, no UI. `Action` (everything Perch can do), `Sentence` (words to actions, no AI), `Ideas` (what you could ask), `Wire` (messages), `Sealed` (encryption) |
-| `Sources/PerchUI` | The bloom, ink, type, buttons, cards, the ear |
+| `Sources/PerchUI` | The bloom, ink, type, buttons, cards, the ear, and the ideas as you see them (`Browsing`) |
 | `Sources/PerchMac` | The Mac app. `Brain` is the middle, `Hands` acts, `Eyes` looks, `Traces` knows what a job left and tidies it, `Phones` lets phones in, `Relay` waits at the meeting place, `Island` draws |
 | `Sources/PerchRemote` | The phone app's pages and connection. Also builds on the Mac, so the checks can run it |
 | `Web` | `public` is the web app, `relay.js` the meeting place (a Cloudflare Worker), `check.js` tries both in a real browser |

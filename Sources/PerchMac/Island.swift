@@ -36,11 +36,7 @@ public final class Island {
     public package(set) var isNear = false
     public var draft = "" { didSet { if !draft.isEmpty, spot != nil { spot = nil } } }
     /// Where you are in the ideas. Nil while the field is plain.
-    public private(set) var spot: Spot?
-    public struct Spot: Equatable, Sendable { public var shelf = 0, idea = 0 }
-    public private(set) var shelves: [Shelf] = []
-    /// Which way the shelves last went.
-    private(set) var way = 1.0
+    public private(set) var spot: Browse?
     /// The words are on their way from your mouth, not from your fingers.
     public private(set) var isHearing = false
     /// All of the answer is open.
@@ -196,19 +192,17 @@ public final class Island {
 
     /// The empty field, ready for a new task.
     var isHome: Bool { isOpen && brain.current == nil && brain.cards.isEmpty && !isHearing && !isAdding && !Clock.shared.isRinging }
-    public var idea: Idea? { spot.map { shelves[$0.shelf].ideas[$0.idea] } }
+    public var idea: Idea? { spot?.picked }
     /// One step. Right or down from the plain field opens the ideas, back past the first one closes them.
     @discardableResult
     public func look(across: Int = 0, down: Int = 0) -> Bool {
         guard isHome, draft.isEmpty else { return false }
-        guard let from = spot else {
+        guard var next = spot else {
             guard across > 0 || down > 0 else { return false }
-            (shelves, way, spot) = (Shelf.all(after: brain.asked), 1, Spot())
+            spot = Browse(after: brain.asked)
             return true
         }
-        if across < 0 && from.shelf == 0 || down < 0 && from.idea == 0 { spot = nil; return true }
-        let shelf = min(max(from.shelf + across, 0), shelves.count - 1)
-        if shelf != from.shelf { (way, spot) = (shelf > from.shelf ? 1 : -1, Spot(shelf: shelf)) } else { spot = Spot(shelf: shelf, idea: min(max(from.idea + down, 0), shelves[shelf].ideas.count - 1)) }
+        spot = next.look(across: across, down: down) ? next : nil
         return true
     }
     /// A key in the island. True when it was meant for the ideas, or for going away.

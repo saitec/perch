@@ -18,6 +18,13 @@ export function quick(words) {
     return String(+{ '+': a + b, '-': a - b, '×': a * b, '÷': a / b }[sign].toFixed(6))
   }
   if (/^what time is it/.test(said)) return `It’s ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+  if (said === 'take a screenshot') return 'Saved to your Desktop'
+  if (said === 'lock my mac') return 'Locked'
+  if (said === 'open my downloads') return 'Downloads is open'
+  if (said === 'timer for 20 minutes') return '20 minutes, starting now'
+  if (/^google /.test(said)) return `Searching for ${words.slice(7, 24)}`
+  const place = said.match(/^(?:put|make) this (left|right|full screen)$/)
+  if (place) return place[1] === 'full screen' ? 'It fills the screen' : `It’s on the ${place[1]}`
   const open = said.match(/^open (\w+)$/)
   if (open) return `${open[1][0].toUpperCase()}${open[1].slice(1)} is open`
   if (/dark mode/.test(said) && said.split(' ').length < 5) return 'Dark mode is on'

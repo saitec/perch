@@ -104,7 +104,8 @@ struct Desk<Content: View>: View {
     func spent() -> Double {
         var use = rusage()
         getrusage(RUSAGE_SELF, &use)
-        return [use.ru_utime, use.ru_stime].reduce(0) { $0 + Double($1.tv_sec) * 1000 + Double($1.tv_usec) / 1000 }
+        let seconds = Double(use.ru_utime.tv_sec + use.ru_stime.tv_sec), rest = Double(use.ru_utime.tv_usec + use.ru_stime.tv_usec)
+        return seconds * 1000 + rest / 1000
     }
     func cost(_ name: String, _ brain: Brain, open: Bool = true, light: Bool = false, ideas: Bool = false, steps: Bool = false) {
         let island = Island(brain: brain)
@@ -187,6 +188,9 @@ MainActor.assumeIsolated {
     let page = { (state: MacState, view: (PerchRemote.Link) -> AnyView) -> AnyView in let link = PerchRemote.Link(showing: state); return AnyView(PageFrame(link: link, at: 2.4) { view(link) }) }
     draw("phone-hello", phone, into: folder, WelcomePage(link: PerchRemote.Link(showing: sample), at: 2.4))
     draw("phone-ask", phone, into: folder, page(sample) { AnyView(AskPage(link: $0, at: 2.4)) })
+    var browse = Browse(after: ["Compare the three hotels"])
+    _ = browse.look(across: 1)
+    draw("phone-ideas", phone, into: folder, page(sample) { AnyView(AskPage(link: $0, at: 2.4, spot: browse)) })
     draw("phone-talk", phone, into: folder, page(talked) { AnyView(AskPage(link: $0, at: 2.4)) })
     draw("phone-done", phone, into: folder, page(finished) { AnyView(AskPage(link: $0, at: 2.4)) })
     draw("phone-asking", phone, into: folder, page(waiting) { AnyView(AskPage(link: $0, at: 2.4)) })

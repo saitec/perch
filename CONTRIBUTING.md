@@ -11,7 +11,7 @@ Open the file on GitHub, press the pencil, change it, and propose the change. Th
 | I want to | Go to | Then |
 |---|---|---|
 | Teach it a sentence | `Sources/PerchKit/Sentence.swift` | Add a line to `perch-check`, and to `docs/what-to-say.md` |
-| Add an idea to the notch | `Sources/PerchKit/Ideas.swift` | Four words at most. `perch-check` tries each one |
+| Add an idea | `Sources/PerchKit/Ideas.swift`, and `Web/public/ideas.js` | Four words at most. `perch-check` tries each one, `Web/check.js` that both lists agree |
 | Add something it can do | `Action.swift`, then `Hands.swift` | Can't be undone? Set `needsYes` |
 | Change the notch | `Sources/PerchMac/Island.swift` | Look at `./build.sh pictures` |
 | Change the web app | `Web/public` | `cd Web && npm install && npm run check` |
