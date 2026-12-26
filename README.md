@@ -20,13 +20,13 @@ Warm light means it needs a yes.
 
 ![Asking for a yes](docs/pictures/mac-asking.png)
 
-Or say it from any browser. Scan the code once, and you're in.
+Or say it from any browser. Tap the petals and talk. While your Mac works, the sky fills with signs.
 
 ![In a browser](docs/pictures/web-laptop.png)
 
 | | | |
 |---|---|---|
-| ![Ask](docs/pictures/web-ready.png) | ![Clean up](docs/pictures/web-done.png) | ![A yes or a no](docs/pictures/web-asking.png) |
+| ![Working](docs/pictures/web-working.png) | ![Clean up](docs/pictures/web-done.png) | ![A yes or a no](docs/pictures/web-asking.png) |
 
 ## Get it
 
@@ -40,7 +40,9 @@ Or say it from any browser. Scan the code once, and you're in.
 
 **Phone or laptop**
 
-On the Mac: the phone in the notch, then Add a phone. Scan the code, or copy the link.
+1. Put up [your own web app](#your-own-web-app), once. It's free.
+2. On the Mac: the phone in the notch, then Add a phone.
+3. Scan the code, or copy the link.
 
 **iPhone app** (iOS 26, if you want a trackpad and controls too)
 

@@ -117,7 +117,7 @@ struct QuestionPage: View {
             Text(card.headline).font(.fig(54)).tracking(-2.2).multilineTextAlignment(.center).minimumScaleFactor(0.5).lineLimit(3)
             if !card.whole.isEmpty {
                 ScrollView { Text(card.whole).font(.system(size: 16, design: .monospaced)).foregroundStyle(Ink.deep).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(18) }
-                    .scrollBounceBehavior(.basedOnSize).fixedSize(horizontal: false, vertical: true).frame(maxHeight: 220).background(.white.opacity(0.92), in: .rect(cornerRadius: 24, style: .continuous))
+                    .scrollBounceBehavior(.basedOnSize).frame(maxHeight: 220).fixedSize(horizontal: false, vertical: true).background(.white.opacity(0.92), in: .rect(cornerRadius: 24, style: .continuous))
             }
             HStack(spacing: 10) {
                 choice("No", .no)
@@ -259,15 +259,19 @@ struct TurnPage<Picture: View>: View {
             picture
             Text(turn.state == .working ? turn.step ?? "Thinking" : turn.headline).font(.fig(56)).tracking(-2.2).multilineTextAlignment(.center).minimumScaleFactor(0.5).lineLimit(3).contentTransition(.opacity)
             if turn.state != .working, turn.mess != nil || turn.more != nil {
-                HStack(spacing: 10) {
-                    if let mess = turn.mess { TidyRow(mess, tall: 58, act: tidy) }
-                    if turn.more != nil { Button { isReading.toggle() } label: { Label("Read it all", systemImage: "ellipsis") }.buttonStyle(Dot(58, on: isReading)) }
-                }
-                if isReading, let more = turn.more { ScrollView { Text(more.rich).font(.system(size: 18)).tint(Ink.words).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }.scrollBounceBehavior(.basedOnSize).fixedSize(horizontal: false, vertical: true).frame(maxHeight: 220).transition(.opacity) }
+                // As big as fits on one line.
+                ViewThatFits(in: .horizontal) { choices(58); choices(50); choices(44); choices(38) }
+                if isReading, let more = turn.more { ScrollView { Text(more.rich).font(.system(size: 18)).tint(Ink.words).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }.scrollBounceBehavior(.basedOnSize).frame(maxHeight: 220).fixedSize(horizontal: false, vertical: true).transition(.opacity) }
             }
         }
         .padding(.horizontal, 18).frame(maxHeight: .infinity).accessibilityHint(turn.ask)
         .animation(.spring(response: 0.4, dampingFraction: 1), value: turn).animation(.spring(response: 0.36, dampingFraction: 1), value: isReading)
+    }
+    private func choices(_ tall: CGFloat) -> some View {
+        HStack(spacing: 10) {
+            if let mess = turn.mess { TidyRow(mess, tall: tall, act: tidy) }
+            if turn.more != nil { Button { isReading.toggle() } label: { Label("Read it all", systemImage: "ellipsis") }.buttonStyle(Dot(tall, on: isReading)) }
+        }
     }
 }
 

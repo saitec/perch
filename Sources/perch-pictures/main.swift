@@ -101,7 +101,9 @@ MainActor.assumeIsolated {
     var talked = sample, waiting = sample, finished = sample
     talked.turns = [busy]
     waiting.cards = [card]
+    // The most it can offer at once has to fit.
     finished.turns = [told]
+    finished.turns[0].mess = Mess(windows: 2, files: 1)
     let page = { (state: MacState, view: (PerchRemote.Link) -> AnyView) -> AnyView in let link = PerchRemote.Link(showing: state); return AnyView(PageFrame(link: link, at: 2.4) { view(link) }) }
     draw("phone-hello", phone, into: folder, WelcomePage(link: PerchRemote.Link(showing: sample), at: 2.4))
     draw("phone-ask", phone, into: folder, page(sample) { AnyView(AskPage(link: $0, at: 2.4)) })
