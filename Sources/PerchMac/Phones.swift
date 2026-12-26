@@ -164,7 +164,6 @@ public final class Phones {
     private func enter(_ guest: Guest, _ name: String) {
         guest.isIn = true
         online.insert(guest.device ?? "")
-        brain.say("\(name) is here")
         brain.refresh()
         guest.send(.state(brain.full))
     }

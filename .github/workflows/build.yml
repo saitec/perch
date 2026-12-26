@@ -76,6 +76,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: ./build.sh dmg
       - run: ./Phone/together.sh
+        timeout-minutes: 20
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: together, path: together }

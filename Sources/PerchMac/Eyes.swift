@@ -41,7 +41,7 @@ enum Eyes {
         settings.minimumFrameInterval = CMTime(value: 1, timescale: 20)
         settings.pixelFormat = kCVPixelFormatType_32BGRA
         settings.queueDepth = 3
-        return (SCContentFilter(display: display, excludingWindows: []), settings)
+        return (SCContentFilter(display: display, excludingWindows: content.windows.filter { $0.title == Island.light }), settings)
     }
 
     static func jpeg(_ picture: CGImage, _ quality: Double) -> Data? {

@@ -97,101 +97,45 @@ public struct Bar: View {
     }
 }
 
-/// What you asked, what it's doing, what came of it.
-public struct TurnView: View {
-    let turn: Turn, size: CGFloat, mood: Orb.Mood?, at: Double?
-    /// `mood` puts the orb beside it; nil for turns that are over.
-    public init(_ turn: Turn, size: CGFloat = 14, mood: Orb.Mood? = nil, at: Double? = nil) { (self.turn, self.size, self.mood, self.at) = (turn, size, mood, at) }
-
-    public var body: some View {
-        VStack(alignment: .leading, spacing: size * 0.6) {
-            HStack(alignment: .top, spacing: size * 0.7) {
-                if let mood { Orb(mood, at: at).frame(width: size * 2.2, height: size * 2.2) }
-                Spacer(minLength: 0)
-                Text(turn.ask).font(.system(size: size)).foregroundStyle(Ink.words).padding(.horizontal, size * 0.85).padding(.vertical, size * 0.5)
-                    .background(Ink.wash, in: .rect(cornerRadius: size * 1.05, style: .continuous))
-            }
-            if let step = turn.step, turn.state == .working {
-                HStack(spacing: 7) {
-                    Circle().fill(Ink.good).frame(width: 6, height: 6)
-                    Text(step).font(.system(size: size * 0.86)).foregroundStyle(Ink.soft).lineLimit(1).contentTransition(.opacity)
-                }
-                .transition(.opacity)
-            }
-            if !turn.answer.isEmpty {
-                Text(Self.rich(turn.answer)).font(.system(size: size)).lineSpacing(size * 0.18).foregroundStyle(turn.state == .failed ? Ink.bad : Ink.words)
-                    .textSelection(.enabled).tint(Ink.words).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
-            } else if turn.state == .stopped { Text("Stopped").font(.system(size: size)).foregroundStyle(Ink.soft) }
-        }
-        .animation(.smooth(duration: 0.25), value: turn)
-    }
-
+public extension String {
     /// Bold, italics, code and links, with the line breaks kept.
-    public static func rich(_ text: String) -> AttributedString {
-        (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
-    }
+    var rich: AttributedString { (try? AttributedString(markdown: self, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(self) }
 }
 
-/// Somebody wants a yes. The exact command is always in sight.
+/// Somebody wants a yes. A few words, and all of it one touch away.
 public struct CardView: View {
-    let card: Card, size: CGFloat, answer: (Reply) -> Void
-    public init(_ card: Card, size: CGFloat = 13, answer: @escaping (Reply) -> Void) { (self.card, self.size, self.answer) = (card, size, answer) }
+    let card: Card, size: CGFloat, isWhole: Bool, answer: (Reply) -> Void
+    @State private var isOpen = false
+    public init(_ card: Card, size: CGFloat = 13, isWhole: Bool = false, answer: @escaping (Reply) -> Void) { (self.card, self.size, self.isWhole, self.answer) = (card, size, isWhole, answer) }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: size * 0.75) {
-            HStack(spacing: size * 0.7) {
-                Orb(.asking, at: 1).frame(width: size * 1.9, height: size * 1.9)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(card.title).font(.system(size: size * 1.1, weight: .semibold)).foregroundStyle(Ink.words).lineLimit(2)
-                    Caps(card.from, size: size * 0.68).foregroundStyle(Ink.soft)
+        VStack(alignment: .leading, spacing: size) {
+            Button { isOpen.toggle() } label: {
+                HStack(spacing: size * 0.9) {
+                    Orb(.asking, at: 1).frame(width: size * 2.8, height: size * 2.8)
+                    Text(card.headline).font(.system(size: size * 1.4, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                    Spacer(minLength: 0)
+                    if !card.whole.isEmpty, !isWhole { Image(systemName: "ellipsis").font(.system(size: size * 1.1, weight: .semibold)).foregroundStyle(Ink.soft) }
                 }
+                .contentShape(Rectangle())
             }
-            if !card.detail.isEmpty {
-                // Never cut: a long command hiding its end is how people get fooled.
-                ScrollView { Text(card.detail).font(.system(size: size * 0.9, design: .monospaced)).foregroundStyle(Ink.words).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(size * 0.75) }
-                    .scrollBounceBehavior(.basedOnSize).frame(maxHeight: size * 8).fixedSize(horizontal: false, vertical: true)
-                    .background(Ink.wash, in: .rect(cornerRadius: size * 0.8, style: .continuous))
-            }
+            .buttonStyle(.plain).accessibilityHint(card.whole)
             HStack(spacing: 8) {
-                Button("No") { answer(.no) }.buttonStyle(Pill(tall: size * 2.4))
-                Spacer(minLength: 0)
-                if card.offersAlways { Button("Always") { answer(.always) }.buttonStyle(Pill(tall: size * 2.4)) }
-                Button("Yes") { answer(.yes) }.buttonStyle(Pill(main: true, tall: size * 2.4))
+                choice("No", "xmark") { answer(.no) }
+                if card.offersAlways { Button("Always") { answer(.always) }.buttonStyle(Pill(tall: size * 3)) }
+                choice("Yes", "checkmark", main: true) { answer(.yes) }
+            }
+            if isOpen || isWhole, !card.whole.isEmpty {
+                // Never cut: a long command hiding its end is how people get fooled.
+                ScrollView { Text(card.whole).font(.system(size: size * 0.9, design: .monospaced)).foregroundStyle(Ink.soft).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
+                    .scrollBounceBehavior(.basedOnSize).frame(maxHeight: size * 10).fixedSize(horizontal: false, vertical: true).transition(.opacity)
             }
         }
+        .foregroundStyle(Ink.words).animation(.spring(response: 0.36, dampingFraction: 1), value: isOpen)
     }
-}
-
-public struct SessionRow: View {
-    let session: Session, size: CGFloat
-    public init(_ session: Session, size: CGFloat = 13) { (self.session, self.size) = (session, size) }
-    public var body: some View {
-        HStack(spacing: size * 0.75) {
-            Group {
-                switch session.state {
-                case .working: Orb(.thinking)
-                case .waiting: Orb(.asking)
-                case .done: Image(systemName: "checkmark.circle.fill").resizable().foregroundStyle(Ink.good).padding(3)
-                case .idle: Orb(.resting)
-                }
-            }
-            .frame(width: size * 1.7, height: size * 1.7)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(session.folder).font(.system(size: size, weight: .semibold)).foregroundStyle(Ink.words).lineLimit(1)
-                if !session.last.isEmpty { Text(session.last).font(.system(size: size * 0.88)).foregroundStyle(Ink.soft).lineLimit(1) }
-            }
-            Spacer(minLength: 0)
-            Caps(word, size: size * 0.68).foregroundStyle(session.state == .waiting ? Ink.ask : Ink.soft)
-        }
-        .accessibilityElement(children: .combine)
-    }
-    private var word: String {
-        switch session.state {
-        case .working: "Working"
-        case .waiting: "Needs you"
-        case .done: "Done"
-        case .idle: "Ready"
-        }
+    private func choice(_ name: String, _ symbol: String, main: Bool = false, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(systemName: symbol).font(.system(size: size * 1.2, weight: .bold)).foregroundStyle(main ? Ink.paper : Ink.words).frame(maxWidth: .infinity).frame(height: size * 3).background(main ? Ink.solid : Ink.wash, in: Capsule()).contentShape(Capsule()) }
+            .buttonStyle(.plain).accessibilityLabel(name)
     }
 }
 

@@ -13,11 +13,8 @@ public final class Brain {
 
     public package(set) var turns: [Turn] = []
     public package(set) var cards: [Card] = []
-    public package(set) var sessions: [Session] = []
     /// The dials, read again whenever somebody can see them.
     public package(set) var state = MacState()
-    /// A short word about something that just happened, like a phone connecting.
-    public package(set) var notice: String?
 
     /// The turn the island shows. Nil is home.
     public package(set) var shown: UUID?
@@ -31,7 +28,6 @@ public final class Brain {
     @ObservationIgnored private var acting: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var awake: NSObjectProtocol?
     @ObservationIgnored private var reading: Task<Void, Never>?
-    @ObservationIgnored private var forgetting: Task<Void, Never>?
 
     /// One worker and what it was allowed. A follow-up is a new turn for the same job.
     @MainActor final class Job {
@@ -86,7 +82,7 @@ public final class Brain {
                 acting[id] = nil
             }
         case nil:
-            guard working.count <= 6 else { return end(id, .failed, "Six jobs are running already. Stop one, or wait for one to finish.") }
+            guard working.count <= 6 else { return end(id, .failed, "Too many jobs\n\nSix are running already. Stop one, or wait for one to finish.") }
             count += 1
             let notes = notes(), job = Job(count, id)
             jobs[id] = job
@@ -193,10 +189,10 @@ let files = state == .done ? job.map { Self.made(since: $0.began, namedIn: answe
         // Words said at the very last moment wake it up again.
         if turn.state != .working { guard case .step = news else { return }; edit(turn.id) { $0.state = .working }; unseen.remove(turn.id); rouse() }
         switch news {
-        case .step(let words): edit(turn.id) { ($0.step, $0.answer) = (words, "") }
+        case .step(let symbol, let words): edit(turn.id) { ($0.step, $0.answer) = (words, ""); if $0.trail.last != symbol { $0.trail = $0.trail.suffix(11) + [symbol] } }
         case .text(let words): edit(turn.id) { $0.answer = words }
         case .done(let words): end(turn.id, .done, words)
-        case .failed(let words): end(turn.id, .failed, words.contains("/login") ? "Claude Code isn't signed in on this Mac. Open Terminal, type claude, and sign in once. Then ask again." : words)
+        case .failed(let words): end(turn.id, .failed, words.contains("/login") ? "Sign in to Claude\n\nOpen Terminal, type claude, and sign in once. Then ask again." : words)
         }
     }
 
@@ -355,45 +351,18 @@ let files = state == .done ? job.map { Self.made(since: $0.began, namedIn: answe
     // MARK: Claude Code in the terminals
 
     private func hook(_ words: [String: Any], _ caller: Door.Caller) {
-        guard let id = words["session_id"] as? String, let event = words["hook_event_name"] as? String else { return caller.answer() }
-        let folder = ((words["cwd"] as? String ?? "") as NSString).lastPathComponent
-        func note(_ state: Session.State, _ last: String? = nil) {
-            var session = sessions.first { $0.id == id } ?? Session(id: id, folder: folder)
-            (session.state, session.seen) = (state, .now)
-            if let last { session.last = String(last.trimmingCharacters(in: .whitespacesAndNewlines).prefix(160)) }
-            sessions.removeAll { $0.id == id }
-            sessions.insert(session, at: 0)
-            if sessions.count > 12 { sessions.removeLast() }
-        }
-        switch event {
-        case "SessionStart": note(.idle)
-        case "SessionEnd": sessions.removeAll { $0.id == id }
-        case "UserPromptSubmit": note(.working, words["prompt"] as? String)
-        case "PostToolUse": note(.working)
-        case "Stop": note(.done, words["last_assistant_message"] as? String)
-        case "Notification": if ["permission_prompt", "elicitation_dialog"].contains(words["notification_type"] as? String) { note(.waiting) }
-        case "PermissionRequest":
-            let tool = words["tool_name"] as? String ?? "Tool"
-            note(.waiting)
-            // A question with choices belongs in the terminal, where the choices are.
-            if tool == "AskUserQuestion" { break }
-            let offered = (words["permission_suggestions"] as? [Any]).flatMap { $0.isEmpty ? nil : $0 }
-            let card = Card(title: Hooks.title(tool), detail: Hooks.detail(words["tool_input"] as? [String: Any] ?? [:]), from: folder, offersAlways: offered != nil)
-            show(card) { [weak self] reply in
-                caller.answer(Hooks.answer(reply, suggestions: offered))
-                if let self, let at = sessions.firstIndex(where: { $0.id == id }) { sessions[at].state = .working }
+        // A question with choices belongs in the terminal, where the choices are.
+        guard words["hook_event_name"] as? String == "PermissionRequest", let tool = words["tool_name"] as? String, tool != "AskUserQuestion" else { return caller.answer() }
+        let offered = (words["permission_suggestions"] as? [Any]).flatMap { $0.isEmpty ? nil : $0 }
+        let card = Card(title: Hooks.title(tool), detail: Hooks.detail(words["tool_input"] as? [String: Any] ?? [:]), from: ((words["cwd"] as? String ?? "") as NSString).lastPathComponent, offersAlways: offered != nil)
+        show(card) { caller.answer(Hooks.answer($0, suggestions: offered)) }
+        // Answered in the terminal instead? Then the hook is gone, and so is the card.
+        Task {
+            while cards.contains(where: { $0.id == card.id }) {
+                if caller.isGone { cards.removeAll { $0.id == card.id }; answers[card.id] = nil; caller.answer(); break }
+                try? await Task.sleep(for: .milliseconds(400))
             }
-            // Answered in the terminal instead? Then the hook is gone, and so is the card.
-            Task {
-                while cards.contains(where: { $0.id == card.id }) {
-                    if caller.isGone { cards.removeAll { $0.id == card.id }; answers[card.id] = nil; caller.answer(); break }
-                    try? await Task.sleep(for: .milliseconds(400))
-                }
-            }
-            return
-        default: break
         }
-        caller.answer()
     }
 
     // MARK: Reading the dials
@@ -417,14 +386,8 @@ let files = state == .done ? job.map { Self.made(since: $0.began, namedIn: answe
     /// Everything a phone shows.
     public var full: MacState {
         var all = state
-        (all.turns, all.cards, all.sessions) = (Array(turns.suffix(12)), cards, sessions)
+        (all.turns, all.cards) = (Array(turns.suffix(12)), cards)
         return all
-    }
-
-    package func say(_ words: String) {
-        notice = words
-        forgetting?.cancel()
-        forgetting = Task { try? await Task.sleep(for: .seconds(3)); if !Task.isCancelled { notice = nil } }
     }
 }
 

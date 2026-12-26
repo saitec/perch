@@ -33,14 +33,19 @@ public final class Island {
     public var crown = Crown(hasNotch: false, size: CGSize(width: 46, height: 24), drop: 4, middle: 0)
     /// Opened on purpose, with the shortcut or a click. Stays until it's done.
     public var isHeld = false
-    public private(set) var isNear = false
+    public package(set) var isNear = false
     public var draft = ""
     /// The words are on their way from your mouth, not from your fingers.
     public private(set) var isHearing = false
+    /// All of the answer is open.
+    public var isReading = false
+    /// The next words go to the job on show.
+    public private(set) var isAdding = false
     /// Goes up when the text field should take the keyboard.
     private(set) var focus = 0
     @ObservationIgnored var shape = CGRect.zero
-    @ObservationIgnored private var panel: Panel?
+    @ObservationIgnored private var panel: Panel?, sky: NSPanel?, setting: Task<Void, Never>?
+    nonisolated static let light = "Perch light"
     @ObservationIgnored private var cooling: Task<Void, Never>?
     @ObservationIgnored private var leaving: Task<Void, Never>?
     @ObservationIgnored private var pressed: Date?
@@ -64,12 +69,39 @@ public final class Island {
         panel?.orderFrontRegardless()
         brain.watch { [weak self] in self?.isOpen == true || Phones.shared.isWatched }
         follow()
+        glow()
     }
     private func place(_ screen: NSScreen?) {
         guard let screen else { return }
         let panel = panel ?? make()
         crown = Crown.on(screen)
         panel.setFrame(CGRect(x: (crown.middle - Self.room.width / 2).rounded(), y: screen.frame.maxY - Self.room.height, width: Self.room.width, height: Self.room.height), display: true)
+        let sky = sky ?? makeSky()
+        sky.setFrame(screen.frame, display: true)
+        self.screen = screen.frame
+    }
+    /// The screen the island is on. The light follows its edge.
+    private(set) var screen = CGRect.zero
+    private func makeSky() -> NSPanel {
+        let sky = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        (sky.backgroundColor, sky.isOpaque, sky.hasShadow, sky.hidesOnDeactivate, sky.isReleasedWhenClosed, sky.ignoresMouseEvents) = (.clear, false, false, false, false, true)
+        sky.title = Self.light
+        sky.level = .statusBar
+        sky.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        let view = NSHostingView(rootView: SkyView(island: self))
+        view.sizingOptions = []
+        sky.contentView = view
+        self.sky = sky
+        return sky
+    }
+    public var mood: Light.Mood? { !brain.cards.isEmpty ? .asking : isBlooming ? .done : brain.working.contains { brain.isJob($0.id) } ? .working : nil }
+    /// The light's window is only there while there is light.
+    private func glow() {
+        let mood = withObservationTracking { mood } onChange: { [weak self] in Task { @MainActor in self?.glow() } }
+        setting?.cancel()
+        if mood != nil { sky?.orderFrontRegardless(); panel?.orderFrontRegardless() } else {
+            setting = Task { try? await Task.sleep(for: .seconds(1.4)); if !Task.isCancelled { sky?.orderOut(nil) } }
+        }
     }
     private func make() -> Panel {
         let panel = Panel(contentRect: CGRect(origin: .zero, size: Self.room), styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView], backing: .buffered, defer: false)
@@ -96,54 +128,59 @@ public final class Island {
             if inside { brain.refresh() } else { settle() }
         }
     }
-    /// After an answer it stays long enough to read, then goes back up.
+    /// After an answer it stays long enough to see, then goes back up.
     private func settle() {
         leaving?.cancel()
-        guard isHeld, !isNear, draft.isEmpty, let turn = brain.current, turn.state != .working else { return }
+        guard isHeld, !isNear, !isReading, !isAdding, draft.isEmpty, let turn = brain.current, turn.state != .working else { return }
         leaving = Task {
-            try? await Task.sleep(for: .seconds(min(4 + Double(turn.answer.count) / 18, 25)))
-            if !Task.isCancelled, !isNear, !isHearing, draft.isEmpty { close() }
+            try? await Task.sleep(for: .seconds(brain.isJob(turn.id) ? 9 : turn.state == .done ? 2.5 : 6))
+            if !Task.isCancelled, !isNear, !isHearing, !isReading, !isAdding, draft.isEmpty { close() }
         }
     }
-    /// A job goes on without you: the island shows that it heard, then goes back up and glows.
-    private func tuck() {
-        settle()
-        guard let id = brain.current?.id, brain.isJob(id) else { return }
-        leaving?.cancel()
-        leaving = Task {
-            try? await Task.sleep(for: .seconds(1.4))
-            if !Task.isCancelled, !isNear, !isHearing, draft.isEmpty, brain.current?.state == .working { close() }
-        }
-    }
-    /// A finished job opens the island with its result, unless you're in the middle of something here.
+    /// A job goes on without you: the island goes up, and the light leaves it.
+    private func sent() { if let id = brain.current?.id, brain.isJob(id), brain.current?.state == .working { close() } else { settle() } }
+    /// When a job is done the light flows back in, and the island opens with the result,
+    /// unless you're in the middle of something here.
     private func follow() {
         let before = brain.landed
         withObservationTracking { _ = brain.isWorking; _ = brain.landed } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
-                if self.brain.landed != before {
-                    self.bloom()
-                    if !self.isHearing, self.draft.isEmpty, let turn = self.brain.turns.last(where: { $0.state != .working && self.brain.unseen.contains($0.id) }) { self.brain.show(turn.id); self.isHeld = true }
-                }
+                if self.brain.landed != before { self.land() }
                 self.settle()
                 self.follow()
             }
         }
     }
-    /// The glow brightens once when a job is done.
+    /// The light brightens once when a job is done.
     private(set) var isBlooming = false
-    private func bloom() { isBlooming = true; Task { try? await Task.sleep(for: .seconds(2.2)); isBlooming = false } }
+    private func land() {
+        isBlooming = true
+        Task {
+            try? await Task.sleep(for: .seconds(0.7))
+            isBlooming = false
+            try? await Task.sleep(for: .seconds(0.75))
+            guard !isHearing, !isAdding, draft.isEmpty, let turn = brain.turns.last(where: { $0.state != .working && brain.unseen.contains($0.id) }) else { return }
+            show(turn.id)
+            isHeld = true
+            settle()
+        }
+    }
+    func show(_ id: UUID?) { (isReading, isAdding) = (false, false); brain.show(id) }
+    func add() { isAdding = true; type() }
     public func close() {
         leaving?.cancel()
         if isHearing { ear.cancel() }
-        (isHeld, isNear, isHearing, draft) = (false, false, false, "")
+        (isHeld, isNear, isHearing, isReading, isAdding, draft) = (false, false, false, false, false, "")
         panel?.resignKey()
         panel?.orderFrontRegardless()
     }
     func escape() { if isHearing { ear.cancel(); isHearing = false } else { close() } }
 
-    /// Opens with the cursor in the field.
-    public func write() {
+    /// Opens for a new task.
+    public func write() { show(nil); type() }
+    /// Puts the cursor in the field.
+    func type() {
         isHeld = true
         brain.refresh()
         panel?.makeKeyAndOrderFront(nil)
@@ -165,12 +202,13 @@ public final class Island {
                 ear.cancel()
                 isHearing = false
                 // The shortcut always means something new. Typing under a job adds to that one.
-                if isHeld, draft.isEmpty { close() } else { brain.show(nil); write() }
+                if isHeld, draft.isEmpty { close() } else { write() }
             } else { heard() }
         }
     }
-    public func listen() {
+    public func listen(adding: Bool = false) {
         leaving?.cancel()
+        isAdding = adding
         (isHearing, isHeld) = (true, true)
         Task { await ear.start() }
     }
@@ -179,15 +217,28 @@ public final class Island {
         Task {
             let words = await ear.finish()
             isHearing = false
-            if !words.isEmpty { brain.ask(words); tuck() } else if ear.trouble == nil { close() }
+            if !words.isEmpty { ask(words) } else if ear.trouble == nil { close() } else { show(nil) }
         }
     }
     func send() {
         let words = draft
         draft = ""
-        // Typed under an answer, it goes on with that one.
-        brain.ask(words, following: brain.current?.id)
-        tuck()
+        ask(words)
+    }
+    private func ask(_ words: String) {
+        let following = isAdding ? brain.current?.id : nil
+        (isAdding, isReading) = (false, false)
+        brain.ask(words, following: following)
+        sent()
+    }
+}
+
+public struct SkyView: View {
+    let island: Island, at: Double?, far: Double
+    public init(island: Island, at: Double? = nil, far: Double = 1) { (self.island, self.at, self.far) = (island, at, far) }
+    public var body: some View {
+        let crown = island.crown
+        Light(island.mood ?? (at != nil && island.brain.isWorking ? .working : nil), dip: .init(size: CGSize(width: crown.size.width + (crown.hasNotch ? 80 : 0), height: crown.drop + crown.size.height), middle: at == nil ? crown.middle - island.screen.midX : 0), at: at, far: far)
     }
 }
 

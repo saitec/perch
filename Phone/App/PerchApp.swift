@@ -66,9 +66,8 @@ struct Shortcuts: AppShortcutsProvider {
             state.playing = Playing(title: "Clair de Lune", artist: "Claude Debussy", app: "Spotify", isPlaying: true)
             state.apps = ["Safari", "Slack", "Notes", "Terminal", "Figma"]
             (state.canTouch, state.canSee) = (true, true)
-            state.turns = [Turn(ask: "Chrome on the left, Slack on the right", answer: "Chrome is on the left, Slack on the right.", state: .done),
-                           Turn(ask: "Find the invoice from March and tell me the total", step: "Looking through Documents")]
-            state.sessions = [Session(id: "1", folder: "website", state: .working, last: "Fix the header on small screens")]
+            state.turns = [Turn(ask: "Chrome on the left, Slack on the right", answer: "$47.20 in November\n\nMost of it was the train.", state: .done),
+                           Turn(ask: "Find the invoice from March and tell me the total", step: "Adding it up", trail: ["folder.fill", "doc.text.fill", "terminal.fill"])]
             if UserDefaults.standard.bool(forKey: "card") { state.cards = [Card(title: "Run this command?", detail: "git push origin main", from: "website", offersAlways: true)] }
             return state
         }

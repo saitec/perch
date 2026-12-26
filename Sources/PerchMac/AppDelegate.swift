@@ -27,10 +27,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         Music.shared.start()
         Island.shared.start()
         Phones.shared.start()
-        if !UserDefaults.standard.bool(forKey: "met") { UserDefaults.standard.set(true, forKey: "met"); Self.settings(.general) }
+        if !UserDefaults.standard.bool(forKey: "met") { UserDefaults.standard.set(true, forKey: "met"); Self.settings(.hello) }
     }
     public func applicationWillTerminate(_ note: Notification) { frontDoor?.shut(); Brain.shared.stopAll(); Phones.shared.stop() }
-    public func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows: Bool) -> Bool { Self.settings(.general); return false }
+    public func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows: Bool) -> Bool { Self.settings(.hello); return false }
 
     static func settings(_ page: Page) {
         if window == nil {

@@ -195,6 +195,10 @@ final class Box: @unchecked Sendable { var home: Home?; var works = true }
     check("stop stops it", brain.current?.state == .stopped && !brain.isWorking)
     brain.show(nil)
     check("home lists the last jobs, and the one not seen yet", brain.others.count == 4)
+    let told = Turn(ask: "", answer: "**$47.20 in November**\n\nMost of it was the train.", state: .done), long = Turn(ask: "", answer: "Everything is where it was before you asked.", state: .done)
+    check("four words at most", told.headline == "$47.20 in November" && told.more == "Most of it was the train." && long.headline == "Done" && long.more == long.answer)
+    check("a long question hides behind a short one", Card(title: "Would you like me to send this now?", detail: "Hi").headline == "Go ahead?")
+    for (name, input) in [("Bash", ["description": "Adding up every single one of the numbers"]), ("mcp__mac__look", ["app": "Visual Studio Code Insiders"]), ("mcp__mac__do", ["sentence": "put chrome left and slack right"])] { check("\(name) fits in four words", Claude.step(name, input).1.isBrief) }
     for words in ["Send", "Send Message", "Buy now", "Place your order", "Delete…", "Pay $20", "Submit"] { check("“\(words)” needs a yes", Reach.isDanger(words)) }
     for words in ["Sender", "Search", "Save", "Sign in", "Next", "Payments", "Orders"] { check("“\(words)” doesn't", !Reach.isDanger(words)) }
     check("links are told apart", Claude.links(in: "See https://a.com/x?q=1, and <https://b.org/>.") == ["https://a.com/x?q=1", "https://b.org"])

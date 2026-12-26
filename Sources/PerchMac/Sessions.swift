@@ -2,8 +2,7 @@
 // Copyright (C) 2026 Vorssaint
 // Copyright (C) 2026 MF DEV, Adrian and the Openbar contributors
 //
-//  What Openbar is about: the Claude Code sessions in your terminals, in the
-//  notch. The hook, the way it answers a permission and the care around the
+//  When a Claude Code session in a terminal needs a yes, the notch asks. The hook, the way it answers a permission and the care around the
 //  settings file come from Openbar's ClaudeHookInstaller.swift and
 //  ClaudeHookMessage.swift.
 
@@ -11,7 +10,7 @@ import Foundation
 import PerchKit
 
 package enum Hooks {
-    package static let events = ["SessionStart", "SessionEnd", "UserPromptSubmit", "PostToolUse", "PermissionRequest", "Notification", "Stop"]
+    package static let events = ["PermissionRequest"]
     package static let marker = "# perch-hook"
     package static var file: URL { FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude/settings.json") }
 
@@ -44,8 +43,7 @@ package enum Hooks {
     package static func added(_ settings: [String: Any], _ command: String) -> [String: Any] {
         var settings = removed(settings), hooks = settings["hooks"] as? [String: Any] ?? [:]
         for event in events {
-            var group: [String: Any] = ["hooks": [["type": "command", "command": command, "timeout": event == "PermissionRequest" ? 600 : 5]]]
-            if ["PostToolUse", "PermissionRequest"].contains(event) { group["matcher"] = "*" }
+            let group: [String: Any] = ["hooks": [["type": "command", "command": command, "timeout": 600]], "matcher": "*"]
             hooks[event] = (hooks[event] as? [[String: Any]] ?? []) + [group]
         }
         settings["hooks"] = hooks

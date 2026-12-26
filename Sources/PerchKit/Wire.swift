@@ -16,8 +16,10 @@ public struct Turn: Codable, Equatable, Identifiable, Sendable {
     public var fromPhone: Bool
     /// What it made, as paths on the Mac.
     public var files: [String] = []
-    public init(id: UUID = UUID(), ask: String, step: String? = nil, answer: String = "", state: State = .working, fromPhone: Bool = false, files: [String] = []) {
-        (self.id, self.ask, self.step, self.answer, self.state, self.fromPhone, self.files) = (id, ask, step, answer, state, fromPhone, files)
+    /// What it did so far, as symbols.
+    public var trail: [String] = []
+    public init(id: UUID = UUID(), ask: String, step: String? = nil, answer: String = "", state: State = .working, fromPhone: Bool = false, files: [String] = [], trail: [String] = []) {
+        (self.id, self.ask, self.step, self.answer, self.state, self.fromPhone, self.files, self.trail) = (id, ask, step, answer, state, fromPhone, files, trail)
     }
 }
 
@@ -35,19 +37,6 @@ public struct Card: Codable, Equatable, Identifiable, Sendable {
     }
 }
 public enum Reply: String, Codable, Sendable { case yes, always, no }
-
-/// A coding agent running in a terminal on the Mac.
-public struct Session: Codable, Equatable, Identifiable, Sendable {
-    public enum State: String, Codable, Sendable { case working, waiting, done, idle }
-    public var id: String
-    public var folder: String
-    public var state: State
-    public var last: String
-    public var seen: Date
-    public init(id: String, folder: String, state: State = .idle, last: String = "", seen: Date = .now) {
-        (self.id, self.folder, self.state, self.last, self.seen) = (id, folder, state, last, seen)
-    }
-}
 
 public struct Playing: Codable, Equatable, Sendable {
     public var title: String, artist: String, app: String, isPlaying: Bool
@@ -70,7 +59,6 @@ public struct MacState: Codable, Equatable, Sendable {
     public var playing: Playing?
     public var turns: [Turn] = []
     public var cards: [Card] = []
-    public var sessions: [Session] = []
     public var apps: [String] = []
     public var timerEnds: Date?
     /// Without these the trackpad and the screen can't work, and the phone says so.

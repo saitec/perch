@@ -11,79 +11,66 @@ import Speech
 import SwiftUI
 
 public enum Page: String, CaseIterable, Identifiable {
-    case general = "General", phones = "Phones", agents = "Agents"
+    case hello = "Perch", phones = "Phones", more = "More"
     public var id: String { rawValue }
     var symbol: String {
         switch self {
-        case .general: "gearshape"
+        case .hello: "bird.fill"
         case .phones: "iphone"
-        case .agents: "terminal"
+        case .more: "slider.horizontal.3"
         }
     }
 }
 
 public struct SettingsView: View {
     @State var page: Page
-    public init(_ page: Page = .general) { _page = State(initialValue: page) }
+    public init(_ page: Page = .hello) { _page = State(initialValue: page) }
     public var body: some View {
         TabView(selection: $page) {
             ForEach(Page.allCases) { page in
                 Tab(page.rawValue, systemImage: page.symbol, value: page) {
                     switch page {
-                    case .general: GeneralPage()
+                    case .hello: HelloPage()
                     case .phones: PhonesPage()
-                    case .agents: AgentsPage()
+                    case .more: MorePage()
                     }
                 }
             }
         }
-        .frame(width: 520, height: 600)
+        .frame(width: 460, height: 480)
         .onReceive(NotificationCenter.default.publisher(for: AppDelegate.turned)) { if let page = $0.object as? Page { self.page = page } }
     }
 }
 
-// MARK: - General
+// MARK: - Hello
 
-struct GeneralPage: View {
-    @AppStorage("model") private var model = "sonnet"
+/// Three things to allow, and how to start.
+public struct HelloPage: View {
     @State private var passes = Passes()
-    @State private var startsUp = SMAppService.mainApp.status == .enabled
-    @State private var trouble: String?
-
-    var body: some View {
-        Form {
-            Section {
-                HStack(spacing: 14) {
-                    Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 92, height: 92).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("Perch").font(.script(34))
-                        Text("Hold ⌃⌥Space and say it. Tap to type.").foregroundStyle(.secondary)
-                    }
-                }
+    public init() {}
+    public var body: some View {
+        VStack(spacing: 0) {
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 150, height: 150).accessibilityHidden(true)
+            Text("Perch").font(.script(46))
+            HStack(spacing: 22) {
+                pass("Let Perch hear you", "mic.fill", passes.ear) { Task { _ = await Ear.ask(); passes = Passes(); if !passes.ear { Passes.open("Privacy_Microphone") } } }
+                pass("Let Perch move and click", "cursorarrow.click", passes.hands) { Hands.ask() }
+                pass("Let Perch see the screen", "eye.fill", passes.eyes) { Eyes.ask() }
+                if Claude.program == nil { pass("Get Claude Code", "arrow.down", false) { NSWorkspace.shared.open(URL(string: "https://claude.com/claude-code")!) } }
             }
-            Section("Let him") {
-                pass("Hear you", "mic", passes.ear) { Task { _ = await Ear.ask(); passes = Passes(); if !passes.ear { Passes.open("Privacy_Microphone") } } }
-                pass("Move and click", "cursorarrow.click", passes.hands) { Hands.ask() }
-                pass("See the screen", "eye", passes.eyes) { Eyes.ask() }
-            }
-            Section {
-                LabeledContent("Claude Code") { if Claude.program != nil { Text("Found") } else { Link("Get it", destination: URL(string: "https://claude.com/claude-code")!) } }
-                Picker("Model", selection: $model) { ForEach(Claude.models, id: \.0) { Text($0.1).tag($0.0) } }
-            } header: { Text("Bigger requests") }
-            Section {
-                Toggle("Open at login", isOn: $startsUp).onChange(of: startsUp) {
-                    do { if startsUp { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { trouble = error.localizedDescription; startsUp = SMAppService.mainApp.status == .enabled }
-                }
-                if let trouble { Text(trouble).foregroundStyle(.red) }
-                Button("Quit Perch") { NSApp.terminate(nil) }
-            }
+            .padding(.top, 20)
+            // How to start, drawn instead of explained.
+            HStack(spacing: 8) { ForEach(["⌃", "⌥", "space"], id: \.self) { key in Text(key).font(.system(size: 15, weight: .medium)).padding(.horizontal, key == "space" ? 34 : 13).frame(height: 38).background(Ink.wash, in: .rect(cornerRadius: 9, style: .continuous)) } }
+                .padding(.top, 30).accessibilityElement().accessibilityLabel("Hold Control, Option and Space, and say it")
         }
-        .formStyle(.grouped)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         // macOS doesn't tell when a switch is flipped, so look while the page is open.
         .task { while !Task.isCancelled { passes = Passes(); try? await Task.sleep(for: .seconds(1)) } }
     }
     private func pass(_ name: String, _ symbol: String, _ on: Bool, _ ask: @escaping () -> Void) -> some View {
-        LabeledContent { if on { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityLabel("Allowed") } else { Button("Allow", action: ask) } } label: { Label(name, systemImage: symbol) }
+        Button(action: ask) { Label(name, systemImage: symbol) }.buttonStyle(Dot(62, on: !on)).disabled(on)
+            .overlay(alignment: .topTrailing) { if on { Image(systemName: "checkmark.circle.fill").font(.system(size: 20)).foregroundStyle(.white, Ink.good) } }
+            .help(name).accessibilityValue(on ? "Allowed" : "")
     }
 }
 @MainActor
@@ -97,42 +84,29 @@ private struct Passes {
 struct PhonesPage: View {
     @State private var phones = Phones.shared
     var body: some View {
-        Form {
-            Section {
-                if let invite = phones.invite {
-                    VStack(spacing: 14) {
-                        if let code = Self.code(invite.link.absoluteString) { Image(nsImage: code).interpolation(.none).resizable().frame(width: 230, height: 230).padding(14).background(.white, in: .rect(cornerRadius: 20)).accessibilityLabel("Code to scan with your iPhone") }
-                        Text("Scan with Perch on your iPhone").font(.headline)
-                        Text("Works once. That phone can then control this Mac.").foregroundStyle(.secondary)
-                        HStack {
-                            Button("Copy link") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(invite.link.absoluteString, forType: .string) }
-                            Button("Cancel") { phones.withdraw() }
-                        }
-                    }
-                    .frame(maxWidth: .infinity).padding(.vertical, 10)
-                } else {
-                    HStack {
-                        Text("Your Mac, from your phone").font(.title3.bold())
-                        Spacer()
-                        Button("Add a phone") { phones.offer() }.buttonStyle(.borderedProminent)
-                    }
-                    .padding(.vertical, 4)
+        VStack(spacing: 18) {
+            if let invite = phones.invite {
+                if let code = Self.code(invite.link.absoluteString) { Image(nsImage: code).interpolation(.none).resizable().frame(width: 240, height: 240).padding(16).background(.white, in: .rect(cornerRadius: 24, style: .continuous)).accessibilityLabel("Code to scan with Perch on your iPhone") }
+                HStack(spacing: 12) {
+                    icon("Copy link", "link") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(invite.link.absoluteString, forType: .string) }
+                    icon("Cancel", "xmark") { phones.withdraw() }
                 }
-                if let trouble = phones.trouble { Text(trouble).foregroundStyle(.red) }
-            }
-            if !phones.all.isEmpty {
-                Section("Your phones") {
-                    ForEach(phones.all) { phone in
-                        LabeledContent { Button("Remove", role: .destructive) { phones.remove(phone.id) } } label: {
-                            Label { Text(phone.name); Text(phones.online.contains(phone.id) ? "Here now" : "Last here \(phone.seen.formatted(.relative(presentation: .named)))") } icon: { Image(systemName: "iphone") }
-                        }
+            } else {
+                Image(systemName: "iphone.radiowaves.left.and.right").font(.system(size: 64, weight: .light)).foregroundStyle(Ink.soft).padding(.bottom, 6)
+                Button("Add a phone") { phones.offer() }.buttonStyle(Pill(main: true, tall: 40))
+                ForEach(phones.all) { phone in
+                    HStack(spacing: 10) {
+                        Circle().fill(phones.online.contains(phone.id) ? Ink.good : Ink.faint).frame(width: 8, height: 8)
+                        Text(phone.name.words())
+                        icon("Remove", "trash") { phones.remove(phone.id) }
                     }
                 }
             }
-            Section { LabeledContent("Away from home") { Link("Tailscale on both", destination: URL(string: "https://tailscale.com/download")!) } }
+            if let trouble = phones.trouble { Text(trouble).foregroundStyle(Ink.bad) }
         }
-        .formStyle(.grouped)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+    private func icon(_ name: String, _ symbol: String, _ action: @escaping () -> Void) -> some View { Button(action: action) { Label(name, systemImage: symbol) }.buttonStyle(Dot(34)).help(name) }
     static func code(_ text: String) -> NSImage? {
         let filter = CIFilter.qrCodeGenerator()
         (filter.message, filter.correctionLevel) = (Data(text.utf8), "L")
@@ -143,26 +117,27 @@ struct PhonesPage: View {
     }
 }
 
-// MARK: - Agents
+// MARK: - More
 
-struct AgentsPage: View {
-    @State private var isOn = false
+struct MorePage: View {
+    @AppStorage("model") private var model = "sonnet"
+    @State private var startsUp = SMAppService.mainApp.status == .enabled
+    @State private var hears = false
     @State private var trouble: String?
-    @State private var brain = Brain.shared
     var body: some View {
         Form {
-            Section {
-                Toggle(isOn: Binding { isOn } set: { set($0) }) {
-                    Text("Show Claude Code sessions")
-                    Text("Say yes or no from the notch or your phone.")
-                }
-                if let trouble { Text(trouble).foregroundStyle(.red) }
-            } footer: { Text("Adds one hook to ~/.claude/settings.json and keeps a backup. Restart open sessions.") }
-            if !brain.sessions.isEmpty { Section("Now") { ForEach(brain.sessions) { SessionRow($0) } } }
+            Picker("Brain", selection: $model) { ForEach(Claude.models, id: \.0) { Text($0.1).tag($0.0) } }
+            Toggle("Open at login", isOn: $startsUp).onChange(of: startsUp) {
+                do { if startsUp { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { trouble = error.localizedDescription; startsUp = SMAppService.mainApp.status == .enabled }
+            }
+            Toggle("Terminal questions too", isOn: Binding { hears } set: { set($0) })
+                .help("Claude Code sessions in your terminals ask for a yes in the notch. Adds one hook to ~/.claude/settings.json and keeps a backup. Restart open sessions.")
+            if let trouble { Text(trouble).foregroundStyle(.red) }
+            Button("Quit") { NSApp.terminate(nil) }
         }
         .formStyle(.grouped).onAppear(perform: look)
     }
-    private func look() { isOn = (try? Hooks.isOn(Hooks.read(), Hooks.command(AppDelegate.door))) ?? false }
+    private func look() { hears = (try? Hooks.isOn(Hooks.read(), Hooks.command(AppDelegate.door))) ?? false }
     private func set(_ on: Bool) {
         do { try Hooks.update { on ? Hooks.added($0, Hooks.command(AppDelegate.door)) : Hooks.removed($0) }; trouble = nil } catch { trouble = error.localizedDescription }
         look()

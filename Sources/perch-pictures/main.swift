@@ -52,6 +52,12 @@ struct Desk<Content: View>: View {
     island.isHeld = open
     return Desk(hasNotch: hasNotch) { IslandView(island: island, at: 2.4) }
 }
+/// The whole Mac, light and all.
+@MainActor func mac(_ brain: Brain, open: Bool = false, near: Bool = false, far: Double = 1) -> some View {
+    let island = Island(brain: brain)
+    (island.crown, island.isHeld, island.isNear) = (Crown(hasNotch: true, size: CGSize(width: 185, height: 32), drop: 0, middle: 0), open, near)
+    return Desk { ZStack { SkyView(island: island, at: 2.4, far: far); IslandView(island: island, at: 2.4) } }.clipShape(.rect(cornerRadius: 14, style: .continuous))
+}
 @MainActor func brain(_ edit: (Brain) -> Void = { _ in }) -> Brain {
     let brain = Brain()
     brain.state = sample
@@ -65,12 +71,11 @@ sample.playing = Playing(title: "Clair de Lune", artist: "Claude Debussy", app: 
 sample.apps = ["Safari", "Slack", "Notes", "Terminal", "Figma"]
 (sample.canTouch, sample.canSee) = (true, true)
 let done = Turn(ask: "Chrome on the left, Slack on the right", answer: "Chrome is on the left, Slack on the right.", state: .done)
-let busy = Turn(ask: "Find the invoice from March and tell me the total", step: "Looking through Documents", state: .working)
-let other = Turn(ask: "Compare the three hotels in my email", step: "Reading booking.com", state: .working)
-let made = Turn(ask: "Turn today's screenshots into one PDF", answer: "All 14 are in **Screenshots.pdf**, in the order you took them.", state: .done, files: ["/tmp/Screenshots.pdf"])
-let long = Turn(ask: "What's on my screen?", answer: "A pull request in Safari. **Two checks failed**, both in the tests for `Framer`: an empty message isn't expected there.\n\nThe rest is green, and nobody has reviewed it yet.", state: .done)
+let busy = Turn(ask: "Turn today's screenshots into one PDF", step: "Making the PDF", state: .working, trail: ["folder.fill", "eye.fill", "terminal.fill"])
+let other = Turn(ask: "Compare the three hotels in my email", step: "Reading booking.com", state: .working, trail: ["magnifyingglass", "globe"])
+let made = Turn(ask: "Make a picture of the installer", answer: "Your picture is ready\n\nIt's in Installer.png, at twice the size.", state: .done, files: [FileManager.default.currentDirectoryPath + "/docs/pictures/installer.png"])
+let told = Turn(ask: "What did I spend in November?", answer: "$47.20 in November\n\n**$38.20** went on the train and **$9.00** on two coffees. I left out the rent, which was paid in December.", state: .done)
 let card = Card(title: "Run this command?", detail: "git push origin main", from: "website", offersAlways: true)
-let sessions = [Session(id: "1", folder: "website", state: .waiting, last: "Fix the header on small screens"), Session(id: "2", folder: "perch", state: .working, last: "Add a timer to the island")]
 
 MainActor.assumeIsolated {
     NSApplication.shared.setActivationPolicy(.accessory)
@@ -79,28 +84,29 @@ MainActor.assumeIsolated {
     if let icon = NSImage(contentsOfFile: "docs/pictures/icon.png") { NSApplication.shared.applicationIconImage = icon }
     let arguments = CommandLine.arguments, folder = URL(filePath: arguments.count > 1 ? arguments[1] : "docs/pictures")
     let wide = CGSize(width: 760, height: 330), phone = CGSize(width: 393, height: 760)
-    draw("island-resting", CGSize(width: 760, height: 120), into: folder, island(brain(), open: false))
-    draw("island-home", wide, into: folder, island(brain()))
-    draw("island-agents", wide, into: folder, island(brain { $0.sessions = sessions }))
-    draw("island-listening", wide, into: folder, island(brain(), ear: Ear(showing: "Chrome on the left, Slack on the", level: 0.7)))
-    draw("island-glow", CGSize(width: 760, height: 120), into: folder, island(brain { $0.turns = [busy] }, open: false))
-    draw("island-glow-asking", CGSize(width: 760, height: 200), into: folder, island(brain { $0.turns = [busy]; $0.cards = [card] }))
-    draw("island-working", wide, into: folder, island(brain { $0.turns = [other, busy]; $0.shown = busy.id }))
-    draw("island-answer", wide, into: folder, island(brain { $0.turns = [other, made]; $0.shown = made.id }))
-    draw("island-asking", wide, into: folder, island(brain { $0.cards = [card] }))
-    draw("island-pill", wide, into: folder, island(brain { $0.turns = [done]; $0.shown = done.id }, hasNotch: false))
-    draw("island-pill-working", CGSize(width: 760, height: 120), into: folder, island(brain { $0.turns = [busy] }, hasNotch: false, open: false))
+    let screen = CGSize(width: 1280, height: 800), low = CGSize(width: 760, height: 200)
+    draw("mac-dispatch", screen, scale: 1.5, into: folder, mac(brain { $0.turns = [busy] }, far: 0.45))
+    draw("mac-working", screen, scale: 1.5, into: folder, mac(brain { $0.turns = [busy] }))
+    draw("mac-asking", screen, scale: 1.5, into: folder, mac(brain { $0.turns = [busy]; $0.cards = [card] }))
+    draw("mac-done", screen, scale: 1.5, into: folder, mac(brain { $0.turns = [made]; $0.shown = made.id }, open: true))
+    draw("island-home", low, into: folder, island(brain()))
+    draw("island-listening", low, into: folder, island(brain(), ear: Ear(showing: "Turn today's screenshots into one", level: 0.7)))
+    draw("island-working", low, into: folder, island(brain { $0.turns = [other, busy]; $0.shown = busy.id }))
+    draw("island-answer", low, into: folder, island(brain { $0.turns = [other, told]; $0.shown = told.id }))
+    draw("island-asking", low, into: folder, mac(brain { $0.cards = [card] }, near: true))
+    draw("island-pill", low, into: folder, island(brain { $0.turns = [done]; $0.shown = done.id }, hasNotch: false))
 
-    var talked = sample, waiting = sample, agents = sample
-    talked.turns = [done, long, busy]
+    var talked = sample, waiting = sample, finished = sample
+    talked.turns = [busy]
     waiting.cards = [card]
-    agents.sessions = sessions
-    let page = { (state: MacState, view: (PerchRemote.Link) -> AnyView) -> AnyView in let link = PerchRemote.Link(showing: state); return AnyView(PageFrame(link: link) { view(link) }) }
+    finished.turns = [told]
+    let page = { (state: MacState, view: (PerchRemote.Link) -> AnyView) -> AnyView in let link = PerchRemote.Link(showing: state); return AnyView(PageFrame(link: link, at: 2.4) { view(link) }) }
     draw("phone-ask", phone, light: true, into: folder, page(sample) { AnyView(AskPage(link: $0, at: 2.4)) })
     draw("phone-talk", phone, light: true, into: folder, page(talked) { AnyView(AskPage(link: $0, at: 2.4)) })
+    draw("phone-done", phone, light: true, into: folder, page(finished) { AnyView(AskPage(link: $0, at: 2.4)) })
     draw("phone-asking", phone, light: true, into: folder, page(waiting) { AnyView(AskPage(link: $0, at: 2.4)) })
-    draw("phone-controls", phone, light: true, into: folder, page(agents) { AnyView(ControlsPage(link: $0)) })
+    draw("phone-controls", phone, light: true, into: folder, page(sample) { AnyView(ControlsPage(link: $0)) })
     draw("phone-trackpad", phone, light: true, into: folder, page(sample) { AnyView(TrackpadPage(link: $0)) })
-    draw("settings", CGSize(width: 520, height: 600), light: true, into: folder, SettingsView().background(Color(nsColor: .windowBackgroundColor)))
+    draw("settings", CGSize(width: 460, height: 440), light: true, into: folder, HelloPage().background(Color(nsColor: .windowBackgroundColor)))
     exit(0)
 }

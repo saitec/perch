@@ -25,19 +25,19 @@ public struct RemoteView: View {
     private var asking: some View {
         pages.onOpenURL { offered = Invite(link: $0) }
             // A link can come from anybody, so it never connects by itself.
-            .alert("Connect to \(offered?.mac ?? "this Mac")?", isPresented: isOffered, presenting: offered) { invite in
-                Button("Connect") { link.pair(invite) }
-                Button("Not now", role: .cancel) {}
-            } message: { _ in Text("Only if this link came from your own Mac.") }
+            .alert("Is \(offered?.mac.words(2) ?? "it") yours?", isPresented: isOffered, presenting: offered) { invite in
+                Button("Yes") { link.pair(invite) }
+                Button("No", role: .cancel) {}
+            }
             .alert(link.trouble ?? "", isPresented: isTroubled) { Button("OK") {} }
     }
     @ViewBuilder private var pages: some View { if link.home == nil { WelcomePage(link: link) } else { tabs } }
     private var tabs: some View {
         TabView(selection: $tab) {
-            SwiftUI.Tab("Ask", systemImage: "bubble.left.fill", value: Tab.ask) { page { AskPage(link: link) } }
-            SwiftUI.Tab("Controls", systemImage: "slider.horizontal.3", value: Tab.controls) { page { ControlsPage(link: link) } }
-            SwiftUI.Tab("Trackpad", systemImage: "hand.point.up.left.fill", value: Tab.trackpad) { page { TrackpadPage(link: link) } }
-            SwiftUI.Tab("Screen", systemImage: "macbook", value: Tab.screen) { page { ScreenPage(link: link, isShown: tab == .screen) } }
+            SwiftUI.Tab(value: Tab.ask) { page { AskPage(link: link) } } label: { Image(systemName: "sparkle").accessibilityLabel("Ask") }
+            SwiftUI.Tab(value: Tab.controls) { page { ControlsPage(link: link) } } label: { Image(systemName: "slider.horizontal.3").accessibilityLabel("Controls") }
+            SwiftUI.Tab(value: Tab.trackpad) { page { TrackpadPage(link: link) } } label: { Image(systemName: "hand.point.up.left.fill").accessibilityLabel("Trackpad") }
+            SwiftUI.Tab(value: Tab.screen) { page { ScreenPage(link: link, isShown: tab == .screen) } } label: { Image(systemName: "macbook").accessibilityLabel("Screen") }
         }
     }
     private func page(_ content: () -> some View) -> some View { PageFrame(link: link, content: content) }
@@ -45,24 +45,25 @@ public struct RemoteView: View {
 
 /// The name on top, the card when there's one, and paper behind.
 public struct PageFrame<Content: View>: View {
-    let link: Link, content: Content
+    let link: Link, at: Double?, content: Content
     @State private var asksToForget = false
-    public init(link: Link, @ViewBuilder content: () -> Content) { (self.link, self.content) = (link, content()) }
+    public init(link: Link, at: Double? = nil, @ViewBuilder content: () -> Content) { (self.link, self.at, self.content) = (link, at, content()) }
+    /// The phone glows with the Mac.
+    private var mood: Light.Mood? { !link.state.cards.isEmpty ? .asking : link.state.turns.contains { $0.state == .working } ? .working : nil }
 
     public var body: some View {
         VStack(spacing: 0) {
             Menu {
-                Button("Disconnect from this Mac", systemImage: "xmark", role: .destructive) { asksToForget = true }
+                Button("Disconnect", systemImage: "xmark", role: .destructive) { asksToForget = true }
             } label: {
                 VStack(spacing: 0) {
                     HStack(spacing: 8) {
                         Circle().fill(link.status == .on ? Ink.good : link.status == .refused ? Ink.bad : Ink.ask).frame(width: 7, height: 7)
-                        Caps(headline, size: 11)
+                        // Connected needs no words.
+                        if link.status != .on { Caps(headline, size: 11) }
                         Spacer(minLength: 0)
-                        if link.status == .on, let battery = link.state.battery { Caps("\(battery)%", size: 11) }
                     }
-                    .frame(height: 40)
-                    Rectangle().fill(Ink.solid).frame(height: 1)
+                    .frame(height: 40).accessibilityElement(children: .combine).accessibilityLabel(headline)
                 }
                 .foregroundStyle(Ink.words).padding(.horizontal, 18).padding(.bottom, 8).contentShape(Rectangle())
             }
@@ -78,16 +79,16 @@ public struct PageFrame<Content: View>: View {
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .animation(.spring(response: 0.36, dampingFraction: 0.86), value: link.state.cards)
-        .background(Ink.paper).foregroundStyle(Ink.words)
+        .background { Light(mood, round: 54, at: at) }.background(Ink.paper).foregroundStyle(Ink.words)
         .confirmationDialog("Disconnect from \(link.home?.name ?? "this Mac")?", isPresented: $asksToForget, titleVisibility: .visible) { Button("Disconnect", role: .destructive) { link.forget() } }
     }
     private var headline: String {
         let name = link.home?.name ?? "Mac"
         return switch link.status {
         case .on: name
-        case .refused: "\(name) doesn't know this phone"
-        case .away: "Can't reach \(name)"
-        default: "Finding \(name)"
+        case .refused: "Scan again"
+        case .away: "Can't reach it"
+        default: "Looking for it"
         }
     }
 }
@@ -104,12 +105,11 @@ public struct WelcomePage: View {
             Spacer()
             Image("Bird", bundle: .main).resizable().scaledToFit().frame(maxWidth: 330).accessibilityHidden(true)
             Text("Perch").font(.script(68))
-            Text("On your Mac: Phones, Add a phone.").font(.system(size: 17)).foregroundStyle(Ink.soft)
             Spacer()
             #if os(iOS)
-                Button { isScanning = true } label: { Text("Scan the code").frame(maxWidth: .infinity) }.buttonStyle(Pill(main: true, tall: 52))
+                Button { isScanning = true } label: { Text("Scan your Mac").frame(maxWidth: .infinity) }.buttonStyle(Pill(main: true, tall: 52))
             #endif
-            PasteButton(payloadType: String.self) { words in Task { @MainActor in take(words.first ?? "") } }.buttonBorderShape(.capsule).tint(Color(white: 0.38)).padding(.top, 14)
+            PasteButton(payloadType: String.self) { words in Task { @MainActor in take(words.first ?? "") } }.labelStyle(.iconOnly).buttonBorderShape(.circle).tint(Color(white: 0.38)).padding(.top, 14)
         }
         .padding(.horizontal, 28).padding(.bottom, 24).frame(maxWidth: .infinity, maxHeight: .infinity).background(Ink.paper).foregroundStyle(Ink.words)
         #if os(iOS)
@@ -117,7 +117,7 @@ public struct WelcomePage: View {
         #endif
     }
     private func take(_ text: String) {
-        guard let url = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines)), let invite = Invite(link: url) else { return link.trouble = "That isn't a Perch code." }
+        guard let url = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines)), let invite = Invite(link: url) else { return link.trouble = "Not a Perch code" }
         link.pair(invite)
     }
 }
@@ -127,6 +127,7 @@ public struct WelcomePage: View {
 public struct AskPage: View {
     let link: Link, at: Double?
     @State private var draft = ""
+    @State private var seen: UUID?
     @State private var ear = Ear()
     @State private var pressed: Date?
     @FocusState private var isTyping: Bool
@@ -135,23 +136,17 @@ public struct AskPage: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            if link.state.turns.isEmpty { empty } else {
-                ScrollView {
-                    VStack(spacing: 26) { ForEach(link.state.turns) { turn in TurnView(turn, size: 17, mood: turn.state == .working ? .thinking : nil, at: at) } }.padding(18)
+            if link.state.turns.isEmpty { Text("Perch").font(.script(72)).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle()).onTapGesture { isTyping = false } } else {
+                // One job per page. Swipe for the earlier ones.
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: 0) { ForEach(link.state.turns) { turn in TurnPage(turn: turn, at: at).containerRelativeFrame(.horizontal).id(turn.id) } }.scrollTargetLayout()
                 }
-                .defaultScrollAnchor(.bottom).scrollDismissesKeyboard(.interactively)
+                .scrollTargetBehavior(.paging).scrollPosition(id: $seen).defaultScrollAnchor(.trailing).scrollIndicators(.hidden)
+                .onChange(of: link.state.turns.last?.id) { _, last in withAnimation(.spring(response: 0.4, dampingFraction: 1)) { seen = last } }
+                .sensoryFeedback(.success, trigger: working == nil) { _, isDone in isDone }
             }
             bar
         }
-    }
-    private var empty: some View {
-        VStack(spacing: 12) {
-            Spacer()
-            Text("Perch").font(.script(64)).padding(.bottom, 6)
-            ForEach(["Play some music", "Chrome left, Slack right", "What's on my screen?"], id: \.self) { idea in Button(idea) { ask(idea) }.buttonStyle(Pill(tall: 40)) }
-            Spacer()
-        }
-        .frame(maxWidth: .infinity).contentShape(Rectangle()).onTapGesture { isTyping = false }
     }
     private var bar: some View {
         VStack(spacing: 10) {
@@ -164,12 +159,12 @@ public struct AskPage: View {
                     if ear.isOn {
                         HStack(spacing: 10) {
                             Orb(.listening, level: ear.level, at: at).frame(width: 30, height: 30)
-                            Text(ear.words.isEmpty ? "Listening" : ear.words).font(.system(size: 17)).foregroundStyle(ear.words.isEmpty ? Ink.soft : Ink.words).lineLimit(3).truncationMode(.head)
+                            Text(ear.words.isEmpty ? "Listening" : ear.words.newest).font(.system(size: 17)).foregroundStyle(ear.words.isEmpty ? Ink.soft : Ink.words).lineLimit(1).truncationMode(.head)
                             Spacer(minLength: 0)
                             Button { ear.cancel() } label: { Label("Cancel", systemImage: "xmark") }.buttonStyle(Dot(30))
                         }
                     } else {
-                        TextField("Ask your Mac", text: $draft, prompt: Text("Ask your Mac").foregroundStyle(Ink.faint), axis: .vertical).textFieldStyle(.plain).font(.system(size: 17)).lineLimit(1...5).focused($isTyping).submitLabel(.send)
+                        TextField("Ask your Mac", text: $draft, prompt: Text(link.state.turns.isEmpty ? "Ask your Mac" : "Ask").foregroundStyle(Ink.faint), axis: .vertical).textFieldStyle(.plain).font(.system(size: 17)).lineLimit(1...5).focused($isTyping).submitLabel(.send)
                             // A field that grows adds a line on return. Here return sends.
                             .onChange(of: draft) { if draft.hasSuffix("\n") { ask(draft) } }.onSubmit { ask(draft) }
                     }
@@ -206,6 +201,31 @@ public struct AskPage: View {
     }
 }
 
+/// One job: working, or what came of it.
+struct TurnPage: View {
+    let turn: Turn, at: Double?
+    @State private var isReading = false
+    var body: some View {
+        VStack(spacing: 18) {
+            if turn.state == .working {
+                Orb(.thinking, at: at).frame(width: 170, height: 170)
+                Trail(turn.trail, size: 20).padding(.top, 10)
+                Text(turn.step ?? "Thinking").font(.system(size: 21, weight: .semibold)).lineLimit(1).contentTransition(.opacity)
+            } else {
+                Image(systemName: turn.state == .stopped ? "stop.circle.fill" : turn.state == .failed ? "exclamationmark.circle.fill" : turn.files.isEmpty ? "checkmark.circle.fill" : "doc.fill")
+                    .font(.system(size: 76, weight: .medium)).foregroundStyle(turn.state == .done ? Ink.good : turn.state == .failed ? Ink.ask : Ink.soft)
+                Text(turn.headline).font(.system(size: 30, weight: .bold)).multilineTextAlignment(.center).minimumScaleFactor(0.6).lineLimit(2)
+                if let more = turn.more {
+                    Button { isReading.toggle() } label: { Label("Read it all", systemImage: "ellipsis") }.buttonStyle(Dot(44, on: isReading))
+                    if isReading { ScrollView { Text(more.rich).font(.system(size: 17)).foregroundStyle(Ink.soft).tint(Ink.words).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }.scrollBounceBehavior(.basedOnSize).fixedSize(horizontal: false, vertical: true).frame(maxHeight: 300).transition(.opacity) }
+                }
+            }
+        }
+        .padding(.horizontal, 28).frame(maxHeight: .infinity).accessibilityHint(turn.ask)
+        .animation(.spring(response: 0.4, dampingFraction: 1), value: turn).animation(.spring(response: 0.36, dampingFraction: 1), value: isReading)
+    }
+}
+
 // MARK: - Controls
 
 public struct ControlsPage: View {
@@ -225,20 +245,10 @@ public struct ControlsPage: View {
                     key("moon.fill", "Dark", on: state.dark, .dark(!state.dark))
                     key("cup.and.saucer.fill", "Awake", on: state.awake, .awake(!state.awake))
                     key("lock.fill", "Lock", .lock)
-                    key("moon.zzz.fill", "Sleep", .sleep)
                     key("camera.viewfinder", "Screenshot", .screenshot)
-                    key("menubar.dock.rectangle", "Desktop", .showDesktop)
-                    key("display", "Screen off", .screenOff)
-                    key("timer", "5 minutes", .timer(seconds: 300))
                 }
                 if let ends = state.timerEnds {
-                    HStack { Image(systemName: "timer").foregroundStyle(Ink.soft); TimerText(ends: ends).font(.system(size: 22, weight: .semibold)); Spacer(); Button("Stop") { link.act(.stopTimer) }.buttonStyle(Pill(tall: 36)) }
-                }
-                if !state.sessions.isEmpty { section("Agents") { VStack(spacing: 16) { ForEach(state.sessions) { SessionRow($0, size: 16) } } } }
-                if !state.apps.isEmpty {
-                    section("Open now") {
-                        ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(state.apps, id: \.self) { app in Button(app) { link.act(.open(app)) }.buttonStyle(Pill(tall: 40)) } }.padding(.horizontal, 18) }.scrollIndicators(.hidden).padding(.horizontal, -18)
-                    }
+                    HStack { Image(systemName: "timer").foregroundStyle(Ink.soft); TimerText(ends: ends).font(.system(size: 22, weight: .semibold)); Spacer(); Button { link.act(.stopTimer) } label: { Label("Stop", systemImage: "stop.fill") }.buttonStyle(Dot(40)) }
                 }
             }
             .padding(18)
@@ -246,20 +256,13 @@ public struct ControlsPage: View {
         .disabled(link.status != .on).opacity(link.status == .on ? 1 : 0.5)
         .sensoryFeedback(.selection, trigger: state.dark).sensoryFeedback(.selection, trigger: state.awake)
     }
-    private func section(_ name: String, _ content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 12) { Caps(name, size: 11).foregroundStyle(Ink.soft); content() }.frame(maxWidth: .infinity, alignment: .leading)
-    }
     private func key(_ symbol: String, _ name: String, on: Bool = false, _ action: Action) -> some View {
-        VStack(spacing: 7) {
-            Button { link.act(action) } label: { Label(name, systemImage: symbol) }.buttonStyle(Dot(62, on: on)).accessibilityAddTraits(on ? .isSelected : [])
-            Text(name).font(.system(size: 12)).foregroundStyle(Ink.soft).lineLimit(1).minimumScaleFactor(0.8).accessibilityHidden(true)
-        }
+        Button { link.act(action) } label: { Label(name, systemImage: symbol) }.buttonStyle(Dot(62, on: on)).accessibilityAddTraits(on ? .isSelected : [])
     }
     private var music: some View {
         VStack(spacing: 18) {
             VStack(spacing: 3) {
-                Text(state.playing?.title ?? "Nothing playing").font(.system(size: 22, weight: .bold)).lineLimit(1).foregroundStyle(state.playing == nil ? Ink.soft : Ink.words)
-                if let playing = state.playing { Text(playing.artist.isEmpty ? playing.app : playing.artist).font(.system(size: 16)).foregroundStyle(Ink.soft).lineLimit(1) }
+                Text((state.playing?.title ?? " ").words()).font(.system(size: 22, weight: .bold)).lineLimit(1)
             }
             HStack(spacing: 22) {
                 Button { link.act(.previous) } label: { Label("Back", systemImage: "backward.fill") }.buttonStyle(Dot(54))
@@ -283,17 +286,16 @@ public struct TrackpadPage: View {
 
     public var body: some View {
         VStack(spacing: 12) {
-            if link.status == .on, !link.state.canTouch { Missing(symbol: "cursorarrow.click", words: "On your Mac, let Perch move and click.") } else {
+            if link.status == .on, !link.state.canTouch { Missing(symbol: "cursorarrow.click", words: "Allow on your Mac") } else {
                 PadView { touch in if case .click = touch { clicks += 1 }; link.send(.touch(touch)) }
                     .background(Ink.wash, in: .rect(cornerRadius: 34, style: .continuous))
-                    .overlay(alignment: .bottom) { Caps(clicks == 0 ? "Tap, scroll, hold to drag" : "", size: 10).foregroundStyle(Ink.faint).multilineTextAlignment(.center).padding(16).allowsHitTesting(false) }
                     .sensoryFeedback(.impact(weight: .light), trigger: clicks).accessibilityLabel("Trackpad")
                 ScrollView(.horizontal) {
                     HStack(spacing: 7) {
                         ForEach([("⌘", "command"), ("⌥", "option"), ("⌃", "control"), ("⇧", "shift")], id: \.1) { sign, name in
                             Button { if held.remove(name) == nil { held.insert(name) } } label: { Text(sign) }.buttonStyle(Pill(main: held.contains(name), tall: 40)).accessibilityLabel(name)
                         }
-                        ForEach([("esc", "escape"), ("tab", "tab"), ("←", "left"), ("↓", "down"), ("↑", "up"), ("→", "right"), ("space", "space"), ("return", "return")], id: \.1) { sign, name in Button(sign) { press(name) }.buttonStyle(Pill(tall: 40)).accessibilityLabel(name) }
+                        ForEach([("⎋", "escape"), ("⇥", "tab"), ("←", "left"), ("↓", "down"), ("↑", "up"), ("→", "right"), ("␣", "space"), ("⏎", "return")], id: \.1) { sign, name in Button(sign) { press(name) }.buttonStyle(Pill(tall: 40)).accessibilityLabel(name) }
                     }
                 }
                 .scrollIndicators(.hidden)
@@ -347,7 +349,7 @@ public struct ScreenPage: View {
 
     public var body: some View {
         Group {
-            if link.status == .on, !link.state.canSee { Missing(symbol: "eye", words: "On your Mac, let Perch see the screen.") } else if let image = link.screen { picture(image) } else { ProgressView().tint(Ink.words).frame(maxWidth: .infinity, maxHeight: .infinity) }
+            if link.status == .on, !link.state.canSee { Missing(symbol: "eye", words: "Allow on your Mac") } else if let image = link.screen { picture(image) } else { ProgressView().tint(Ink.words).frame(maxWidth: .infinity, maxHeight: .infinity) }
         }
         .onChange(of: Need(isShown: isShown, isOn: link.status == .on, canSee: link.state.canSee), initial: true) { old, new in
             if new.isShown, new.isOn, new.canSee { link.send(.watch(width: 1600)) } else if old.isShown, !new.isShown { link.send(.watch(width: nil)); link.screen = nil }

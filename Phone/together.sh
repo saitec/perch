@@ -8,6 +8,8 @@ cd "$(dirname "$0")/.."
 # It gives itself permissions and moves windows about, so only on a throwaway Mac.
 [[ "${GITHUB_ACTIONS:-}" == true ]] || { echo "Only for GitHub's Macs."; exit 1; }
 mkdir -p together
+# macOS has no `timeout`.
+limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 failed=0
 prove() { local what=$1; shift; for _ in $(seq 1 20); do if "$@" >/dev/null 2>&1; then echo "✓ $what"; return; fi; sleep 1; done; echo "✗ $what"; failed=1; }
 
@@ -28,13 +30,13 @@ mkdir -p ~/.local/bin; cp Mac/stand-in.py ~/.local/bin/claude
 open /Applications/Perch.app
 sleep 6
 perch=/Applications/Perch.app/Contents/Helpers/perch
-sum() { [[ "$("$perch" "7 x 6")" == *42* ]]; }
+sum() { [[ "$(limit 20 "$perch" "7 x 6")" == *42* ]]; }
 prove "Perch runs and does sums" sum
 screencapture -x together/mac-start.png
 
 # From here a stumble is noted, and the rest still runs.
 set +e
-events() { osascript -e "tell application \"System Events\" to $1"; }
+events() { limit 20 osascript -e "tell application \"System Events\" to $1"; }
 front() { events 'get name of first process whose frontmost is true'; }
 written() { events 'tell process "TextEdit" to get value of text area 1 of scroll area 1 of window 1'; }
 place() { events "tell process \"$1\" to set position of window 1 to {$2, $3}"; events "tell process \"$1\" to set size of window 1 to {$4, $5}"; }
@@ -46,34 +48,34 @@ paper letter; place TextEdit 200 120 600 480
 open "$HOME"; sleep 2; place Finder 100 80 840 620; events 'set frontmost of process "Finder" to true'
 sleep 2
 was=$(front)
-"$perch" "please write in TextEdit: Dear Ada, the notch did this." > together/said.txt 2>&1 &
-sleep 4; screencapture -x together/mac-glow.png
+limit 60 "$perch" "please write in TextEdit: Dear Ada, the notch did this." > together/said.txt 2>&1 &
+sleep 0.7; screencapture -x together/mac-dispatch.png; sleep 3; screencapture -x together/mac-glow.png
 prove "a job writes in a window behind others" letter
 screencapture -x together/mac-working.png
 echo "in front before: $was, now: $(front)"
 still() { [[ "$(front)" == "$was" ]]; }
 prove "and what was in front stays there" still
 prove "it leaves the file it made" grep -q "Dear Ada" "$HOME/Perch/letter.txt"
-wait; cat together/said.txt; sleep 1; screencapture -x together/mac-done.png
+wait; sleep 2.5; cat together/said.txt; screencapture -x together/mac-done.png
 
 # The same in a web page, where keys and clicks have to look real.
 echo '<title>empty</title><textarea style="position:fixed;inset:0;width:100%;height:100%;font-size:40px" oninput="document.title=this.value"></textarea>' > /tmp/page.html
-page() { osascript -e "tell application \"System Events\" to tell process \"$1\" to get name of every window" | grep -q "Hello page"; }
+page() { limit 20 osascript -e "tell application \"System Events\" to tell process \"$1\" to get name of every window" | grep -q "Hello page"; }
 for browser in "Safari" "Google Chrome"; do
   [[ "$browser" == Safari ]] && open -a Safari /tmp/page.html || open -na "Google Chrome" --args --no-first-run --no-default-browser-check /tmp/page.html
   sleep 8; events 'set frontmost of process "Finder" to true'; sleep 1
-  "$perch" "please write in $browser: Hello page" || true
+  limit 60 "$perch" "please write in $browser: Hello page" || true
   prove "a job writes in $browser behind others" page "$browser"
   still || echo "  but $(front) came forward"
 done
 # The real one, not signed in here: its sandbox has to start, and it has to ask for the sign-in.
 npm install -g --silent @anthropic-ai/claude-code
-real() { echo '{"type":"user","message":{"role":"user","content":"hello"}}' | "$(npm prefix -g)/bin/claude" -p --input-format stream-json --output-format stream-json --verbose --setting-sources "" --settings '{"sandbox":{"enabled":true,"failIfUnavailable":true,"autoAllowBashIfSandboxed":true,"allowUnsandboxedCommands":true}}' --permission-mode acceptEdits --tools Bash > together/real.txt 2>&1 || true; grep -q '/login' together/real.txt; }
+real() { echo '{"type":"user","message":{"role":"user","content":"hello"}}' | limit 90 "$(npm prefix -g)/bin/claude" -p --input-format stream-json --output-format stream-json --verbose --setting-sources "" --settings '{"sandbox":{"enabled":true,"failIfUnavailable":true,"autoAllowBashIfSandboxed":true,"allowUnsandboxedCommands":true}}' --permission-mode acceptEdits --tools Bash > together/real.txt 2>&1 || true; grep -q '/login' together/real.txt; }
 prove "Claude Code accepts the sandbox and asks to sign in" real
 cp ~/Perch/*.jpg ~/Perch/stand-in.log together/ 2>/dev/null || true
 
 press() {
-  osascript - "$1" <<'APPLE'
+  limit 90 osascript - "$1" <<'APPLE'
 on run argv
   set wanted to item 1 of argv
   set seen to ""
