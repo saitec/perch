@@ -176,7 +176,7 @@ MainActor.assumeIsolated {
     draw("mac-done", screen, scale: 2, into: folder, mac(brain { $0.turns = [made]; $0.shown = made.id }, open: true))
     draw("island-home", low, into: folder, island(brain()))
     draw("island-ideas", low, into: folder, island(brain { $0.asked = ["Compare the three hotels"] }, across: 1))
-    draw("island-ideas-windows", low, into: folder, island(brain(), across: 2))
+    draw("island-ideas-windows", low, into: folder, island(brain { $0.asked = ["Compare the three hotels"] }, across: 3))
     draw("island-listening", low, into: folder, island(brain(), ear: Ear(showing: "Turn today's screenshots into one", level: 0.7)))
     draw("island-working", low, into: folder, island(brain { $0.turns = [other, busy]; $0.shown = busy.id }))
     draw("island-answer", low, into: folder, island(brain { $0.turns = [other, told]; $0.shown = told.id }))
