@@ -6,6 +6,8 @@
 
 **Say it once, and your Mac does it.**
 
+**Hosted version:** https://saitec.github.io/perch/
+
 A task engine in the notch of your Mac, with an encrypted remote for any phone or browser.
 
 [Try it](https://saitec.github.io/perch/#try) · [Download](https://github.com/saitec/perch/releases/latest) · [Start](docs/start.md) · [What to say](docs/what-to-say.md) · [How it works](docs/how-it-works.md) · [Security](SECURITY.md) · [Pictures](docs/gallery.md)
