@@ -171,7 +171,7 @@ private struct Thumb: View {
     var body: some View {
         let url = URL(fileURLWithPath: path)
         Button { NSWorkspace.shared.open(url) } label: {
-            Image(nsImage: picture ?? NSWorkspace.shared.icon(forFile: path)).resizable().scaledToFit().clipShape(.rect(cornerRadius: picture == nil ? 0 : 10, style: .continuous)).frame(maxHeight: picture == nil ? 84 : 170)
+            Image(nsImage: picture ?? NSWorkspace.shared.icon(forFile: path)).resizable().scaledToFit().clipShape(.rect(cornerRadius: picture == nil ? 0 : 10, style: .continuous)).frame(maxHeight: picture == nil ? 84 : 170).transaction { $0.animation = nil }
         }
         .buttonStyle(.plain).onDrag { NSItemProvider(contentsOf: url) ?? NSItemProvider() }.help(url.lastPathComponent).accessibilityLabel("Open \(url.lastPathComponent)")
         .task(id: path) {

@@ -88,7 +88,7 @@ MainActor.assumeIsolated {
     draw("mac-dispatch", screen, scale: 1.5, into: folder, mac(brain { $0.turns = [busy] }, far: 0.45))
     draw("mac-working", screen, scale: 1.5, into: folder, mac(brain { $0.turns = [busy] }))
     draw("mac-asking", screen, scale: 1.5, into: folder, mac(brain { $0.turns = [busy]; $0.cards = [card] }))
-    draw("mac-done", screen, scale: 1.5, into: folder, mac(brain { $0.turns = [made]; $0.shown = made.id }, open: true))
+    draw("mac-done", screen, scale: 2, into: folder, mac(brain { $0.turns = [made]; $0.shown = made.id }, open: true))
     draw("island-home", low, into: folder, island(brain()))
     draw("island-listening", low, into: folder, island(brain(), ear: Ear(showing: "Turn today's screenshots into one", level: 0.7)))
     draw("island-working", low, into: folder, island(brain { $0.turns = [other, busy]; $0.shown = busy.id }))

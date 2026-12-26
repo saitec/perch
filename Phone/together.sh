@@ -65,6 +65,7 @@ wait; sleep 2.5; cat together/said.txt; screencapture -x together/mac-done.png
 # The same in a web page, where keys and clicks have to look real.
 echo '<title>empty</title><textarea style="position:fixed;inset:0;width:100%;height:100%;font-size:40px" oninput="document.title=this.value"></textarea>' > /tmp/page.html
 page() { limit 20 osascript -e "tell application \"System Events\" to tell process \"$1\" to get name of every window" | grep -q "Hello page"; }
+sudo xattr -dr com.apple.quarantine "/Applications/Google Chrome.app"
 for browser in "Safari" "Google Chrome"; do
   [[ "$browser" == Safari ]] && limit 20 open -a Safari /tmp/page.html || limit 20 open -na "Google Chrome" --args --no-first-run --no-default-browser-check /tmp/page.html
   sleep 8; events 'set frontmost of process "Finder" to true'; sleep 1
@@ -86,29 +87,27 @@ on run argv
   set wanted to item 1 of argv
   set seen to ""
   tell application "System Events" to tell process "Perch"
-    repeat with pane in windows
-      repeat with thing in (entire contents of pane)
-        set called to {}
-        try
-          set called to called & {name of thing}
-        end try
-        try
-          set called to called & {description of thing}
-        end try
-        try
-          set seen to seen & (role of thing) & " " & (item 1 of called) & linefeed
-        end try
-        if called contains wanted then
-          try
-            if role of thing is in {"AXButton", "AXRadioButton"} then
-              click thing
-              return "pressed " & wanted
-            end if
-          end try
-        end if
-      end repeat
+    set pane to first window whose subrole is "AXStandardWindow"
+    set things to entire contents of pane
+    repeat with i from 1 to count of things
+      set thing to item i of things
+      set {kind, called, told} to {"", "", ""}
+      try
+        set kind to role of thing
+      end try
+      try
+        set called to name of thing as text
+      end try
+      try
+        set told to description of thing as text
+      end try
+      if (called is wanted or told is wanted) and kind is in {"AXButton", "AXRadioButton"} then
+        click thing
+        return "pressed " & wanted
+      end if
+      set seen to seen & kind & " " & called & " / " & told & linefeed
     end repeat
-    error "no " & wanted & " in:" & linefeed & seen
+    error "no " & wanted & " among " & (count of things) & ":" & linefeed & seen
   end tell
 end run
 APPLE

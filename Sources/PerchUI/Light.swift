@@ -23,7 +23,7 @@ public struct Light: View {
 
     public var body: some View {
         let mood: Mood? = at == nil ? lit : self.mood
-        Edge(far: mood == nil ? 0 : far, heat: mood == .asking ? 1 : 0, shine: mood == .done ? 1 : 0, dip: dip, round: round, at: at, still: still)
+        Edge(far: mood == nil ? 0 : far, heat: mood == .asking ? 1 : 0, shine: mood == .done ? 1 : 0, dip: dip, round: round, at: at, still: still && at == nil)
             .animation(still ? .easeInOut(duration: 0.5) : .timingCurve(0.35, 0, 0.2, 1, duration: 1.15), value: mood)
             .onChange(of: self.mood, initial: true) { lit = self.mood }
             .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
@@ -56,7 +56,7 @@ private struct Edge: View, Animatable {
         let run = still ? 1 : far, breath = still ? 0.5 : 0.5 + 0.5 * sin(time * 0.8)
         let turn = Angle.degrees(still ? 0 : (time * 14).truncatingRemainder(dividingBy: 360))
         let paint = GraphicsContext.Shading.conicGradient(Gradient(colors: colors), center: CGPoint(x: size.width / 2, y: size.height / 2), angle: turn)
-        let strength = (still ? far : 1) * (0.42 + 0.1 * breath + 0.12 * heat + 0.4 * shine)
+        let strength = (still ? far : 1) * (0.6 + 0.1 * breath + 0.05 * heat + 0.3 * shine)
         for (width, blur, share) in [(56.0, 34.0, 0.75), (14.0, 8.0, 1.0)] {
             canvas.drawLayer { layer in
                 layer.opacity = strength * share
