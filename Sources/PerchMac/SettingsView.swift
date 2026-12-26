@@ -112,11 +112,11 @@ public struct PhonesPage: View {
     /// The way in from anywhere: your own web app.
     private var web: some View {
         HStack(spacing: 10) {
-            if let site = phones.site, !wasWrong { Image(systemName: "globe"); Text(URL(string: site)?.host() ?? site).lineLimit(1).truncationMode(.middle).frame(maxWidth: 260) }
+            if let site = phones.site, !wasWrong { Image(systemName: "globe"); Text(URL(string: site)?.host() ?? site).lineLimit(1).truncationMode(.middle) }
             Button(wasWrong ? "Not a web app" : phones.site == nil ? "Paste web address" : "Change", action: connect).buttonStyle(Pill(tall: 32)).disabled(isAsking)
             if phones.site == nil { icon("Get your web app", "questionmark") { NSWorkspace.shared.open(URL(string: "https://github.com/saitec/perch/blob/main/docs/web-app.md")!) } }
         }
-        .font(.fig(14)).foregroundStyle(Ink.words)
+        .font(.fig(14)).foregroundStyle(Ink.words).padding(.horizontal, 30)
     }
     private func connect() {
         isAsking = true

@@ -18,6 +18,9 @@ const server = createServer((ask, answer) => { try { const file = readFileSync(r
 await new Promise(done => server.listen(0, '127.0.0.1', done))
 const site = `http://127.0.0.1:${server.address().port}`, browser = await chromium.launch(), number = (at, wide) => String(at).padStart(wide, '0')
 
+// The page's own timers stand still, so this waits out here.
+const ready = async page => { for (let i = 0; i < 300; i++) { if (await page.evaluate(() => window.isReady)) return; await new Promise(done => setTimeout(done, 200)) } throw new Error('The stage never got ready') }
+
 if (process.argv[2] === 'phone') {
   const out = `${root}build/film/phone/`
   rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true })
@@ -43,34 +46,38 @@ if (process.argv[2] === 'phone') {
 } else if (process.argv[2] === 'stills') {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1.25 })
   await page.goto(`${site}/Site/film/stage.html`)
-  await page.waitForFunction(() => window.isReady)
-  await page.addStyleTag({ content: '#finger { display: none }' })
+  await ready(page)
+  // Playwright's own look at an element waits for a clock that stands still here.
+  await page.addStyleTag({ content: '#finger { display: none } #screen { border-radius: 0 }' })
   for (const [name, t] of [['working', T.runs + 4], ['asking', T.asks + 1.5], ['done', T.done + 2.2]]) {
     await page.evaluate(t => window.moment(t), t)
-    await page.locator('#screen').screenshot({ path: `${root}docs/pictures/still-${name}.jpg`, type: 'jpeg', quality: 88 })
+    await page.screenshot({ clip: { x: 78, y: 230, width: 1278, height: 798 }, path: `${root}docs/pictures/still-${name}.jpg`, type: 'jpeg', quality: 88 })
   }
 } else {
   const out = `${root}build/film/all/`, count = Math.round(T.over * FPS), only = process.argv.slice(3).map(Number)
   mkdirSync(out, { recursive: true })
-  // Each hand takes its own part, and warms up first so the sky moves on smoothly.
+  // Each hand takes its own part in its own browser, and warms up first so the sky moves on smoothly.
   const hands = only.length ? 1 : 4, part = Math.ceil(count / hands)
   await Promise.all(Array.from({ length: hands }, async (_, hand) => {
-    const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } })
+    const own = await chromium.launch(), page = await own.newPage({ viewport: { width: 1920, height: 1080 } })
     page.on('pageerror', error => { console.error(error.message); process.exitCode = 1 })
     await page.goto(`${site}/Site/film/stage.html`)
-    await page.waitForFunction(() => window.isReady)
+    await ready(page)
     const frames = only.length ? only.map(t => Math.round(t * FPS)) : Array.from({ length: Math.min(part, count - hand * part) }, (_, at) => hand * part + at)
     for (const [i, at] of frames.entries()) {
       if (i === 0 || only.length) for (let before = 75; before > 0; before--) await page.evaluate(t => window.moment(t), Math.max(0, at - before) / FPS)
       await page.evaluate(t => window.moment(t), at / FPS)
       await page.screenshot({ path: `${out}${only.length ? 'look-' : ''}${number(at, 4)}.jpg`, type: 'jpeg', quality: 95 })
     }
+    await own.close()
   }))
   if (!only.length) {
     const run = (...words) => { const one = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', ...words], { stdio: 'inherit' }); if (one.status) process.exit(1) }
-    run('-framerate', FPS, '-i', `${out}%04d.jpg`, '-c:v', 'libx264', '-crf', '20', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `${root}docs/film/perch.mp4`)
-    run('-framerate', FPS, '-i', `${out}%04d.jpg`, '-c:v', 'libvpx-vp9', '-crf', '33', '-b:v', '0', '-row-mt', '1', '-cpu-used', '3', '-pix_fmt', 'yuv420p', `${root}docs/film/perch.webm`)
-    run('-framerate', FPS, '-i', `${out}%04d.jpg`, '-vf', 'fps=15,scale=960:-1:flags=lanczos', '-c:v', 'libwebp_anim', '-quality', '62', '-loop', '0', `${root}docs/film/perch.webp`)
+    // The very first one is drawn before the sky is.
+    const frames = ['-framerate', FPS, '-start_number', '1', '-i', `${out}%04d.jpg`]
+    run(...frames, '-c:v', 'libx264', '-crf', '20', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `${root}docs/film/perch.mp4`)
+    run(...frames, '-c:v', 'libvpx-vp9', '-crf', '33', '-b:v', '0', '-row-mt', '1', '-cpu-used', '3', '-pix_fmt', 'yuv420p', `${root}docs/film/perch.webm`)
+    run(...frames, '-vf', 'fps=15,scale=960:-1:flags=lanczos', '-c:v', 'libwebp_anim', '-quality', '62', '-loop', '0', `${root}docs/film/perch.webp`)
     run('-i', `${out}${number(Math.round((T.asks + 1.2) * FPS), 4)}.jpg`, '-q:v', '3', `${root}docs/film/poster.jpg`)
   }
 }

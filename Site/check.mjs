@@ -98,7 +98,7 @@ await Promise.all([
     sure(await page.evaluate(() => document.querySelector('video').paused), 'The film waits for people who want less motion')
     await phone.locator('#words').fill('Find me a hotel')
     await phone.locator('#send').click()
-    await phone.locator('#send').click()
+    await phone.getByRole('button', { name: 'Stop' }).click()
     await page.waitForTimeout(3500)
     sure(!(await phone.locator('#say').textContent()).includes('Making'), 'Stop stops it')
     await leave(one)

@@ -95,8 +95,8 @@ struct Desk<Content: View>: View {
     for one in 0..<60 { notch(number("busy", one), work, at: 3.2 + Double(one) / 15, settle: 0.04) }
     notch("rest", brain())
     notch("ask", brain { $0.turns = [busy]; $0.cards = [ask] }, near: true)
-    notch("ready", brain { $0.turns = [ready]; $0.shown = ready.id }, open: true)
-    notch("tidied", brain { $0.turns = [tidied]; $0.shown = tidied.id }, open: true)
+    notch("ready", brain { $0.turns = [ready]; $0.shown = ready.id }, open: true, settle: 5)
+    notch("tidied", brain { $0.turns = [tidied]; $0.shown = tidied.id }, open: true, settle: 5)
 }
 @MainActor func brain(_ edit: (Brain) -> Void = { _ in }) -> Brain {
     let brain = Brain()
