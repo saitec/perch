@@ -97,7 +97,7 @@ public final class Island {
     public var mood: Light.Mood? { !brain.cards.isEmpty ? .asking : isBlooming ? .done : brain.working.contains { brain.isJob($0.id) } ? .working : nil }
     /// The light's window is only there while there is light.
     private func glow() {
-        let mood = withObservationTracking { mood } onChange: { [weak self] in Task { @MainActor in self?.glow() } }
+        let mood = withObservationTracking { self.mood } onChange: { [weak self] in Task { @MainActor in self?.glow() } }
         setting?.cancel()
         if mood != nil { sky?.orderFrontRegardless(); panel?.orderFrontRegardless() } else {
             setting = Task { try? await Task.sleep(for: .seconds(1.4)); if !Task.isCancelled { sky?.orderOut(nil) } }
@@ -237,8 +237,9 @@ public struct SkyView: View {
     let island: Island, at: Double?, far: Double
     public init(island: Island, at: Double? = nil, far: Double = 1) { (self.island, self.at, self.far) = (island, at, far) }
     public var body: some View {
-        let crown = island.crown
-        Light(island.mood ?? (at != nil && island.brain.isWorking ? .working : nil), dip: .init(size: CGSize(width: crown.size.width + (crown.hasNotch ? 80 : 0), height: crown.drop + crown.size.height), middle: at == nil ? crown.middle - island.screen.midX : 0), at: at, far: far)
+        let crown = island.crown, wide = crown.size.width + (crown.hasNotch ? 80 : 0)
+        let mood: Light.Mood? = at != nil && island.mood == nil && island.brain.isWorking ? .working : island.mood
+        Light(mood, dip: Light.Dip(size: CGSize(width: wide, height: crown.drop + crown.size.height), middle: at == nil ? crown.middle - island.screen.midX : 0), at: at, far: far)
     }
 }
 

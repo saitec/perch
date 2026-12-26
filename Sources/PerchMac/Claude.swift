@@ -159,7 +159,7 @@ package final class Claude {
     }
 
     /// What it's doing, as a symbol and a few words.
-    static func step(_ name: String, _ input: [String: Any]) -> (String, String) {
+    package nonisolated static func step(_ name: String, _ input: [String: Any]) -> (String, String) {
         let text = { (key: String) in input[key] as? String ?? "" }
         let app = text("app")
         return switch name.replacingOccurrences(of: "mcp__mac__", with: "") {

@@ -42,6 +42,10 @@ written() { events 'tell process "TextEdit" to get value of text area 1 of scrol
 place() { events "tell process \"$1\" to set position of window 1 to {$2, $3}"; events "tell process \"$1\" to set size of window 1 to {$4, $5}"; }
 paper() { echo "$1" > "/tmp/$1.txt"; open -a TextEdit "/tmp/$1.txt"; sleep 4; }
 
+# macOS asks once more, by itself, the first time Perch looks. A person presses Allow.
+limit 40 "$perch" "please look around" & sleep 6; screencapture -x together/mac-ask.png; events 'click at {512, 387}'; wait
+events 'tell process "Perch" to click button 1 of window "Perch"'
+
 # The engine: a job works in a window that is behind another.
 letter() { [[ "$(written)" == *"Dear Ada"* ]]; }
 paper letter; place TextEdit 200 120 600 480

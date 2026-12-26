@@ -48,7 +48,7 @@ def behind(app, words):
     if len(seen["content"]) > 1: open(f"{app}.jpg", "wb").write(base64.b64decode(seen["content"][1]["data"]))
     time.sleep(6)
     open("letter.txt", "w").write(words)
-    finish(f"Wrote it in {app} and kept a copy in letter.txt.")
+    finish(f"Your letter is ready\n\nI wrote it in {app} and kept a copy in letter.txt.")
 
 
 say(type="system", subtype="init", session_id="stand-in")
@@ -59,5 +59,8 @@ for line in iter(sys.stdin.readline, ""):
     elif "wait for me" in request:
         step("Bash", description="Waiting")
         finish("You said: " + json.loads(sys.stdin.readline())["message"]["content"])
+    elif "look around" in request:
+        Tools().use("look")
+        finish("Had a look")
     elif "write in" in request: behind(request.split("write in ")[1].split(":")[0], request.split(": ")[1])
     else: finish("Did it: " + request)

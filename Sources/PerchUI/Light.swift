@@ -22,7 +22,7 @@ public struct Light: View {
     public init(_ mood: Mood?, dip: Dip = Dip(size: .zero), round: CGFloat = 12, at: Double? = nil, far: Double = 1) { (self.mood, self.dip, self.round, self.at, self.far) = (mood, dip, round, at, far) }
 
     public var body: some View {
-        let mood = at == nil ? lit : mood
+        let mood: Mood? = at == nil ? lit : self.mood
         Edge(far: mood == nil ? 0 : far, heat: mood == .asking ? 1 : 0, shine: mood == .done ? 1 : 0, dip: dip, round: round, at: at, still: still)
             .animation(still ? .easeInOut(duration: 0.5) : .timingCurve(0.35, 0, 0.2, 1, duration: 1.15), value: mood)
             .onChange(of: self.mood, initial: true) { lit = self.mood }
