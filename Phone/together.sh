@@ -170,8 +170,9 @@ phone -page ask; sleep 5; xcrun simctl io "$id" screenshot together/phone-ask.pn
 
 # And the browser.
 open /Applications/Perch.app; sleep 2; press Phones || true; sleep 1; screencapture -x together/mac-phones.png
-# The list pushed the button up a little.
-inside 230 307; sleep 2; inside 207 430; sleep 1
-limit 240 node Web/together.js "$(pbpaste)" together || failed=1
+# The phone in the list pushed the button up by half its row.
+inside 230 281; sleep 2; screencapture -x together/mac-code-again.png; inside 207 430; sleep 1
+code=$(pbpaste)
+if [[ "$code" == "$site/#"* ]]; then limit 240 node Web/together.js "$code" together || failed=1; else echo "✗ a link for the browser"; failed=1; fi
 screencapture -x together/mac-after-web.png
 exit $failed
