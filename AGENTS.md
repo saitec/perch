@@ -12,6 +12,8 @@ Perch controls a Mac from its notch, a browser or an iPhone. The apps are SwiftU
 | `Sources/PerchRemote` | The phone app's pages and connection. Also builds on the Mac, so the checks can run it |
 | `Web` | `public` is the web app, `relay.js` the meeting place (a Cloudflare Worker), `check.js` tries both in a real browser |
 | `Phone` | A thin Xcode project around PerchRemote, and the fonts both apps use |
+| `Site` | The public page. `pretend.js` is a pretend Mac under the real web app, `film` makes the film, `build.mjs` and `check.mjs` build and try it, `deploy.sh` puts it up |
+| `docs` | Guides for people, diagrams (`.html` is the source, `.svg` is shown), pictures, the film |
 | `Mac` | Info.plist, entitlements, icon, `installer.py` (the DMG window) |
 | `Mac/art` | `bloom.py` draws the icons, the installer's window and the banner |
 
@@ -29,6 +31,8 @@ Perch controls a Mac from its notch, a browser or an iPhone. The apps are SwiftU
 9. Never more than four words to read at a time (`Turn.headline`, `Card.headline`, `String.words`). The rest waits behind a tap. A symbol or a picture beats a word.
 10. The island is for giving the Mac a task. No switches, no music, no sliders.
 11. Tidying touches only what the job itself opened or made. Files go to the Trash, never further. When in doubt, it isn't ours.
+12. A way in needs an attack: anything that changes how phones get in adds one to `breakIn` and to `Web/check.js`.
+13. `Site/pretend.js` has the same shape as `Web/public/line.js`. Change one, look at the other.
 
 ## Before you say it's done
 
@@ -36,6 +40,7 @@ Perch controls a Mac from its notch, a browser or an iPhone. The apps are SwiftU
 ./build.sh check
 ./build.sh pictures
 cd Web && npm run check
+node Site/build.mjs && node Site/check.mjs
 ```
 
 Look at the pictures. The iPhone app only compiles with Xcode, so GitHub's `phone` job is the proof for it. The `together` job lets it and a real browser run the installed Mac app, and checks what the Mac did (`Phone/together.sh`).

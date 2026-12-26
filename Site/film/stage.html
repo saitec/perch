@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The film's stage. shoot.mjs asks it for one moment after another. The light and the island are drawn by the Mac app, the phone by the web app. -->
+<head>
+<meta charset="utf-8"><title>Perch, the film</title>
+<style>
+@font-face { font-family: Figtree; src: url(/Web/public/figtree.woff2) format('woff2'); font-weight: 300 900 }
+* { box-sizing: border-box; margin: 0 }
+body { width: 1920px; height: 1080px; overflow: hidden; font-family: Figtree; color: #fff; background: #2f8cf3 }
+#sky { position: absolute; inset: 0; width: 1920px; height: 1080px }
+#bloom { position: absolute; left: 640px; top: 60px; width: 640px; height: 640px }
+.big { position: absolute; left: 0; right: 0; text-align: center; font-weight: 700; letter-spacing: -.055em; line-height: 1 }
+#name { top: 690px; font-size: 230px }
+#line { top: 930px; font-size: 54px; font-weight: 600; letter-spacing: -.02em }
+#caption { top: 52px; font-size: 92px }
+.phone { position: absolute; width: 415px; height: 874px; padding: 11px; border-radius: 66px; background: #04104f; box-shadow: 0 40px 90px #04104f55; transform-origin: 50% 50% }
+.phone canvas { width: 393px; height: 852px; border-radius: 55px; display: block }
+#finger { position: absolute; width: 64px; height: 64px; margin: -32px; border-radius: 50%; background: #fff8; border: 3px solid #fff }
+#mac { position: absolute; width: 1310px; height: 830px; border-radius: 34px; padding: 15px; background: #070b1c; box-shadow: 0 50px 110px #04104f66; transform-origin: 50% 50% }
+#screen { position: relative; width: 1280px; height: 800px; border-radius: 20px; overflow: hidden; background: radial-gradient(900px 620px at 20% 110%, #3d5be0, #0000), radial-gradient(800px 600px at 95% 0%, #5636b8, #0000), linear-gradient(200deg, #141d54, #1c3a96) }
+#light, #strip { position: absolute; pointer-events: none }
+#light { inset: 0; width: 1280px; height: 800px }
+#strip { left: 380px; top: 0; width: 520px; height: 340px }
+#bar { position: absolute; inset: 0 0 auto; height: 32px; padding: 0 18px; display: flex; gap: 18px; align-items: center; font: 500 13.5px -apple-system, Inter, Figtree; background: #ffffff14 }
+#bar i { flex: 1 }
+.window { position: absolute; border-radius: 14px; background: #f7f8fc; color: #1a2247; overflow: hidden; box-shadow: 0 24px 60px #0007; transform-origin: 50% 50% }
+.window > header { height: 42px; display: flex; align-items: center; gap: 8px; padding: 0 16px; font-weight: 600; font-size: 15px; background: #eceff8 }
+.window > header::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; box-shadow: 20px 0 #febc2e, 40px 0 #28c840; margin-right: 52px }
+#finder { left: 90px; top: 150px; width: 640px; height: 440px }
+#letter { left: 640px; top: 300px; width: 520px; height: 370px }
+.shot { position: absolute; width: 168px; text-align: center; font-size: 12.5px; font-weight: 500 }
+.shot div { width: 168px; height: 105px; border-radius: 8px; background-size: cover; background-position: center; box-shadow: 0 3px 10px #0a1a5a33; margin-bottom: 7px }
+#pdf { position: absolute; left: 236px; top: 130px; width: 168px; text-align: center; font-size: 15px; font-weight: 600 }
+#pdf div { width: 150px; height: 190px; margin: 0 auto 10px; border-radius: 10px; background: #fff; box-shadow: 0 8px 26px #0a1a5a44; padding: 14px; display: grid; gap: 8px }
+#pdf div i { background-size: cover; background-position: center; border-radius: 4px }
+.mail { padding: 18px 22px; font-size: 17px; line-height: 2; font-weight: 500 }
+.mail b { color: #7a84a8; font-weight: 500; display: inline-block; width: 76px }
+.mail span { display: inline-block; margin-top: 14px; background: #e4eeff; color: #2370e8; font-weight: 600; border-radius: 12px; padding: 5px 16px }
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<canvas id="bloom" width="720" height="720"></canvas>
+<div class="big" id="name">Perch</div><div class="big" id="line"></div>
+<div id="mac"><div id="screen">
+  <div id="finder" class="window"><header>Screenshots</header></div>
+  <div id="letter" class="window"><header>New message</header><div class="mail"><b>To</b>Ada<br><b>Subject</b>Today’s screenshots<br><span>Screenshots.pdf</span></div></div>
+  <canvas id="light" width="640" height="400"></canvas>
+  <div id="bar"><b>Finder</b><span>File</span><span>Edit</span><span>View</span><i></i><span>9:41</span></div>
+  <canvas id="strip" width="1560" height="1020"></canvas>
+</div></div>
+<div class="phone" id="phone"><canvas id="face" width="786" height="1704"></canvas></div>
+<div id="finger"></div>
+<div class="big" id="caption"></div>
+<script type="module">
+// Time stands still until shoot.mjs moves it.
+let clock = 0
+const waiting = []
+window.requestAnimationFrame = act => waiting.push(act)
+window.setTimeout = act => waiting.push(act)
+Object.defineProperty(performance, 'now', { value: () => clock })
+const { grow } = await import('/Web/public/bloom.js'), { sky } = await import('/Web/public/sky.js')
+const $ = id => document.getElementById(id), T = await (await fetch('/Site/film/times.json')).json()
+const clamp = x => Math.min(1, Math.max(0, x)), at = (t, from, long) => clamp((t - from) / long), mix = (a, b, x) => a + (b - a) * x
+const ease = x => 1 - Math.pow(1 - x, 4), soft = x => x * x * (3 - 2 * x), move = x => x < .5 ? 16 * x ** 5 : 1 - (-2 * x + 2) ** 5 / 2
+let now = 0
+const works = () => now > T.sent + .2 && now < T.done && !(now > T.asks && now < T.yes + .1), asks = () => now > T.asks && now < T.yes + .1
+const mood = () => ({ loud: 0, works: works(), asks: asks() })
+grow($('bloom'), () => ({ loud: 0, works: now < 1.4, asks: false })); sky($('sky'), mood)
+
+const pictures = new Map(), load = src => { if (!pictures.has(src)) pictures.set(src, new Promise((done, no) => { const one = new Image(); one.onload = () => done(one); one.onerror = () => no(new Error(src)); one.src = src })); return pictures.get(src) }
+const number = (count, wide = 3) => String(count).padStart(wide, '0')
+const shots = ['web-laptop', 'web-asking', 'web-working', 'settings', 'web-done', 'phone-controls']
+shots.forEach((name, i) => { const one = document.createElement('div'); one.className = 'shot'; one.innerHTML = `<div style="background-image:url(/docs/pictures/${name}.png)"></div>Screenshot ${i + 1}`; $('finder').append(one) })
+$('finder').insertAdjacentHTML('beforeend', `<div id="pdf"><div>${shots.slice(0, 2).map(name => `<i style="background-image:url(/docs/pictures/${name}.png)"></i>`).join('')}</div>Screenshots.pdf</div>`)
+const place = (el, x, y, scale, opacity = 1) => { el.style.transform = `translate(${x}px, ${y}px) scale(${scale})`; el.style.opacity = opacity; el.style.visibility = opacity <= .001 ? 'hidden' : 'visible' }
+async function paint(canvas, layers) {
+  const pen = canvas.getContext('2d'), ready = await Promise.all(layers.filter(one => one[1] > .002).map(async ([src, share, clip]) => [await load(src), share, clip]))
+  pen.clearRect(0, 0, canvas.width, canvas.height)
+  for (const [image, share, clip] of ready) { pen.save(); pen.globalAlpha = share; if (clip) { pen.beginPath(); pen.roundRect(...clip); pen.clip() } pen.drawImage(image, 0, 0, canvas.width, canvas.height); pen.restore() }
+}
+const captions = [[T.phone + .3, T.sent + .5, 'Say it once.'], [T.runs + .3, T.asks - .2, 'It gets to work.'], [T.asks + .1, T.yes + .3, 'It asks first.'], [T.done + .2, T.tidy - .2, 'It’s done.'], [T.tidy + .1, T.end - .1, 'It cleans up.']]
+
+window.moment = async t => {
+  now = t; clock = t * 1000
+  for (const act of waiting.splice(0)) act(clock)
+  // The name, at both ends.
+  const open = 1 - ease(at(t, T.phone - .5, .5)), close = ease(at(t, T.end, .8)), title = Math.max(open, close)
+  $('bloom').style.opacity = title; $('bloom').style.transform = `scale(${t < 5 ? mix(1.0, .7, 1 - open) : mix(.7, 1, close)})`
+  $('name').style.opacity = t < 5 ? open * ease(at(t, .25, .6)) : close
+  $('name').style.transform = `translateY(${t < 5 ? mix(40, 0, ease(at(t, .25, .7))) : mix(40, 0, close)}px)`
+  $('line').textContent = t < 5 ? '' : 'Say it once, and your Mac does it.'; $('line').style.opacity = ease(at(t, T.end + .5, .7))
+  // The phone comes up, then makes room for the Mac.
+  const up = ease(at(t, T.phone, .9)), aside = move(at(t, T.sent + .15, 1.1)), gone = move(at(t, T.end - .3, .7))
+  const x = mix(752, 1432, aside), y = mix(1120, 178, up) + gone * 1000, tall = mix(.96, 1, aside)
+  place($('phone'), x, y, tall, up > 0 && gone < 1 ? 1 : 0)
+  const frame = Math.max(0, Math.round((t - T.phone) * 30))
+  if (up > 0 && gone < 1) await paint($('face'), [[`/build/film/phone/${number(Math.min(frame, T.phoneFrames - 1), 4)}.jpg`, 1]])
+  place($('mac'), mix(-1500, 62, aside), 214 + gone * 1000, 1, aside > 0 && gone < 1 ? 1 : 0)
+  // Fingers.
+  const tap = T.taps.find(one => t > one.t - .35 && t < one.t + .3)
+  $('finger').style.opacity = tap ? Math.min(at(t, tap.t - .35, .2), 1 - at(t, tap.t + .08, .2)) : 0
+  if (tap) $('finger').style.transform = `translate(${x + 207.5 + (tap.x - 196.5) * tall}px, ${y + 437 + (tap.y - 426) * tall}px) scale(${1.25 - .4 * soft(at(t, tap.t - .2, .2)) + .3 * at(t, tap.t + .02, .25)})`
+  // What's on the Mac.
+  const gather = move(at(t, T.runs + 2.9, 1)), shut = ease(at(t, T.tidy + .15, .35)), shown = 1 - shut
+  place($('finder'), 0, 0, mix(1, .92, shut), shown)
+  place($('letter'), 0, 0, mix(.9, 1, ease(at(t, T.asks - .7, .4))) * mix(1, .92, ease(at(t, T.yes + .5, .35))), ease(at(t, T.asks - .7, .3)) * (1 - ease(at(t, T.yes + .5, .35))))
+  document.querySelectorAll('.shot').forEach((one, i) => { const x = 36 + i % 3 * 198, y = 66 + (i / 3 | 0) * 172, turn = clamp(gather * 1.35 - i * .06); one.style.transform = `translate(${mix(x, 236, turn)}px, ${mix(y, 150, turn)}px) scale(${mix(1, .5, turn)})`; one.style.opacity = 1 - at(turn, .75, .25) })
+  $('pdf').style.opacity = at(gather, .7, .3); $('pdf').style.transform = `scale(${mix(.7, 1, ease(at(gather, .7, .3)))})`
+  // The light.
+  const run = Math.round((t - T.runs) * 30), back = Math.round((t - T.done) * 30), warm = soft(at(t, T.asks, .5)) * (1 - soft(at(t, T.yes + .1, .5))), layers = []
+  if (run >= 0 && run < 36) layers.push([`run-${number(run)}`, 1])
+  else if (run >= 36 && back < 0) { const one = Math.round((t - T.runs - 1.2) * 15) % 90, two = Math.round((t - T.asks) * 15); layers.push([`glow-${number(one)}`, 1 - warm]); if (warm) layers.push([`warm-${number(Math.min(44, Math.max(0, two)))}`, warm]) }
+  else if (back >= 0 && back < 36) layers.push([`run-${number(35 - back)}`, 1])
+  await paint($('light'), layers.map(([name, share]) => [`/build/film/mac/${name}.png`, share]))
+  // The island opens and closes as one black shape.
+  const busy = `busy-${number(Math.max(0, Math.round((t - T.runs) * 15)) % 60)}`, parts = [[t < T.runs || t > T.end ? 'rest' : busy, t > T.done + .4 && t < T.end ? 0 : 1]]
+  const unfold = (name, from, to, high) => { const amount = Math.min(ease(at(t, from, .45)), 1 - ease(at(t, to, .3))); if (amount > .002) { const wide = mix(265, 416, amount), deep = mix(32, high, amount); parts.push([name, Math.min(1, amount * 3), [(520 - wide) / 2 * 3, -90, wide * 3, (deep + 30) * 3, 28 * 3]]) } }
+  unfold('ask', T.asks, T.yes + .15, 175); unfold(t < T.tidy + .5 ? 'ready' : 'tidied', T.done + .9, T.end - .4, 330)
+  await paint($('strip'), parts.map(([name, share, clip]) => [`/build/film/mac/${name}.png`, share, clip]))
+  // Three or four words at a time.
+  const words = captions.find(([from, to]) => t >= from && t < to + .3)
+  $('caption').textContent = words?.[2] ?? ''
+  if (words) { const share = Math.min(ease(at(t, words[0], .5)), 1 - at(t, words[1], .25)); $('caption').style.opacity = share; $('caption').style.transform = `translateY(${mix(24, 0, ease(at(t, words[0], .5)))}px)` }
+}
+await document.fonts.load('700 100px Figtree'); await document.fonts.load('600 50px Figtree')
+await window.moment(0)
+window.isReady = true
+</script>
+</body>
+</html>

@@ -1,86 +1,213 @@
-![Perch](docs/pictures/name.png)
+<div align="center">
 
-<img src="docs/pictures/icon.png" width="180" align="right" alt="Four glass petals around an arrow">
+<a href="https://saitec.github.io/perch/"><img src="docs/film/perch.webp" width="100%" alt="A phone asks for a PDF. Light runs around the Mac's screen while it works, it asks before sending, and then it cleans up."></a>
 
-Hold **⌃⌥Space**, say it, let go.
+# Perch
 
-> "Turn today's screenshots into one PDF."
+**Say it once, and your Mac does it.**
 
-Light runs out of the notch, around your whole screen.
+A task engine in the notch of your Mac, with an encrypted remote for any phone or browser.
 
-![Light runs out of the notch](docs/pictures/mac-dispatch.png)
+[Try it](https://saitec.github.io/perch/#try) · [Download](https://github.com/saitec/perch/releases/latest) · [Start](docs/start.md) · [What to say](docs/what-to-say.md) · [How it works](docs/how-it-works.md) · [Security](SECURITY.md) · [Pictures](docs/gallery.md)
 
-It glows while the work happens, behind your windows. Then the light flows back, with the result.
+[![Build](https://github.com/saitec/perch/actions/workflows/build.yml/badge.svg)](https://github.com/saitec/perch/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/saitec/perch?label=release&color=2370e8)](https://github.com/saitec/perch/releases/latest)
+![macOS 26](https://img.shields.io/badge/macOS-26-2370e8)
+![SwiftUI, no dependencies](https://img.shields.io/badge/SwiftUI-no%20dependencies-2370e8)
+[![GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-2370e8)](LICENSE)
 
-![The result](docs/pictures/mac-done.png)
+</div>
 
-One touch closes what it opened, or deletes what it made. Changed your mind? Undo.
+## What it is
 
-Warm light means it needs a yes.
+Hold **⌃⌥Space**, say it, let go. Or type it on your phone, from anywhere.
 
-![Asking for a yes](docs/pictures/mac-asking.png)
+> "Put today's screenshots in one PDF and send it to Ada."
 
-Or say it from any browser. Tap the petals and talk. While your Mac works, the sky fills with signs.
+Light runs out of the notch and around your whole screen. Your Mac finds the files, makes the PDF and checks it, behind your windows, while you go on with your day. The light turns warm when it needs a yes. Then it flows back into the notch, with the result, and one touch closes what it opened.
 
-![In a browser](docs/pictures/web-laptop.png)
-
-| | | |
+| It works | It asks | It cleans up |
 |---|---|---|
-| ![Working](docs/pictures/web-working.png) | ![Clean up](docs/pictures/web-done.png) | ![A yes or a no](docs/pictures/web-asking.png) |
+| ![Blue light around the screen](docs/pictures/still-working.jpg) | ![Warm light and a question](docs/pictures/still-asking.jpg) | ![The result, with Close and Delete](docs/pictures/still-done.jpg) |
+| Behind your windows | Before it sends, buys or deletes | And can take that back |
+
+## Why it exists
+
+- **Chat makes you wait.** You ask, you watch, you copy, you paste. Perch gets one sentence and hands back a finished thing.
+- **Your phone can't reach your Mac.** The files, the apps and the logins are on the computer at home. Now a sentence from the bus is enough.
+- **Agents leave a mess.** Windows, tabs, half-made files. Perch remembers what it opened and made, and tidies up in one touch.
+- **Remote control usually means trusting a company.** Here the server is yours, and it can't read a word.
+
+## Try it without a Mac
+
+**[saitec.github.io/perch](https://saitec.github.io/perch/#try)** has the real web app, talking to a pretend Mac. Nothing to install, and nothing real happens.
 
 ## Get it
 
-**Mac** (macOS 26)
+You need a Mac with macOS 26. Bigger jobs also need [Claude Code](https://claude.com/claude-code), signed in, on the plan you already have. Perch never sees a key.
 
-1. Open `Perch.dmg` from [Releases](https://github.com/saitec/perch/releases/latest) and drag it home.
-2. Blocked? System Settings, Privacy & Security, Open Anyway.
-3. Tap the round buttons until each has a tick.
+**1. The Mac**
+
+Open [`Perch.dmg`](https://github.com/saitec/perch/releases/latest/download/Perch.dmg) and drag it home. Blocked? System Settings, Privacy & Security, Open Anyway. Then tap the round buttons until each has a tick.
 
 ![The installer](docs/pictures/installer.png)
 
-**Phone or laptop**
+**2. The web app, once**
 
-1. Put up [your own web app](#your-own-web-app), once. It's free.
-2. On the Mac: the phone in the notch, then Add a phone.
-3. Scan the code, or copy the link.
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/saitec/perch/tree/main/Web)
 
-**iPhone app** (iOS 26, if you want a trackpad and controls too)
+It lands on your own free Cloudflare account. Copy its address. In Perch: Settings, Phones, **Paste web address**. [More about it](docs/web-app.md)
 
-Open `Phone/Perch.xcodeproj` in Xcode, pick your team, press Run. No Xcode? Sideload `Perch-iPhone.ipa` from Releases. It scans the same code.
+**3. Your phone, or any laptop**
+
+On the Mac, press **Add a phone** and scan the code. Done. Your Mac tells you who came in.
+
+<img src="docs/pictures/settings-code.png" width="300" alt="The code, on the Mac">
+
+Prefer an iPhone app, with a trackpad and controls? Open `Phone/Perch.xcodeproj` in Xcode, pick your team, press Run. It scans the same code. Stuck? [Troubleshooting](docs/troubleshooting.md)
 
 ## What it does
 
 | | |
 |---|---|
-| **By itself, with your [Claude Code](https://claude.com/claude-code)** | Whole jobs: files, the web, any app. Results land in `~/Perch` |
-| **Asks first** | Before it sends, buys or deletes, or leaves the sandbox |
-| **Right away, no AI** | Apps, windows, volume, brightness, dark mode, music, timers, sums, lock, sleep, screenshots |
-| **After each job** | Close, Delete, Undo |
-| **From a browser** | Ask, talk, yes or no, see and click your Mac's screen |
-| **From the iPhone app** | All of that, controls and a trackpad |
+| **Whole jobs** | Files, the web, any app. Many at once. Results land in `~/Perch` |
+| **At once, without AI** | Apps, windows, sound, brightness, dark mode, music, timers, sums, lock, sleep, screenshots |
+| **Asks first** | Before it sends, buys, posts, deletes or leaves the sandbox. The whole command unfolds as you reach for the answer |
+| **Listens** | While it works. "Make it blue" reaches the job that's running |
+| **Cleans up** | Close the windows, delete the files, or undo |
+| **From any browser** | Ask, talk, say yes or no, see and click your Mac's screen |
+| **From the iPhone app** | All of that, plus controls, a trackpad and "Ask my Mac" for Siri |
 
-No account. The web app's server passes sealed bytes along and can't open them. An added phone is a key to your Mac, so keep it locked. [How it works](SECURITY.md)
+### Some things to say
+
+| Say | What happens |
+|---|---|
+| "Compare the three hotels in my email" | A job. You get a page with the three side by side |
+| "Rename the photos on my desktop by date" | A job. Your desktop is outside its folder, so it shows you the command and waits for a yes |
+| "Put Safari left and Notes right" | At once |
+| "Mute, and turn on dark mode" | At once, both |
+| "What's 20% of 50?" | At once: 10 |
+| "Remind me in 20 minutes" | At once, a timer |
+
+A sentence is understood completely or not at all. Half understood goes to Claude Code, never to a guess. [Every sentence it knows](docs/what-to-say.md)
+
+## From your phone
+
+| | | | |
+|---|---|---|---|
+| ![Ask](docs/pictures/phone-ask.png) | ![Working](docs/pictures/web-working.png) | ![A yes or a no](docs/pictures/web-asking.png) | ![Clean up](docs/pictures/web-done.png) |
+| Tap and talk | Signs fill the sky | A yes or a no | Close, Delete, Undo |
+
+The same page works on a laptop.
+
+![In a laptop's browser](docs/pictures/web-laptop.png)
+
+## How it works
+
+![The iPhone app reaches the Mac over the network, browsers go through a relay that sees only sealed bytes. Inside the Mac, one Brain hands work to Claude Code and to Hands.](docs/diagrams/parts.svg)
+
+Everything goes through one place, the Brain. Simple sentences it does itself. For a whole job it starts your own Claude Code in a sandbox, and lends it a few careful tools: look at a window, click, type, arrange, ask you.
+
+![A sentence is either done at once or becomes a job. The job asks before anything that can't be undone, checks its result, and can be tidied and undone.](docs/diagrams/job.svg)
+
+[The long version](docs/how-it-works.md)
+
+## Who gets in
+
+![The phone scans a one-time code, both sides prove they know it, work out fresh keys, and switch to a key that was never on screen.](docs/diagrams/signin.svg)
+
+There is no account and no password. The code on your Mac works once, for ten minutes. After that each phone has a key of its own, and every connection makes new ones.
+
+We tried to break in. These run on every change:
+
+| Somebody… | What happens |
+|---|---|
+| photographs a used code | It opens nothing |
+| waits ten minutes with a fresh one | It opens nothing |
+| uses one code on two phones | Only the first gets in, and the Mac says who came |
+| finds out your room's address | Turned away: that isn't a key |
+| knows your phone's name, too | Turned away: no proof |
+| plays back a recorded visit | Turned away: every visit has new keys |
+| sends orders before saying who they are | Nothing is done |
+| sits in your Mac's chair at the relay | Refused: only the Mac has the secret |
+| opens the relay from another website | Refused |
+| sends junk, something huge, or silence | Hung up on, and your phone never notices |
+| still has a phone you removed | Out at once |
+
+Nobody but the author has reviewed this, and there are limits you should know. [All of it, plainly](SECURITY.md) · [The protocol, byte by byte](docs/protocol.md)
+
+## What a job may do
+
+- It writes only in `~/Perch`. Anything outside shows you the whole command first.
+- It can't read your keys, passwords or `.env` files. `sudo` is off.
+- **Send**, **Buy**, **Pay** and **Delete** buttons wait for your yes.
+- Tidying touches only what the job itself opened or made. Files go to the Trash, never further.
+
+## What's in here
+
+```
+Sources/
+  PerchKit/       shared, no UI: actions, sentences, messages, encryption
+  PerchUI/        the petals, the ink, buttons, cards, the ear
+  PerchMac/       the Mac app: Brain, Hands, Eyes, Phones, Relay, Island, Light
+  PerchRemote/    the iPhone app's pages and its line to the Mac
+  perch-check/    every check, in one program
+  perch-pictures/ draws the pictures and the film's Mac
+Web/              the web app, the relay, and a browser that tries both
+Phone/            a thin Xcode project around PerchRemote
+Site/             the public page, the pretend Mac, and the film
+Mac/              Info.plist, icon, the installer's window
+docs/             guides, diagrams, pictures
+```
+
+The apps are SwiftUI with no dependencies. The web app is plain JavaScript with no framework and no build. It loads less than 100 KB.
 
 ## Change it
 
-| | |
+| To | Run |
 |---|---|
-| Try it | `./build.sh open` |
+| Build and open the Mac app | `./build.sh open` |
 | Check it | `./build.sh check` |
 | Draw the pictures | `./build.sh pictures` |
-| The web app | `cd Web && npm install && npm start`, check with `npm run check` |
-| Ship it | Push to `main`. GitHub builds both apps, makes a release and puts the web app live |
+| Run the web app here | `cd Web && npm install && npm start` |
+| Check the web app in a real browser | `cd Web && npm run check` |
+| Build the public page | `node Site/build.mjs` |
 
-You need Apple's free Command Line Tools: `xcode-select --install`. macOS forgets the three permissions after each rebuild, unless `SIGN_AS` names your certificate.
+You need Apple's free Command Line Tools: `xcode-select --install`. macOS forgets the app's permissions after each rebuild, unless `SIGN_AS` names your certificate.
 
-## Your own web app
+**Every push to `main` ships.** GitHub builds both apps on real Macs, tries to break in, pairs the iPhone app and a browser with the installed Mac app, and looks at what the Mac did. If all of that passes, there's a new release and a new public page.
 
-1. `cd Web && npx wrangler deploy` puts it on your free Cloudflare account.
-2. Tell the Mac: `defaults write studio.perch.mac web https://perch.you.workers.dev`
-3. For a fork: put the address in `Mac/Info.plist` and a `CLOUDFLARE_API_TOKEN` in the repository's secrets. Every push to `main` then updates it.
+- **People:** [CONTRIBUTING.md](CONTRIBUTING.md)
+- **Agents:** [AGENTS.md](AGENTS.md)
+- **What changed:** [Releases](https://github.com/saitec/perch/releases)
 
-Without an address, Perch works on your own network with the iPhone app, and calls nobody.
+## Questions
 
-People: [CONTRIBUTING.md](CONTRIBUTING.md). Agents: [AGENTS.md](AGENTS.md).
+<details><summary>What does it cost?</summary><br>Nothing. Perch is free and open source. Whole jobs use the Claude plan you already have, and the web app fits in Cloudflare's free plan.</details>
 
-A small fork of [Openbar](https://github.com/wrr-studio/Openbar) that talks like [Atticus](https://github.com/saarthurr/atticus-mac). GPL-3.0-or-later, [credits](NOTICE).
+<details><summary>Does it work without the web app?</summary><br>Yes. The iPhone app then works on your own network, and Perch calls nobody.</details>
+
+<details><summary>Does it work without Claude Code?</summary><br>Everything it does at once, yes. Whole jobs need it.</details>
+
+<details><summary>Does my Mac have to be awake?</summary><br>Yes. Say "keep my Mac awake" before you leave.</details>
+
+<details><summary>What leaves my Mac?</summary><br>Whole jobs go to Claude Code, and so to Anthropic, with a picture of a window when it looks at one. What your phone and Mac say to each other passes your relay, sealed. Nothing else, and there are no statistics.</details>
+
+<details><summary>My Mac has no notch.</summary><br>Perch draws a small one.</details>
+
+<details><summary>Why isn't it in the App Store?</summary><br>A sandboxed app can't click in other apps. It also isn't notarized yet, which is why macOS asks you to open it anyway.</details>
+
+<details><summary>Android? Windows?</summary><br>Any phone or computer with a new browser can give the orders. Only a Mac can take them.</details>
+
+## Not perfect yet
+
+- The iPhone app has to be built in Xcode. It isn't in the App Store.
+- An unlabelled button that sends or buys can slip past the question. Labelled ones don't.
+- Browsers can't get a notification when a job ends. Leave the page open.
+- English only.
+
+## Thanks
+
+A small fork of [Openbar](https://github.com/wrr-studio/Openbar) that talks like [Atticus](https://github.com/saarthurr/atticus-mac), and reaches windows the way [Cua Driver](https://github.com/trycua/cua) does. The font is [Figtree](https://github.com/erikdkennedy/figtree). [Everyone's credits](NOTICE).
+
+GPL-3.0-or-later. Use it, change it, share it, and keep it open.

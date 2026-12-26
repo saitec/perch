@@ -28,7 +28,9 @@ public final class Phones {
     @ObservationIgnored private let brain: Brain
     @ObservationIgnored private let file: URL
     @ObservationIgnored private let door: UInt16
-    @ObservationIgnored private let relay: Relay?
+    @ObservationIgnored private var relay: Relay?
+    /// The web app this Mac waits at.
+    public private(set) var site: String?
     @ObservationIgnored private var listener: NWListener?
     @ObservationIgnored private var guests: [ObjectIdentifier: Guest] = [:]
     @ObservationIgnored private var closing: Task<Void, Never>?
@@ -37,15 +39,29 @@ public final class Phones {
 
     /// The web app's address: this build's, or your own with `defaults write studio.perch.mac web https://…`.
     public nonisolated static var site: String? {
-        let site = (UserDefaults.standard.string(forKey: "web") ?? Bundle.main.object(forInfoDictionaryKey: "PerchWeb") as? String ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
-        return site.hasPrefix("http") ? site : nil
+        Invite.site(UserDefaults.standard.string(forKey: "web") ?? Bundle.main.object(forInfoDictionaryKey: "PerchWeb") as? String ?? "")
     }
 
     public init(brain: Brain, file: URL, door: UInt16 = Invite.port, site: String? = Phones.site) {
         (self.brain, self.file, self.door) = (brain, file, door)
-        relay = site.map { Relay(site: $0, secret: Self.secret(beside: file)) }
         all = (try? JSONDecoder().decode([Phone].self, from: Data(contentsOf: file))) ?? []
+        wait(at: site.flatMap(Invite.site))
+    }
+    private func wait(at site: String?) {
+        relay?.stop()
+        relay = site.map { Relay(site: $0, secret: Self.secret(beside: file)) }
         relay?.met = { [weak self] in self?.greet($0) }
+        self.site = site
+    }
+    /// Starts waiting at another web app, once that has answered as one.
+    public func move(to words: String) async -> Bool {
+        guard let site = Invite.site(words), let page = URL(string: site + "/manifest.webmanifest"),
+              let (data, answer) = try? await URLSession.shared.data(for: URLRequest(url: page, timeoutInterval: 10)), (answer as? HTTPURLResponse)?.statusCode == 200,
+              (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["name"] as? String == "Perch" else { return false }
+        withdraw()
+        wait(at: site)
+        start()
+        return true
     }
     /// What this Mac's room is made from. It stays the same, so everybody finds it again.
     private static func secret(beside file: URL) -> String {
@@ -179,6 +195,8 @@ public final class Phones {
         save()
         closing?.cancel()
         invite = nil
+        // Nobody gets in quietly.
+        brain.tell("Add a phone", "\(phone.name.words(3)) added\n\nNot you? Remove it in Settings, under Phones. That ends it at once.")
         enter(guest, phone.name)
     }
     private func enter(_ guest: Guest, _ name: String) {

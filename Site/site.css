@@ -1,0 +1,69 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Up in the sky first, then down on white paper. The web app's colours and type. */
+@font-face { font-family: Figtree; src: url(try/figtree.woff2) format('woff2'); font-weight: 300 900; font-display: swap }
+* { box-sizing: border-box; margin: 0 }
+:root { --ink: #04104f; --soft: #4a5684; --blue: #2370e8; --ease: cubic-bezier(.32, .72, 0, 1) }
+html { scroll-behavior: smooth }
+body { background: #fff; color: var(--ink); font: 500 18px/1.45 Figtree, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: hidden }
+a { color: inherit }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px }
+.hero :focus-visible { outline-color: #fff }
+
+.hero { position: relative; isolation: isolate; min-height: 100svh; padding: 0 20px 14vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #fff; background: linear-gradient(190deg, #2370e8, #2f8cf3 52%, #44b8fb 78%, #7deaff) }
+#sky { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100% }
+.hero::after { content: ''; position: absolute; inset: auto 0 0; height: 24vh; z-index: -1; background: linear-gradient(#fff0, #fff9 55%, #fff) }
+.hero nav { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; padding: 22px clamp(20px, 4vw, 56px); font-size: 20px }
+.hero nav b { font-weight: 700; letter-spacing: -.03em; font-size: 24px }
+.hero nav a { text-decoration: none; font-weight: 600 }
+#bloom { width: min(70vw, 42svh, 460px); height: auto; aspect-ratio: 1; margin-bottom: 1svh }
+h1 { font-weight: 700; font-size: clamp(56px, min(15vw, 19svh), 168px); line-height: .95; letter-spacing: -.055em }
+.hero > p { font-size: clamp(22px, 3vw, 34px); font-weight: 600; margin: 14px 0 26px }
+.row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center }
+.pill { display: inline-flex; align-items: center; height: 60px; padding: 0 28px; border-radius: 30px; font-weight: 600; font-size: 19px; text-decoration: none; background: #04104f33; color: #fff; transition: transform .16s var(--ease) }
+.pill:active { transform: scale(.95) }
+.pill.solid { background: #fff; color: var(--ink) }
+
+main { max-width: 1240px; margin: 0 auto; padding: 0 clamp(20px, 4vw, 48px) }
+section { padding: clamp(56px, 9vw, 120px) 0 }
+h2 { font-weight: 700; font-size: clamp(44px, 7vw, 92px); line-height: 1; letter-spacing: -.045em; text-wrap: balance }
+#film { padding-top: 0; margin-top: -4vh; position: relative }
+video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: clamp(16px, 2.4vw, 32px); background: #2f8cf3 }
+
+.split { display: grid; grid-template-columns: 1fr auto; gap: clamp(32px, 6vw, 96px); align-items: center }
+.split p { font-size: 22px; color: var(--soft); margin: 14px 0 28px }
+.asks { display: grid; gap: 10px; justify-items: start }
+.asks button { font: 600 18px/1.3 Figtree, sans-serif; color: var(--ink); text-align: left; background: #e9f3ff; border: 0; border-radius: 24px; padding: 14px 20px; min-height: 48px; cursor: pointer; transition: transform .16s var(--ease), background .16s }
+.asks button:hover { background: #d8eaff }
+.asks button:active { transform: scale(.97) }
+.phone { width: 375px; height: 780px; border-radius: 58px; padding: 11px; background: #04104f }
+.phone iframe { width: 100%; height: 100%; border: 0; border-radius: 47px; background: #3390f3; display: block }
+
+.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px }
+figure img { display: block; width: 100%; height: auto; border-radius: 16px }
+figcaption { margin-top: 14px; color: var(--soft) }
+figcaption b { display: block; font-size: 26px; letter-spacing: -.03em; color: var(--ink) }
+
+.lock { text-align: center }
+.wire { display: flex; align-items: center; justify-content: center; gap: 24px; margin: 44px 0 40px }
+.end { display: grid; justify-items: center; gap: 8px; font-weight: 600; white-space: nowrap }
+.end svg { width: 72px; height: 72px; fill: none; stroke: var(--blue); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+#wire { flex: 1; min-width: 0; max-width: 620px; overflow: hidden; font: 600 15px/1.5 ui-monospace, Menlo, monospace; color: var(--blue); height: 90px; mask: linear-gradient(90deg, #0000, #000 14%, #000 86%, #0000) }
+.lock ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; text-align: left }
+.lock li { color: var(--soft) }
+.lock li b { display: block; color: var(--ink); font-size: 22px; letter-spacing: -.02em }
+.lock p { margin-top: 40px; font-weight: 600 }
+
+.get ol { list-style: none; padding: 0; margin-top: 40px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px }
+.get li { background: linear-gradient(190deg, #2370e8, #2f8cf3 52%, #44b8fb); color: #fff; border-radius: 32px; padding: 28px; display: flex; flex-direction: column; align-items: flex-start; gap: 18px }
+.get li b { font-size: 34px; letter-spacing: -.03em; line-height: 1 }
+.get small { font-size: 16px }
+footer { display: flex; gap: 24px; justify-content: center; padding: 20px 20px 56px; color: var(--soft) }
+
+@media (max-width: 860px) {
+  .split, .three, .get ol { grid-template-columns: 1fr }
+  .phone { margin: 0 auto; width: min(100%, 375px); height: 740px }
+  .lock ul { grid-template-columns: 1fr 1fr }
+  .end svg { width: 48px; height: 48px }
+  .wire { gap: 10px }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } .pill, .asks button { transition: none } }

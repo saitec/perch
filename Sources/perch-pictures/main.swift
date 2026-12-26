@@ -11,7 +11,7 @@ import PerchRemote
 import PerchUI
 import SwiftUI
 
-@MainActor func draw(_ name: String, _ size: CGSize, scale: CGFloat = 2, light: Bool = false, into folder: URL, _ view: some View) {
+@MainActor func draw(_ name: String, _ size: CGSize, scale: CGFloat = 2, light: Bool = false, settle: Double = 0.7, into folder: URL, _ view: some View) {
     let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: -9000, y: -9000), size: size), styleMask: .borderless, backing: .buffered, defer: false)
     (window.isReleasedWhenClosed, window.backgroundColor, window.isOpaque) = (false, .clear, false)
     window.appearance = NSAppearance(named: light ? .aqua : .darkAqua)
@@ -20,7 +20,7 @@ import SwiftUI
     host.frame = CGRect(origin: .zero, size: size)
     window.contentView = host
     window.orderBack(nil)
-    RunLoop.main.run(until: .now + 0.7)
+    RunLoop.main.run(until: .now + settle)
     host.layoutSubtreeIfNeeded()
     guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return }
     rep.size = size
@@ -29,7 +29,7 @@ import SwiftUI
     try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
     try? rep.representation(using: .png, properties: [:])?.write(to: file)
     window.close()
-    print(file.lastPathComponent)
+    if settle > 0.2 { print(file.lastPathComponent) }
 }
 
 /// A plain desk to put the island on.
@@ -58,6 +58,46 @@ struct Desk<Content: View>: View {
     (island.crown, island.isHeld, island.isNear) = (Crown(hasNotch: true, size: CGSize(width: 185, height: 32), drop: 0, middle: 0), open, near)
     return Desk { ZStack { SkyView(island: island, at: 2.4, far: far); IslandView(island: island, at: 2.4) } }.clipShape(.rect(cornerRadius: 14, style: .continuous))
 }
+/// The moving parts of the film (docs/film), see-through, drawn by the apps' own code.
+@MainActor func film(into folder: URL) {
+    let screen = CGSize(width: 1280, height: 800), strip = CGSize(width: 520, height: 340), number = { (name: String, at: Int) in "\(name)-\(String(format: "%03d", at))" }
+    // Light is soft, so half the size is plenty.
+    func light(_ name: String, _ count: Int, _ brain: Brain, near: Bool = false, _ moment: (Double) -> (at: Double, far: Double)) {
+        let island = Island(brain: brain)
+        (island.crown, island.isNear) = (Crown(hasNotch: true, size: CGSize(width: 185, height: 32), drop: 0, middle: 0), near)
+        for one in 0..<count { let now = moment(Double(one)); draw(number(name, one), screen, scale: 0.5, settle: 0.04, into: folder, SkyView(island: island, at: now.at, far: now.far)) }
+    }
+    func notch(_ name: String, _ brain: Brain, open: Bool = false, near: Bool = false, at: Double = 2.4, settle: Double = 1.5) {
+        let island = Island(brain: brain)
+        (island.crown, island.isHeld, island.isNear) = (Crown(hasNotch: true, size: CGSize(width: 185, height: 32), drop: 0, middle: 0), open, near)
+        draw(name, strip, scale: 3, settle: settle, into: folder, IslandView(island: island, at: at))
+    }
+    // The result: a real file, so the island shows a real preview.
+    let paper = URL.temporaryDirectory.appending(path: "Screenshots.pdf")
+    var box = CGRect(x: 0, y: 0, width: 1280, height: 800)
+    if let pages = CGContext(paper as CFURL, mediaBox: &box, nil) {
+        for name in ["web-laptop", "mac-working", "mac-asking"] {
+            guard let picture = NSImage(contentsOfFile: "docs/pictures/\(name).png")?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { continue }
+            pages.beginPDFPage(nil)
+            pages.draw(picture, in: box)
+            pages.endPDFPage()
+        }
+        pages.closePDF()
+    }
+    let work = brain { $0.turns = [Turn(ask: busy.ask, step: busy.step, state: .working, trail: ["terminal.fill"])] }
+    let ask = Card(title: "Send the PDF?", detail: "To Ada, in Mail: Screenshots.pdf, 12 pages", from: "Mail")
+    let ready = Turn(ask: busy.ask, answer: "Sent to Ada\n\n12 pages, in Screenshots.pdf.", state: .done, files: [paper.path], mess: Mess(windows: 2, files: 1))
+    let tidied = Turn(ask: busy.ask, answer: "Sent to Ada\n\n12 pages, in Screenshots.pdf.", state: .done, files: [paper.path], mess: Mess(files: 1))
+    let smooth = { (x: Double) in x * x * (3 - 2 * x) }
+    light("run", 36, work) { (2 + $0 / 30, smooth(($0 + 1) / 36)) }
+    light("glow", 90, work) { (3.2 + $0 / 15, 1) }
+    light("warm", 45, brain { $0.turns = [busy]; $0.cards = [ask] }) { (9.2 + $0 / 15, 1) }
+    for one in 0..<60 { notch(number("busy", one), work, at: 3.2 + Double(one) / 15, settle: 0.04) }
+    notch("rest", brain())
+    notch("ask", brain { $0.turns = [busy]; $0.cards = [ask] }, near: true)
+    notch("ready", brain { $0.turns = [ready]; $0.shown = ready.id }, open: true, settle: 5)
+    notch("tidied", brain { $0.turns = [tidied]; $0.shown = tidied.id }, open: true, settle: 5)
+}
 @MainActor func brain(_ edit: (Brain) -> Void = { _ in }) -> Brain {
     let brain = Brain()
     brain.state = sample
@@ -84,7 +124,8 @@ MainActor.assumeIsolated {
     for font in ["Figtree-SemiBold", "Figtree-Medium"] { CTFontManagerRegisterFontsForURL(URL(filePath: "Phone/App/Fonts/\(font).ttf") as CFURL, .process, nil) }
     if let icon = NSImage(contentsOfFile: "docs/pictures/icon.png") { NSApplication.shared.applicationIconImage = icon }
     let arguments = CommandLine.arguments, folder = URL(filePath: arguments.count > 1 ? arguments[1] : "docs/pictures")
-    let wide = CGSize(width: 760, height: 330), phone = CGSize(width: 393, height: 760)
+    if arguments.last == "film" { film(into: folder); exit(0) }
+    let phone = CGSize(width: 393, height: 760)
     let screen = CGSize(width: 1280, height: 800), low = CGSize(width: 760, height: 200)
     draw("mac-dispatch", screen, scale: 1.5, into: folder, mac(brain { $0.turns = [busy] }, far: 0.45))
     draw("mac-working", screen, scale: 1.5, into: folder, mac(brain { $0.turns = [busy] }))
@@ -114,6 +155,7 @@ MainActor.assumeIsolated {
     draw("phone-trackpad", phone, into: folder, page(sample) { AnyView(TrackpadPage(link: $0)) })
     draw("settings", CGSize(width: 460, height: 480), light: true, into: folder, HelloPage())
     let phones = Phones(brain: brain(), file: URL.temporaryDirectory.appending(path: "perch-pictures/phones.json"), door: 0, site: "https://perch.example.com")
+    draw("settings-phones", CGSize(width: 460, height: 480), light: true, into: folder, PhonesPage(phones))
     phones.offer()
     draw("settings-code", CGSize(width: 460, height: 480), light: true, into: folder, PhonesPage(phones))
     exit(0)

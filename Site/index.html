@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Perch: say it once, and your Mac does it</title>
+  <meta name="description" content="A task engine in your Mac's notch, with an encrypted remote for any phone or browser. Free and open source.">
+  <meta name="theme-color" content="#2f80f0">
+  <meta property="og:title" content="Perch">
+  <meta property="og:description" content="Say it once, and your Mac does it.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://saitec.github.io/perch/">
+  <meta property="og:image" content="https://saitec.github.io/perch/pictures/share.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://saitec.github.io/perch/">
+  <link rel="icon" href="try/icon-180.png">
+  <link rel="preload" href="try/figtree.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="site.css">
+  <script type="module" src="site.js"></script>
+</head>
+<body>
+  <header class="hero">
+    <canvas id="sky" aria-hidden="true"></canvas>
+    <nav><b>Perch</b><a href="https://github.com/saitec/perch">GitHub</a></nav>
+    <canvas id="bloom" width="720" height="720" role="img" aria-label="Four glass petals around an arrow"></canvas>
+    <h1>Say it once.</h1>
+    <p>Your Mac does it.</p>
+    <div class="row"><a class="pill solid" href="https://github.com/saitec/perch/releases/latest/download/Perch.dmg">Download</a><a class="pill" href="#try">Try it</a></div>
+  </header>
+
+  <main>
+    <section id="film">
+      <video poster="poster.jpg" width="1920" height="1080" autoplay muted loop playsinline controls aria-label="A phone asks for a PDF. The Mac makes it, asks before sending it, and cleans up."><source src="perch.webm" type="video/webm"><source src="perch.mp4" type="video/mp4"></video>
+    </section>
+
+    <section id="try" class="split">
+      <div>
+        <h2>Try it.</h2>
+        <p>The real web app, with a pretend Mac.</p>
+        <div class="asks">
+          <button>Put today’s screenshots in one PDF and send it to Ada</button>
+          <button>Compare the three hotels in my email</button>
+          <button>What’s 16 times 5?</button>
+        </div>
+      </div>
+      <div class="phone"><iframe src="try/index.html" title="The Perch web app with a pretend Mac" loading="lazy" allow="microphone"></iframe></div>
+    </section>
+
+    <section class="three">
+      <figure><img src="pictures/still-working.jpg" width="1600" height="1000" loading="lazy" alt="Blue light around the whole screen"><figcaption><b>It works.</b> Behind your windows.</figcaption></figure>
+      <figure><img src="pictures/still-asking.jpg" width="1600" height="1000" loading="lazy" alt="Warm light, and a question in the notch"><figcaption><b>It asks.</b> Before it sends, buys or deletes.</figcaption></figure>
+      <figure><img src="pictures/still-done.jpg" width="1600" height="1000" loading="lazy" alt="The result in the notch, with Close and Delete"><figcaption><b>It cleans up.</b> And can take that back.</figcaption></figure>
+    </section>
+
+    <section class="lock">
+      <h2>Only you can read it.</h2>
+      <div class="wire" role="img" aria-label="Your phone and your Mac hold the keys. What travels between them is sealed.">
+        <span class="end"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></svg>Your phone</span>
+        <pre id="wire" aria-hidden="true"></pre>
+        <span class="end"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19.5h20"/></svg>Your Mac</span>
+      </div>
+      <ul>
+        <li><b>One scan</b>The code works once, for ten minutes.</li>
+        <li><b>Fresh keys</b>New ones for every connection.</li>
+        <li><b>Your relay</b>On your own account. It sees sealed bytes.</li>
+        <li><b>One tap out</b>Remove a phone and it’s gone at once.</li>
+      </ul>
+      <p><a href="https://github.com/saitec/perch/blob/main/SECURITY.md">Every attack we tried, and what happened</a></p>
+    </section>
+
+    <section class="get">
+      <h2>Get it.</h2>
+      <ol>
+        <li><b>Mac</b><a class="pill solid" href="https://github.com/saitec/perch/releases/latest/download/Perch.dmg">Download</a><small>macOS 26, with Claude Code</small></li>
+        <li><b>Web app</b><a class="pill solid" href="https://deploy.workers.cloudflare.com/?url=https://github.com/saitec/perch/tree/main/Web">Put it up</a><small>On your free Cloudflare account</small></li>
+        <li><b>Phone</b><a class="pill solid" href="https://github.com/saitec/perch/blob/main/docs/start.md">Scan the code</a><small>Any phone, any browser</small></li>
+      </ol>
+    </section>
+  </main>
+  <footer><a href="https://github.com/saitec/perch">GitHub</a><a href="https://github.com/saitec/perch/tree/main/docs">Docs</a><a href="https://github.com/saitec/perch/blob/main/LICENSE">GPL-3.0-or-later</a></footer>
+</body>
+</html>

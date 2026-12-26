@@ -159,7 +159,7 @@ function arrive() {
   if (!location.hash) return
   const words = location.href
   // The key leaves the address bar and the history at once.
-  history.replaceState(null, '', '/')
+  history.replaceState(null, '', location.pathname)
   open(words)
 }
 addEventListener('hashchange', arrive)

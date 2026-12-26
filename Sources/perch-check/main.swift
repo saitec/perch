@@ -5,6 +5,7 @@
 
 import AppKit
 import Foundation
+import Network
 import PerchKit
 import PerchMac
 import PerchRemote
@@ -41,6 +42,13 @@ check("an app that isn't there", read("open photoshop") == nil)
 check("volume 500 is nonsense", read("volume 500") == nil)
 check("reminders need Claude", read("remind me in 10 minutes to call mum") == nil)
 check("the time", read("what time is it?") == .ask(.time))
+// The guide promises these happen at once. Its first table is the list.
+if let guide = try? String(contentsOfFile: "docs/what-to-say.md", encoding: .utf8), let table = guide.components(separatedBy: "## Jobs").first {
+    let said = table.matches(of: #/"([^"]+)"/#).map { String($0.output.1) }
+    check("the guide has its sentences", said.count > 40)
+    for one in said { check("the guide's “\(one)”", read(one) != nil) }
+    for one in guide.components(separatedBy: "## Jobs").last?.matches(of: #/- "([^"]+)"/#) ?? [] { check("“\(one.output.1)” is a job", read(String(one.output.1)) == nil) }
+} else { check("docs/what-to-say.md is there", false) }
 check("emptying needs a yes", Action.emptyTrash.needsYes && !Action.lock.needsYes)
 
 // MARK: Sums
@@ -58,6 +66,9 @@ do {
     check("so does the one for the web", Invite(link: far.link) == far && far.link.absoluteString.hasPrefix("https://perch.example.com/#"))
     check("where the key stays behind the #", far.link.query() == nil && far.link.fragment()?.contains("k=") == true && !far.link.absoluteString.contains("+"))
     check("a short key is no key", Invite(link: URL(string: "perch://pair?d=\(invite.device)&k=AAAA&m=x&p=1")!) == nil)
+    for no in ["http://perch.example.com", "http://127.0.0.1.example.com", "ftp://perch.example.com", "https://me@perch.example.com", "perch", ""] { check("\(no.isEmpty ? "nothing" : no) is no web app", Invite.site(no) == nil) }
+    check("a web address is tidied", Invite.site(" https://Perch.example.com/some/page#x\n") == "https://perch.example.com")
+    check("a code from an open page is refused", Invite(link: URL(string: far.link.absoluteString.replacing("https:", with: "http:"))!) == nil)
     check("other links are ignored", Invite(link: URL(string: "https://pair?d=1")!) == nil)
 
     let phone = Handshake.Phone(device: invite.device, key: invite.key)
@@ -173,6 +184,85 @@ final class Box: @unchecked Sendable { var home: Home?; var works = true }
     check("and nothing listens any more", phones.online.isEmpty)
     link.stop()
 }
+/// Somebody with a line of their own, who does what they like on it.
+@MainActor final class Stranger {
+    let line: Cable
+    private(set) var got = Data(), isOver = false, isOpen = false
+    init(_ port: UInt16) {
+        line = Cable(NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!, using: .tcp))
+        line.opened = { [weak self] in self?.isOpen = true }
+        line.got = { [weak self] in self?.got.append($0) }
+        line.over = { [weak self] _ in self?.isOver = true }
+        line.start()
+    }
+    func next() -> Data? { var framer = Framer(limit: 1 << 20); framer.add(got); return try? framer.next() }
+}
+/// Every way in that shouldn't work, tried on the real Mac app.
+@MainActor func breakIn() async {
+    let file = FileManager.default.temporaryDirectory.appending(path: "perch-check-\(UUID().uuidString)/phones.json")
+    defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+    let brain = Brain(), phones = Phones(brain: brain, file: file, door: 0, site: nil)
+    func code() async -> Invite? {
+        phones.offer()
+        for _ in 0..<200 where phones.port == 0 || phones.invite?.port != phones.port { try? await Task.sleep(for: .milliseconds(20)) }
+        var invite = phones.invite
+        invite?.hosts = ["127.0.0.1"]
+        return invite
+    }
+    func phone(_ name: String, _ invite: Invite) -> Link {
+        let box = Box(), link = Link(vault: Vault(load: { box.home }, save: { box.home = $0; return true }), name: name)
+        link.pair(invite)
+        return link
+    }
+
+    guard let first = await code() else { return check("a code to break", false) }
+    let one = phone("First", first), two = phone("Second", first)
+    await until("one code, two phones: one gets in") { phones.all.count == 1 && (one.status == .on) != (two.status == .on) }
+    await until("and the other is told no", 25) { one.status == .refused || two.status == .refused }
+    check("still only one", phones.all.count == 1 && (one.status == .on) != (two.status == .on))
+    check("and the Mac says who came", brain.turns.first?.headline.hasSuffix("added") == true)
+    let mine = one.status == .on ? one : two
+    one === mine ? two.stop() : one.stop()
+
+    let junk = Stranger(phones.port), quiet = Stranger(phones.port), huge = Stranger(phones.port)
+    await until("a door opens for anybody") { junk.isOpen && quiet.isOpen && huge.isOpen }
+    junk.line.send(Framer.frame(Data("GET / HTTP/1.1".utf8)))
+    huge.line.send(Data([0x7F, 0xFF, 0xFF, 0xFF]) + Data(count: 4000))
+    await until("junk is shown out") { junk.isOver && junk.got.isEmpty }
+    await until("so is something huge") { huge.isOver && huge.got.isEmpty }
+    await until("and somebody who says nothing", 10) { quiet.isOver && quiet.got.isEmpty }
+
+    // Somebody who knows the key, to see what the Mac does with bad messages.
+    guard let second = await code() else { return check("a second code", false) }
+    let hand = Handshake.Phone(device: second.device, key: second.key), honest = Stranger(phones.port)
+    await until("a door for the next one") { honest.isOpen }
+    let hello = Framer.frame((try? JSONEncoder().encode(hand.hello)) ?? Data())
+    honest.line.send(hello)
+    await until("the Mac proves itself") { honest.next() != nil }
+    guard let answer = honest.next().flatMap({ try? JSONDecoder().decode(Hello.self, from: $0) }), var line = try? hand.finish(answer) else { return check("a line of our own", false) }
+    let order = Parcel.words((try? JSONEncoder().encode(FromPhone.ask("what's 9 times 9?"))) ?? Data())
+    let before = brain.turns.count
+    if let sealed = try? line.seal(order.data) { honest.line.send(Framer.frame(sealed)) }
+    await until("an order before the welcome is refused") { honest.isOver }
+    check("and nothing was done", brain.turns.count == before)
+
+    let echo = Stranger(phones.port)
+    await until("a door for the echo") { echo.isOpen }
+    echo.line.send(hello)
+    if let sealed = try? line.seal(order.data) { echo.line.send(Framer.frame(sealed)) }
+    await until("a recorded visit opens nothing") { echo.isOver }
+    check("and nothing was done then", brain.turns.count == before)
+    phones.withdraw()
+    let late = phone("Late", second)
+    await until("a code that ran out opens nothing", 25) { late.status == .refused }
+    late.stop()
+
+    check("the first phone never noticed", mine.status == .on && phones.all.count == 1)
+    if let id = phones.all.first?.id { phones.remove(id) }
+    await until("a removed phone is out at once", 2) { mine.status != .on }
+    mine.stop()
+    phones.stop()
+}
 /// Jobs with a stand-in for Claude Code: many at once, corrected, stopped, and picked up after a fall.
 @MainActor func jobs() async {
     let folder = FileManager.default.temporaryDirectory.appending(path: "perch-check-\(UUID().uuidString)")
@@ -228,7 +318,9 @@ final class Box: @unchecked Sendable { var home: Home?; var works = true }
 @MainActor func around(_ site: String) async {
     let file = FileManager.default.temporaryDirectory.appending(path: "perch-check-\(UUID().uuidString)/phones.json")
     defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
-    let brain = Brain(), phones = Phones(brain: brain, file: file, door: 0, site: site)
+    let brain = Brain(), phones = Phones(brain: brain, file: file, door: 0, site: nil)
+    check("a page that isn't a web app is refused", await !phones.move(to: site + "0") && phones.site == nil)
+    check("the web app is recognised", await phones.move(to: site + "/#whatever") && phones.site == site)
     phones.offer()
     try? await Task.sleep(for: .seconds(1))
     guard let invite = phones.invite, let scanned = Invite(link: invite.link) else { return check("a code for the web", false) }
@@ -251,6 +343,7 @@ final class Box: @unchecked Sendable { var home: Home?; var works = true }
 }
 Task { @MainActor in
     await together()
+    await breakIn()
     await jobs()
     if let site = ProcessInfo.processInfo.environment["PERCH_RELAY"] { await around(site) }
     print(bad == 0 ? "✓ All \(good) checks passed" : "\(bad) of \(good + bad) checks failed")

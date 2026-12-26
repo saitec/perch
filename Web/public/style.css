@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* One clear sky, one bloom, one thing to say. The colours: #2f80f0 #34a9f4 #6fe1fc #5b6ef5 and ink #04104f. */
-@font-face { font-family: Figtree; src: url(/figtree.woff2) format('woff2'); font-weight: 300 900; font-display: swap }
+@font-face { font-family: Figtree; src: url(figtree.woff2) format('woff2'); font-weight: 300 900; font-display: swap }
 * { box-sizing: border-box; margin: 0 }
 [hidden] { display: none !important }
 :root { --ink: #04104f; --heat: 0; --ease: cubic-bezier(.32, .72, 0, 1) }

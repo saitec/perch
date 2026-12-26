@@ -83,6 +83,8 @@ private struct Passes {
 
 public struct PhonesPage: View {
     @State private var phones: Phones
+    @State private var isAsking = false
+    @State private var wasWrong = false
     public init(_ phones: Phones? = nil) { _phones = State(initialValue: phones ?? .shared) }
     public var body: some View {
         VStack(spacing: 18) {
@@ -105,7 +107,23 @@ public struct PhonesPage: View {
             }
             if let trouble = phones.trouble { Text(trouble).foregroundStyle(Ink.bad) }
         }
-        .font(.fig(15)).foregroundStyle(Ink.words).frame(maxWidth: .infinity, maxHeight: .infinity).background { Sky(at: 2.4) }.environment(\.isOnSky, true).environment(\.colorScheme, .dark)
+        .font(.fig(15)).foregroundStyle(Ink.words).frame(maxWidth: .infinity, maxHeight: .infinity).background { Sky(at: 2.4) }.overlay(alignment: .bottom) { if phones.invite == nil { web.padding(.bottom, 26) } }.environment(\.isOnSky, true).environment(\.colorScheme, .dark)
+    }
+    /// The way in from anywhere: your own web app.
+    private var web: some View {
+        HStack(spacing: 10) {
+            if let site = phones.site, !wasWrong { Image(systemName: "globe"); Text(URL(string: site)?.host() ?? site).lineLimit(1).truncationMode(.middle) }
+            Button(wasWrong ? "Not a web app" : phones.site == nil ? "Paste web address" : "Change", action: connect).buttonStyle(Pill(tall: 32)).disabled(isAsking)
+            if phones.site == nil { icon("Get your web app", "questionmark") { NSWorkspace.shared.open(URL(string: "https://github.com/saitec/perch/blob/main/docs/web-app.md")!) } }
+        }
+        .font(.fig(14)).foregroundStyle(Ink.words).padding(.horizontal, 30)
+    }
+    private func connect() {
+        isAsking = true
+        Task {
+            if await phones.move(to: NSPasteboard.general.string(forType: .string) ?? "") { UserDefaults.standard.set(phones.site, forKey: "web") } else { wasWrong = true; try? await Task.sleep(for: .seconds(2.5)); wasWrong = false }
+            isAsking = false
+        }
     }
     private func icon(_ name: String, _ symbol: String, _ action: @escaping () -> Void) -> some View { Button(action: action) { Label(name, systemImage: symbol) }.buttonStyle(Dot(34)).help(name).accessibilityLabel(name) }
     static func code(_ text: String) -> NSImage? {
