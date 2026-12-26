@@ -125,6 +125,11 @@ struct Desk<Content: View>: View {
         print("speed", name, String(format: "%.1f", runs[1]), "ms a second, between", runs.map { String(format: "%.1f", $0) }.joined(separator: " "))
         window.close()
     }
+    // What moves by itself doesn't on a Mac that asks for less motion, so one drawing is measured on its own.
+    print("speed motion", NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? "off" : "on")
+    let start = spent()
+    for one in 0..<200 { _ = ImageRenderer(content: Bloom(.thinking, at: Double(one) / 20).frame(width: 52, height: 52)).cgImage }
+    print("speed one turning bloom", String(format: "%.2f", (spent() - start) / 200), "ms a drawing")
     let work = brain { $0.turns = [busy]; $0.shown = busy.id }
     cost("closed", brain(), open: false)
     cost("open", brain())
@@ -201,5 +206,7 @@ MainActor.assumeIsolated {
     draw("settings-phones", CGSize(width: 460, height: 480), light: true, into: folder, PhonesPage(phones))
     phones.offer()
     draw("settings-code", CGSize(width: 460, height: 480), light: true, into: folder, PhonesPage(phones))
+    phones.withdraw()
+    draw("settings-charm", CGSize(width: 460, height: 480), light: true, into: folder, PhonesPage(phones, charm: "7K3A X9T"))
     exit(0)
 }

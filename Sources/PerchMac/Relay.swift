@@ -14,6 +14,9 @@ final class Relay {
     let site: String, name: String
     private let secret: String
     var met: (any Road) -> Void = { _ in }
+    /// A Muse Charm's page lives at Meta. The meeting place only lets such a page knock while this is on.
+    var isOpen = false { didSet { if isOpen != oldValue { say() } } }
+    private func say() { post(0, 3, Data([isOpen ? 1 : 0])) }
     private var socket: Socket?, waiting: Task<Void, Never>?, guests: [UInt32: Visitor] = [:]
 
     init(site: String, secret: String) {
@@ -44,6 +47,7 @@ final class Relay {
             waiting = Task { try? await Task.sleep(for: .seconds(next)); if !Task.isCancelled { self.waiting = nil; self.call(after: next) } }
         }
         line.start()
+        if isOpen { say() }
     }
     private func hear(_ data: Data) {
         guard data.count >= 5 else { return }

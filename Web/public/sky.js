@@ -41,7 +41,8 @@ void main() {
   gl_FragColor = vec4(ink, 1.);
 }`
 
-export function sky(canvas, mood) {
+/** Fills the window, or `box` when it lives in one. */
+export function sky(canvas, mood, box) {
   const gl = canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'low-power' })
   if (!gl) return canvas.remove()
   const program = gl.createProgram()
@@ -78,11 +79,13 @@ export function sky(canvas, mood) {
     requestAnimationFrame(frame)
     // Thirty a second is plenty for a sky.
     if (now - before < 32) return
-    const step = still.matches ? 1 : Math.min((now - before) / 700, 1), { works, asks } = mood()
+    const { works, asks, rests } = mood()
+    if (rests && now - before < 400) return
+    const step = still.matches ? 1 : Math.min((now - before) / 700, 1)
     before = now
     work += ((works ? 1 : 0) - work) * step
     heat += ((asks ? 1 : 0) - heat) * step
-    const scale = Math.min(devicePixelRatio, 2), width = Math.round(innerWidth * scale), height = Math.round(innerHeight * scale)
+    const scale = Math.min(devicePixelRatio, 2), width = Math.round((box?.clientWidth ?? innerWidth) * scale), height = Math.round((box?.clientHeight ?? innerHeight) * scale)
     if (still.matches) { const same = [works, asks, width, height].join(); if (same === drawn) return; drawn = same }
     if (canvas.width !== width || canvas.height !== height) { [canvas.width, canvas.height] = [width, height]; gl.viewport(0, 0, width, height) }
     gl.uniform2f(place.size, width, height)

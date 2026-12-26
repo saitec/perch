@@ -11,6 +11,7 @@ Perch controls a Mac from its notch, a browser or an iPhone. The apps are SwiftU
 | `Sources/PerchMac` | The Mac app. `Brain` is the middle, `Hands` acts, `Eyes` looks, `Traces` knows what a job left and tidies it, `Phones` lets phones in, `Relay` waits at the meeting place, `Island` draws |
 | `Sources/PerchRemote` | The phone app's pages and connection. Also builds on the Mac, so the checks can run it |
 | `Web` | `public` is the web app, `relay.js` the meeting place (a Cloudflare Worker), `check.js` tries both in a real browser |
+| `Charm` | Perch for a Muse Charm. `build.mjs` makes one file, `Perch.html`, of its own page and the web app's `line.js`, `bloom.js` and `sky.js`. Never edit `Perch.html` |
 | `Phone` | A thin Xcode project around PerchRemote, and the fonts both apps use |
 | `Site` | The public page. `pretend.js` is a pretend Mac under the real web app, `film` makes the film, `build.mjs` and `check.mjs` build and try it, `deploy.sh` puts it up |
 | `docs` | Guides for people, diagrams (`.html` is the source, `.svg` is shown), pictures, the film |
@@ -34,6 +35,7 @@ Perch controls a Mac from its notch, a browser or an iPhone. The apps are SwiftU
 12. A way in needs an attack: anything that changes how phones get in adds one to `breakIn` and to `Web/check.js`.
 13. An open island that nobody touches draws nothing. What moves, moves because of you or a job. `./build.sh speed` measures it.
 14. `Site/pretend.js` has the same shape as `Web/public/line.js`. Change one, look at the other.
+15. On the Charm, what you read or touch stays out of the corners and from under the camera, and a yes is held, never tapped. Never more than two words and two buttons, and nothing to type.
 
 ## Before you say it's done
 
@@ -43,6 +45,7 @@ Perch controls a Mac from its notch, a browser or an iPhone. The apps are SwiftU
 ./build.sh speed
 cd Web && npm run check
 node Site/build.mjs && node Site/check.mjs
+node Charm/build.mjs && node Charm/check.mjs
 ```
 
 Look at the pictures. The iPhone app only compiles with Xcode, so GitHub's `phone` job is the proof for it. The `together` job lets it and a real browser run the installed Mac app, and checks what the Mac did (`Phone/together.sh`).

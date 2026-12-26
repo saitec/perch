@@ -12,6 +12,7 @@
 - The code holds a random 256-bit key and works once, for ten minutes. After the first connection both sides switch to a new key that was never on screen.
 - Each connection uses fresh X25519 keys, proven with the shared key. Every message is sealed with AES-256-GCM and numbered, so it can't be read, changed or replayed.
 - Each phone has its own key. Removing it on the Mac ends it at once. Your Mac says who came in, each time a phone is added.
+- A Muse Charm shows twelve signs instead, and you type them on the Mac. They work once, change every ten minutes, and are slow to guess. What you say through Muse only becomes words on its screen, until a finger holds the button. Its page lives at Meta, so the relay lets pages from other sites knock, but only while your Mac has a Charm or is waiting for one. Whoever serves that page could change it. [What that means](docs/muse-charm.md#who-can-see-what)
 - The Mac keeps the keys in `~/Library/Application Support/Perch`, readable by you alone. The iPhone keeps its own in the keychain, never in a backup. A browser keeps its key in that site's storage, so anybody who can use that browser can use your Mac. Don't add a shared computer.
 - Whoever runs the web app's site could change its page and take a browser's key. Use one you trust, or [your own](docs/web-app.md). Perch takes only an `https` address, and checks that a Perch answers there.
 
@@ -29,7 +30,8 @@ These run on every change. The first group plays a stranger against the Mac's ow
 | Orders before proving who you are | Knowing the room, but no key |
 | Junk, a message that says it's huge, and silence | Knowing the room and a real phone's name, but no key |
 | A phone that was removed | Something huge, and a crowd |
-| | A used code in another browser |
+| The Charm's door, before it's asked for and after it's gone | A used code in another browser |
+| | Another website, while the Mac has a Charm, and a guest who says it may open the door |
 
 Each time, nothing was done, and the real phone never noticed.
 

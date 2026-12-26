@@ -23,14 +23,6 @@ jobs:
           BUILD_NUMBER: ${{ github.run_number }}
       - run: ./build.sh pictures build/pictures
       - run: ./build.sh speed
-      - name: Before
-        run: |
-          git fetch -q --depth=1 origin 549b108c397feeae6d7cedb23f8794c92c78da54
-          git worktree add -q ../before FETCH_HEAD
-          grep -n 'let seconds' -A1 Sources/perch-pictures/main.swift | sed 's/^[0-9]*[:-]//' > ../sum
-          sed -i '' -e '/reduce(0) { $0 + Double/r ../sum' -e '/reduce(0) { $0 + Double/d' ../before/Sources/perch-pictures/main.swift
-          cd ../before && ./build.sh speed
-          cd - && ./build.sh speed
       - run: ./build.sh film build/film
       - name: Open the installer the way a person would
         run: |
@@ -104,9 +96,10 @@ jobs:
       - run: npm install && npx playwright install --with-deps chromium
         working-directory: Web
       - run: node Site/build.mjs && node Site/check.mjs
+      - run: node Charm/build.mjs --check && node Charm/check.mjs
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: site, path: build/shots }
+        with: { name: site, path: "build/shots\nbuild/charm" }
 
   together:
     # The real iPhone app and a real browser run the real Mac app.
@@ -177,6 +170,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { pattern: "Perch-*", merge-multiple: true }
-      - run: gh release create "v1.0.${{ github.run_number }}" Perch.dmg Perch-iPhone.ipa --target "$GITHUB_SHA" --title "Perch 1.0.${{ github.run_number }}" --generate-notes
+      - run: cp Charm/Perch.html Perch-Charm.html && gh release create "v1.0.${{ github.run_number }}" Perch.dmg Perch-iPhone.ipa Perch-Charm.html --target "$GITHUB_SHA" --title "Perch 1.0.${{ github.run_number }}" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

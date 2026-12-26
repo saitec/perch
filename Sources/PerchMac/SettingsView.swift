@@ -85,10 +85,26 @@ public struct PhonesPage: View {
     @State private var phones: Phones
     @State private var isAsking = false
     @State private var wasWrong = false
-    public init(_ phones: Phones? = nil) { _phones = State(initialValue: phones ?? .shared) }
+    /// What's typed so far of the code on a Charm. Nil when nobody is adding one.
+    @State private var charm: String?
+    @FocusState private var isTyping: Bool
+    public init(_ phones: Phones? = nil, charm: String? = nil) { (_phones, _charm) = (State(initialValue: phones ?? .shared), State(initialValue: charm)) }
     public var body: some View {
         VStack(spacing: 18) {
-            if let invite = phones.invite {
+            if phones.isForCharm {
+                Text("Looking for it")
+                icon("Cancel", "xmark") { phones.withdraw() }
+            } else if let typed = charm {
+                TextField("", text: Binding { typed } set: { type($0) }, prompt: Text("Its code").foregroundStyle(Ink.faint))
+                    .textFieldStyle(.plain).multilineTextAlignment(.center).font(.system(size: 34, weight: .bold, design: .monospaced)).autocorrectionDisabled().focused($isTyping).onAppear { isTyping = true }
+                    .frame(width: 360).padding(.vertical, 14).background(.white.opacity(0.14), in: .rect(cornerRadius: 24, style: .continuous)).accessibilityLabel("The code your Charm shows")
+                HStack(spacing: 12) {
+                    icon("Show the page to give your Muse", "doc") { if let page = phones.page() { NSWorkspace.shared.activateFileViewerSelecting([page]) } else { visit(Self.guide) } }
+                    icon("Copy what to tell Muse", "text.bubble") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(Self.request, forType: .string) }
+                    icon("How it works", "questionmark") { visit(Self.guide) }
+                    icon("Cancel", "xmark") { charm = nil }
+                }
+            } else if let invite = phones.invite {
                 if let code = Self.code(invite.link.absoluteString) { Image(nsImage: code).interpolation(.none).resizable().frame(width: 240, height: 240).padding(16).background(.white, in: .rect(cornerRadius: 24, style: .continuous)).accessibilityLabel("Code to scan with your phone") }
                 HStack(spacing: 12) {
                     icon("Copy link", "link") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(invite.link.absoluteString, forType: .string) }
@@ -97,6 +113,7 @@ public struct PhonesPage: View {
             } else {
                 Image(systemName: "iphone.radiowaves.left.and.right").font(.system(size: 64, weight: .light)).foregroundStyle(Ink.soft).padding(.bottom, 6)
                 Button("Add a phone") { phones.offer() }.buttonStyle(Pill(main: true, tall: 40)).accessibilityLabel("Add a phone")
+                Button("Add a Charm") { if phones.site == nil { visit(Self.guide) } else { charm = "" } }.buttonStyle(Pill(tall: 34)).accessibilityLabel("Add a Muse Charm")
                 ForEach(phones.all) { phone in
                     HStack(spacing: 10) {
                         Circle().fill(phones.online.contains(phone.id) ? Ink.good : Ink.faint).frame(width: 8, height: 8)
@@ -109,6 +126,15 @@ public struct PhonesPage: View {
         }
         .font(.fig(15)).foregroundStyle(Ink.words).frame(maxWidth: .infinity, maxHeight: .infinity).background { Sky(at: 2.4) }.overlay(alignment: .bottom) { if phones.invite == nil { web.padding(.bottom, 26) } }.environment(\.isOnSky, true).environment(\.colorScheme, .dark)
     }
+    private static let guide = "https://github.com/saitec/perch/blob/main/docs/muse-charm.md"
+    private static let request = "Make this file a Space for my Charm, following https://github.com/saitec/perch/blob/main/Charm/AGENTS.md. Don't change the page. Then show me its card."
+    /// Four, four and four. The last one sends it off.
+    private func type(_ words: String) {
+        let signs = String(words.uppercased().filter(Invite.signs.contains).prefix(12))
+        charm = stride(from: 0, to: signs.count, by: 4).map { String(signs.dropFirst($0).prefix(4)) }.joined(separator: " ")
+        if let code = Invite.code(signs) { charm = nil; phones.offer(charm: code) }
+    }
+    private func visit(_ page: String) { NSWorkspace.shared.open(URL(string: page)!) }
     /// The way in from anywhere: your own web app.
     private var web: some View {
         HStack(spacing: 10) {

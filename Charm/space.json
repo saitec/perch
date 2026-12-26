@@ -1,0 +1,9 @@
+{
+  "name": "Perch",
+  "slug": "perch",
+  "description": "Say something for your Mac. Your words appear on the Charm, and nothing happens until you hold the button.",
+  "runtime": "typescript",
+  "entry": "client/dist/index.html",
+  "platformVersion": 33,
+  "targets": ["charm", "mobile"]
+}

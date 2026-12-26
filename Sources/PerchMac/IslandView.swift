@@ -77,7 +77,7 @@ public struct IslandView: View {
     private func wing(left: Bool) -> AnyView? {
         let working = brain.working
         if let turn = working.last {
-            if left { return AnyView(Bloom(.thinking, at: at).frame(width: 24, height: 24)) }
+            if left { return AnyView(Bloom(.thinking, at: at, times: 20).frame(width: 24, height: 24)) }
             if working.count > 1 { return AnyView(Text("\(working.count)").font(.fig(12)).monospacedDigit()) }
             return turn.trail.last.map { AnyView(Image(systemName: $0).font(.system(size: 12, weight: .semibold)).contentTransition(.symbolEffect(.replace))) }
         }
@@ -92,7 +92,7 @@ public struct IslandView: View {
         HStack(spacing: 6) {
             ForEach(brain.others.prefix(4)) { turn in
                 Button { island.show(turn.id) } label: {
-                    Group { if turn.state == .working { Bloom(.thinking, at: at) } else { Image(systemName: turn.state == .done ? "checkmark" : "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(turn.state == .done ? Ink.good : Ink.soft) } }
+                    Group { if turn.state == .working { Bloom(.thinking, at: at, times: 20) } else { Image(systemName: turn.state == .done ? "checkmark" : "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(turn.state == .done ? Ink.good : Ink.soft) } }
                         .frame(width: 22, height: 22).padding(2).background(Ink.wash, in: Circle()).contentShape(Circle())
                 }
                 .buttonStyle(.plain).help(turn.ask).accessibilityLabel(turn.ask)
@@ -137,7 +137,7 @@ public struct IslandView: View {
 
     private func working(_ turn: Turn) -> some View {
         HStack(spacing: 14) {
-            Bloom(.thinking, at: at).frame(width: 52, height: 52)
+            Bloom(.thinking, at: at, times: 20).frame(width: 52, height: 52)
             VStack(alignment: .leading, spacing: 5) {
                 if turn.trail.count > 1 { Trail(turn.trail) }
                 Text(turn.step ?? "Thinking").font(.fig(15)).lineLimit(1).contentTransition(.opacity)

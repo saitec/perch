@@ -71,9 +71,20 @@ export function invite(link) {
   } catch { return null }
 }
 
+/** A Muse Charm can't scan, so it shows twelve signs and somebody types them on the Mac. None looks like
+    another. The same as Invite.typed in Sealed.swift. Slow on purpose, so guessing them all takes longer than they live. */
+export const SIGNS = '23456789ACEHKLTX'
+export async function typed(code, room, name) {
+  const start = await crypto.subtle.importKey('raw', text(code), 'PBKDF2', false, ['deriveBits'])
+  const made = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-512', salt: text(`perch charm ${room}`), iterations: 400000 }, start, 384))
+  const hex = [...made.slice(32)].map(one => one.toString(16).padStart(2, '0')).join('').toUpperCase()
+  return { device: hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5'), key: base64(made.slice(0, 32)), room, name: name || 'Mac' }
+}
+
 const store = 'perch'
 const load = () => { try { return JSON.parse(localStorage.getItem(store)) } catch { return null } }
-const save = home => { if (home) localStorage.setItem(store, JSON.stringify(home)); else localStorage.removeItem(store) }
+// Some places a page can live in keep nothing. Then it knows its Mac until it closes.
+const save = home => { try { if (home) localStorage.setItem(store, JSON.stringify(home)); else localStorage.removeItem(store) } catch {} }
 
 /** Stays connected to one Mac and says what changed. status: none, looking, on, away, refused. */
 export class Link {
@@ -135,8 +146,8 @@ export class Link {
     if (words.trouble) this.trouble?.(words.trouble._0)
     if (words.state) {
       this.state = words.state._0
-      const { old, ...home } = this.home
-      if (old || home.name !== this.state.name) { this.home = { ...home, name: this.state.name }; save(this.home) }
+      const { old, isNew, ...home } = this.home
+      if (old || isNew || home.name !== this.state.name) { this.home = { ...home, name: this.state.name }; save(this.home) }
       this.refusals = 0
       this.status = 'on'
       this.told()
@@ -146,5 +157,5 @@ export class Link {
 /** How this browser introduces itself on the Mac. */
 function call() {
   const about = globalThis.navigator?.userAgent ?? ''
-  return /iPhone/.test(about) ? 'iPhone' : /iPad/.test(about) ? 'iPad' : /Android/.test(about) ? 'Android' : /Macintosh/.test(about) ? 'Mac browser' : /Windows/.test(about) ? 'Windows' : 'Browser'
+  return /Muse Charm/.test(about) ? 'Muse Charm' : /iPhone/.test(about) ? 'iPhone' : /iPad/.test(about) ? 'iPad' : /Android/.test(about) ? 'Android' : /Macintosh/.test(about) ? 'Mac browser' : /Windows/.test(about) ? 'Windows' : 'Browser'
 }

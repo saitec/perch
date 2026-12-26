@@ -78,6 +78,7 @@ Prefer an iPhone app, with a trackpad and controls? Open `Phone/Perch.xcodeproj`
 | **Listens** | While it works. "Make it blue" reaches the job that's running |
 | **Cleans up** | Close the windows, delete the files, or undo |
 | **From any browser** | Ask, talk, say yes or no, see and click your Mac's screen |
+| **From a Muse Charm** | Say it, hold to go. [How to get it](docs/muse-charm.md) |
 | **From the iPhone app** | All of that, plus controls, a trackpad and "Ask my Mac" for Siri |
 
 ### Some things to say
@@ -100,7 +101,13 @@ A sentence is understood completely or not at all. Half understood goes to Claud
 | ![Ask](docs/pictures/phone-ask.png) | ![Working](docs/pictures/web-working.png) | ![A yes or a no](docs/pictures/web-asking.png) | ![Clean up](docs/pictures/web-done.png) |
 | Tap and talk | Signs fill the sky | A yes or a no | Close, Delete, Undo |
 
-The same page works on a laptop.
+## From a Muse Charm
+
+[![Perch on a Muse Charm](docs/pictures/charm.png)](docs/muse-charm.md)
+
+Say it, hold to go. A cross drops it. That's all there is. [Try it](https://saitec.github.io/perch/charm/) · [Put it on yours](docs/muse-charm.md)
+
+The web app works on a laptop, too.
 
 ![In a laptop's browser](docs/pictures/web-laptop.png)
 

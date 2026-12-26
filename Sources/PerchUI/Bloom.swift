@@ -14,15 +14,17 @@ public struct Bloom: View {
     let level: Double
     /// For a picture of one moment.
     let at: Double?
+    /// How often it's drawn, every second. In the notch it's so small that a third less looks the same.
+    let times: Double
     @Environment(\.accessibilityReduceMotion) private var still
 
-    public init(_ mood: Mood, level: Double = 0, at: Double? = nil) { (self.mood, self.level, self.at) = (mood, level, at) }
+    public init(_ mood: Mood, level: Double = 0, at: Double? = nil, times: Double = 30) { (self.mood, self.level, self.at, self.times) = (mood, level, at, times) }
 
     public var body: some View {
         Group {
             if let at { drawing(at) } else {
                 // A resting bloom is a still picture, so it costs nothing.
-                TimelineView(.animation(minimumInterval: 1 / 30, paused: still || mood == .resting || mood == .asking)) { drawing(mood == .resting || mood == .asking ? 0 : $0.date.timeIntervalSinceReferenceDate) }
+                TimelineView(.animation(minimumInterval: 1 / times, paused: still || mood == .resting || mood == .asking)) { drawing(mood == .resting || mood == .asking ? 0 : $0.date.timeIntervalSinceReferenceDate) }
             }
         }
         .accessibilityHidden(true)

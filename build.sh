@@ -38,6 +38,8 @@ cp "$bin/Perch" "$app/Contents/MacOS/Perch"
 cp "$bin/perch-tool" "$app/Contents/Helpers/perch"
 cp Mac/Info.plist "$app/Contents/Info.plist"
 cp Mac/Perch.icns LICENSE NOTICE "$app/Contents/Resources/"
+# What a Muse Charm opens. The app fills in where this Mac waits.
+cp Charm/Perch.html "$app/Contents/Resources/Charm.html"
 cp -R Phone/App/Fonts "$app/Contents/Resources/Fonts"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${BUILD_NUMBER:-1}" "$app/Contents/Info.plist"
 # Set SIGN_AS to your own certificate and macOS keeps the permissions between

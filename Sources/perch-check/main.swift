@@ -113,6 +113,12 @@ do {
     for no in ["http://perch.example.com", "http://127.0.0.1.example.com", "ftp://perch.example.com", "https://me@perch.example.com", "perch", ""] { check("\(no.isEmpty ? "nothing" : no) is no web app", Invite.site(no) == nil) }
     check("a web address is tidied", Invite.site(" https://Perch.example.com/some/page#x\n") == "https://perch.example.com")
     check("a code from an open page is refused", Invite(link: URL(string: far.link.absoluteString.replacing("https:", with: "http:"))!) == nil)
+    let room = String(repeating: "ab", count: 32), typed = Invite.typed("234567ACEHKX", mac: "Mac", port: 1, hosts: [], site: nil, room: room)
+    check("twelve signs make the same key as in line.js", typed?.device == "54AACBFB-AE69-0334-BADF-00575820F91A" && typed?.key.base64EncodedString() == "ePkOn/hTqYrWb+Q0YIbhUnEvux1lYBLlIsPepgVxmFk=")
+    check("a code can be typed as it comes", Invite.code(" 2345 67ac-ehkx ") == "234567ACEHKX" && Invite.code("234567ACEHK") == nil && Invite.code("234567ACEHK0") == nil)
+    let blank = #"<meta name="perch" data-site="" data-room="" data-mac="">"#
+    check("the Charm's page learns where to go", Phones.page(blank, site: "https://perch.example.com", room: room, mac: "Ada's <Mac>\"") == #"<meta name="perch" data-site="https://perch.example.com" data-room="\#(room)" data-mac="Adas Mac">"#)
+    check("and never anywhere odd", Phones.page(blank, site: "https://a.b\" onload=\"", room: room, mac: "") == nil && Phones.page(blank, site: "https://perch.example.com", room: "x", mac: "") == nil)
     check("other links are ignored", Invite(link: URL(string: "https://pair?d=1")!) == nil)
 
     let phone = Handshake.Phone(device: invite.device, key: invite.key)
@@ -223,6 +229,8 @@ final class Box: @unchecked Sendable { var home: Home?; var works = true }
     // Junk on the door doesn't bother anybody.
     let again = Phones(brain: brain, file: file, door: 0, site: nil)
     check("phones are remembered", again.all == phones.all)
+    phones.offer(charm: "234567ACEHKX")
+    check("no web app, no Charm", !phones.isForCharm && phones.invite == nil)
     if let id = phones.all.first?.id { phones.remove(id) }
     await until("a removed phone is out") { link.status != .on }
     check("and nothing listens any more", phones.online.isEmpty)
@@ -383,6 +391,34 @@ final class Box: @unchecked Sendable { var home: Home?; var works = true }
     phones.start()
     await until("they find each other again", 40) { link.status == .on }
     link.stop()
+
+    // A Charm: its page comes from somewhere else, and its key from the code it shows.
+    func knock() async -> Bool {
+        var ask = URLRequest(url: Socket.room(invite.room ?? "", at: site)!)
+        ask.setValue("https://charm.example", forHTTPHeaderField: "Origin")
+        let line = URLSession.shared.webSocketTask(with: ask)
+        line.resume()
+        defer { line.cancel() }
+        for _ in 0..<60 where line.response == nil { try? await Task.sleep(for: .milliseconds(50)) }
+        return (line.response as? HTTPURLResponse)?.statusCode == 101
+    }
+    check("a page from elsewhere can't knock", await !knock())
+    phones.offer(charm: "234567ACEHK")
+    check("half a code invites nobody", !phones.isForCharm && phones.invite == nil)
+    phones.offer(charm: "2345 67ac ehkx")
+    guard phones.isForCharm, let shown = Invite.typed("234567ACEHKX", mac: "Mac", port: 0, hosts: [], site: site, room: invite.room ?? "") else { return check("a code to type", false) }
+    try? await Task.sleep(for: .seconds(1))
+    check("it can while a Charm is welcome", await knock())
+    let pocket = Box(), charm = Link(vault: Vault(load: { pocket.home }, save: { pocket.home = $0; return true }), name: "Muse Charm")
+    charm.isFar = true
+    charm.pair(shown)
+    await until("the code it shows lets a Charm in", 20) { charm.status == .on && !phones.isForCharm }
+    for one in phones.all { phones.remove(one.id) }
+    phones.offer()
+    try? await Task.sleep(for: .seconds(1))
+    check("and with it gone, the door is shut again", await !knock())
+    charm.stop()
+    phones.withdraw()
     phones.stop()
 }
 Task { @MainActor in

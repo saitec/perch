@@ -1,0 +1,51 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* One sky, one bloom, a word or two. The Charm sees a page of 480 by 480 on two inches, 13 of these to
+   the millimetre. Its corners are round (144) and its camera sits at the top (176 to 304, down to 64),
+   so what you read or touch stays clear of both. */
+@font-face { font-family: Figtree; src: url(figtree.woff2) format('woff2'); font-weight: 300 900 }
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent }
+[hidden] { display: none !important }
+:root { color-scheme: dark only; --ink: #04104f; --ease: cubic-bezier(.32, .72, 0, 1) }
+html, body { height: 100%; overflow: hidden; background: #000; overscroll-behavior: none }
+body { color: #fff; font: 700 52px/1.1 Figtree, system-ui, Roboto, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-font-smoothing: antialiased }
+button { font: inherit; color: inherit; border: 0; padding: 0; background: none; touch-action: none; display: grid; place-items: center }
+:focus-visible { outline: 3px solid #fff; outline-offset: 3px }
+#stage { position: fixed; left: 50%; top: 50%; width: 480px; height: 480px; transform: translate(-50%, -50%) scale(var(--fit, 1)); overflow: hidden; background: linear-gradient(190deg, #2370e8, #2f8cf3 52%, #44b8fb 78%, #7deaff) }
+#sky { position: absolute; inset: 0; width: 100%; height: 100%; transition: filter .8s }
+[data-mood=away] #sky { filter: saturate(.55) brightness(.82) }
+
+/* The light around the screen, as in the browser and on the Mac */
+.edge { position: absolute; inset: 0; border-radius: 144px; pointer-events: none; opacity: 0; transition: opacity .7s; box-shadow: inset 0 0 16px 3px #ffffffd0, inset 0 0 70px 12px #a8f0ff90 }
+[data-mood=working] .edge { opacity: 1; animation: breathe 3.2s ease-in-out infinite }
+[data-mood=asking] .edge { opacity: 1; box-shadow: inset 0 0 16px 3px #fffc, inset 0 0 70px 12px #ffd2a890 }
+@keyframes breathe { 50% { opacity: .5 } }
+
+#petals { position: absolute; left: 126px; top: 46px; width: 228px; height: 228px; border-radius: 50%; transition: transform .5s var(--ease), opacity .2s }
+#petals:not(:disabled):active { transform: scale(.94) }
+#bloom { width: 100%; height: 100%; pointer-events: none }
+#say { position: absolute; left: 24px; right: 24px; top: 264px; height: 64px; letter-spacing: -.02em; white-space: nowrap; transition: top .5s var(--ease); text-shadow: 0 1px 14px #04104f40 }
+#say.fresh { animation: rise .4s var(--ease) }
+@keyframes rise { from { opacity: 0; transform: translateY(14px) } }
+/* Nothing to press: a little lower, a little bigger. */
+.rests #petals { transform: translateY(40px) scale(1.16) }
+.rests #say { top: 332px }
+/* Your own words, or a whole command: all of it, and it goes with your finger. */
+#whole { position: absolute; left: 52px; right: 52px; top: 148px; height: 190px; overflow-y: auto; touch-action: pan-y; scrollbar-width: none; display: grid; align-content: safe center; text-align: center; font-size: 38px; line-height: 1.16; letter-spacing: -.015em; overflow-wrap: anywhere; white-space: pre-line; animation: rise .4s var(--ease) }
+#whole.much { font-size: 28px; line-height: 1.25 }
+#whole.code { font: 600 24px/1.35 ui-monospace, 'Roboto Mono', monospace; letter-spacing: 0 }
+#whole.signs { top: 176px; height: 210px; font: 700 54px/1.28 ui-monospace, 'Roboto Mono', monospace; letter-spacing: .1em }
+.reads #petals { transform: translateY(-60px) scale(.36) }
+.reads #say { opacity: 0; pointer-events: none }
+
+.row { position: absolute; left: 48px; right: 48px; bottom: 44px; height: 84px; display: flex; align-items: center; justify-content: center; gap: 16px }
+#no { width: 68px; height: 68px; border-radius: 50%; background: #04104f3d; transition: transform .16s var(--ease) }
+#no:active { transform: scale(.9) }
+#no svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round }
+#yes { position: relative; width: 212px; height: 84px; border-radius: 42px; overflow: hidden; background: #fff; color: var(--ink); font-size: 34px; transition: transform .3s var(--ease) }
+#yes span { position: relative }
+/* It fills up while you hold it. */
+#yes::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #7deaff, #6fb6ff); transform: scaleX(0); transform-origin: left; transition: transform .25s var(--ease) }
+[data-mood=asking] #yes::before { background: linear-gradient(90deg, #ffe0a0, #ff9f86) }
+#yes.held { transform: scale(1.06) }
+#yes.held::before { transform: scaleX(var(--full, 1)); transition: transform var(--hold) linear }
+@media (prefers-reduced-motion: reduce) { *, .edge { animation: none !important } #petals, #say { transition: none } }
