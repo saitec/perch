@@ -23,6 +23,12 @@ jobs:
           BUILD_NUMBER: ${{ github.run_number }}
       - run: ./build.sh pictures build/pictures
       - run: ./build.sh speed
+      - name: Before
+        run: |
+          git fetch -q --depth=1 origin 549b108c397feeae6d7cedb23f8794c92c78da54
+          git worktree add -q ../before FETCH_HEAD
+          cd ../before && ./build.sh speed
+          cd - && ./build.sh speed
       - run: ./build.sh film build/film
       - name: Open the installer the way a person would
         run: |

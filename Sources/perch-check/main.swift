@@ -51,6 +51,44 @@ if let guide = try? String(contentsOfFile: "docs/what-to-say.md", encoding: .utf
 } else { check("docs/what-to-say.md is there", false) }
 check("emptying needs a yes", Action.emptyTrash.needsYes && !Action.lock.needsYes)
 
+// MARK: Ideas
+
+let ideas = Shelf.all.flatMap(\.ideas)
+for idea in ideas { check("“\(idea.words)” is four words at most", idea.words.isBrief); check("\(idea.symbol) is a symbol", NSImage(systemSymbolName: idea.symbol, accessibilityDescription: nil) != nil) }
+for shelf in Shelf.all(after: ["Mute"]) { check("\(shelf.symbol) is a symbol", NSImage(systemSymbolName: shelf.symbol, accessibilityDescription: nil) != nil) }
+check("no idea twice", Set(ideas.map(\.words)).count == ideas.count)
+let jobIdeas = ["Tidy my desktop", "Screenshots to PDF", "Sum up this page", "Compare my open tabs"]
+for idea in ideas { check("“\(idea.words)” \(jobIdeas.contains(idea.words) ? "is a job" : "happens at once")", (read(idea.words) == nil) == jobIdeas.contains(idea.words)) }
+@MainActor func looking() {
+    let brain = Brain(), island = Island(brain: brain)
+    check("a closed island has no ideas", !island.look(down: 1) && island.spot == nil)
+    island.isHeld = true
+    check("back does nothing in a plain field", !island.look(across: -1) && !island.look(down: -1) && island.spot == nil)
+    check("down opens the ideas", island.look(down: 1) && island.idea?.words == "Tidy my desktop")
+    island.look(down: 1)
+    check("down goes on", island.idea?.words == "Screenshots to PDF")
+    for _ in 0..<9 { island.look(down: 1) }
+    check("and stops at the last", island.idea?.words == "Empty the trash")
+    island.look(across: 1)
+    check("across starts at the top", island.idea?.words == "Sum up this page")
+    for _ in 0..<9 { island.look(across: 1) }
+    check("and stops at the last shelf", island.idea?.words == "Take a screenshot")
+    island.draft = "h"
+    check("typing puts them away", island.spot == nil && !island.look(down: 1))
+    island.draft = ""
+    island.look(across: 1); island.look(across: -1)
+    check("back past the first one too", island.spot == nil)
+    brain.ask("what's 6 times 7?")
+    check("an answer has no ideas", !island.look(down: 1))
+    brain.show(nil)
+    island.look(down: 1)
+    check("what you asked comes first", island.idea?.words == "what's 6 times 7?")
+    island.send()
+    check("and goes again", brain.turns.count == 2 && brain.turns.last?.answer == "42" && island.spot == nil && brain.asked == ["what's 6 times 7?"])
+    brain.fresh()
+    check("a fresh start forgets it", brain.asked.isEmpty)
+}
+
 // MARK: Sums
 
 for (sum, answer) in [("what's 16 times 5?", "80"), ("12 x 7", "84"), ("20% of 50", "10"), ("(2+3)*4", "20"), ("square root of 144", "12"), ("1,200 / 5", "240"), ("-2^2", "-4")] { check(sum, read(sum) == .answer(answer)) }
@@ -342,6 +380,7 @@ final class Box: @unchecked Sendable { var home: Home?; var works = true }
     phones.stop()
 }
 Task { @MainActor in
+    looking()
     await together()
     await breakIn()
     await jobs()

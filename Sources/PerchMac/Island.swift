@@ -34,7 +34,13 @@ public final class Island {
     /// Opened on purpose, with the shortcut or a click. Stays until it's done.
     public var isHeld = false
     public package(set) var isNear = false
-    public var draft = ""
+    public var draft = "" { didSet { if !draft.isEmpty, spot != nil { spot = nil } } }
+    /// Where you are in the ideas. Nil while the field is plain.
+    public private(set) var spot: Spot?
+    public struct Spot: Equatable, Sendable { public var shelf = 0, idea = 0 }
+    public private(set) var shelves: [Shelf] = []
+    /// Which way the shelves last went.
+    private(set) var way = 1.0
     /// The words are on their way from your mouth, not from your fingers.
     public private(set) var isHearing = false
     /// All of the answer is open.
@@ -52,6 +58,7 @@ public final class Island {
     @ObservationIgnored private var leaving: Task<Void, Never>?
     @ObservationIgnored private var pressed: Date?
     @ObservationIgnored private var watch: [Any] = []
+    @ObservationIgnored private var slid = CGSize.zero
 
     public init(brain: Brain, ear: Ear? = nil) { (self.brain, self.ear) = (brain, ear ?? Ear()); isHearing = ear?.isOn == true }
 
@@ -64,9 +71,15 @@ public final class Island {
         let changed: @Sendable (Notification) -> Void = { _ in MainActor.assumeIsolated { Island.shared.place(NSScreen.screens.first) } }
         watch.append(NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main, using: changed))
         watch.append(NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            guard event.keyCode == 53, event.window is Panel else { return event }
-            MainActor.assumeIsolated { Island.shared.escape() }
-            return nil
+            guard event.window is Panel else { return event }
+            let key = event.keyCode, isPlain = event.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift])
+            return MainActor.assumeIsolated { Island.shared.press(key, isPlain) } ? nil : event
+        } as Any)
+        watch.append(NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
+            guard event.window is Panel, event.momentumPhase.isEmpty else { return event }
+            let by = CGSize(width: event.scrollingDeltaX, height: event.scrollingDeltaY), isNew = event.phase == .began, far = event.hasPreciseScrollingDeltas ? 36.0 : 1
+            MainActor.assumeIsolated { Island.shared.slide(by, isNew: isNew, far: far) }
+            return event
         } as Any)
         panel?.orderFrontRegardless()
         brain.watch { [weak self] in self?.isOpen == true || Phones.shared.isWatched }
@@ -127,7 +140,7 @@ public final class Island {
             try? await Task.sleep(for: .milliseconds(inside ? 130 : 320))
             guard !Task.isCancelled else { return }
             isNear = inside
-            if inside { brain.refresh() } else { settle() }
+            if inside { brain.refresh() } else { if !isHeld { spot = nil }; settle() }
         }
     }
     /// After an answer it stays long enough to see, then goes back up.
@@ -168,16 +181,51 @@ public final class Island {
             settle()
         }
     }
-    func show(_ id: UUID?) { (isReading, isAdding) = (false, false); brain.show(id) }
+    func show(_ id: UUID?) { (isReading, isAdding, spot) = (false, false, nil); brain.show(id) }
     func add() { isAdding = true; type() }
     public func close() {
         leaving?.cancel()
         if isHearing { ear.cancel() }
-        (isHeld, isNear, isHearing, isReading, isAdding, draft) = (false, false, false, false, false, "")
+        (isHeld, isNear, isHearing, isReading, isAdding, draft, spot) = (false, false, false, false, false, "", nil)
         panel?.resignKey()
         panel?.orderFrontRegardless()
     }
     func escape() { if isHearing { ear.cancel(); isHearing = false } else { close() } }
+
+    // MARK: Ideas: shelves across, sentences down
+
+    /// The empty field, ready for a new task.
+    var isHome: Bool { isOpen && brain.current == nil && brain.cards.isEmpty && !isHearing && !isAdding && !Clock.shared.isRinging }
+    public var idea: Idea? { spot.map { shelves[$0.shelf].ideas[$0.idea] } }
+    /// One step. Right or down from the plain field opens the ideas, back past the first one closes them.
+    @discardableResult
+    public func look(across: Int = 0, down: Int = 0) -> Bool {
+        guard isHome, draft.isEmpty else { return false }
+        guard let from = spot else {
+            guard across > 0 || down > 0 else { return false }
+            (shelves, way, spot) = (Shelf.all(after: brain.asked), 1, Spot())
+            return true
+        }
+        if across < 0 && from.shelf == 0 || down < 0 && from.idea == 0 { spot = nil; return true }
+        let shelf = min(max(from.shelf + across, 0), shelves.count - 1)
+        if shelf != from.shelf { (way, spot) = (shelf > from.shelf ? 1 : -1, Spot(shelf: shelf)) } else { spot = Spot(shelf: shelf, idea: min(max(from.idea + down, 0), shelves[shelf].ideas.count - 1)) }
+        return true
+    }
+    /// A key in the island. True when it was meant for the ideas, or for going away.
+    private func press(_ key: UInt16, _ isPlain: Bool) -> Bool {
+        if key == 53 { if spot != nil { spot = nil } else { escape() }; return true }
+        // Arrows also choose between characters while somebody writes Japanese or Chinese.
+        guard isPlain, (panel?.firstResponder as? NSTextView)?.hasMarkedText() != true else { return false }
+        return switch key { case 123: look(across: -1); case 124: look(across: 1); case 125: look(down: 1); case 126: look(down: -1); default: false }
+    }
+    /// Two fingers, or a wheel. The ideas go with the hand.
+    private func slide(_ by: CGSize, isNew: Bool, far: CGFloat) {
+        slid = isNew ? by : CGSize(width: slid.width + by.width, height: slid.height + by.height)
+        let isAcross = abs(slid.width) > abs(slid.height), much = isAcross ? slid.width : slid.height
+        guard abs(much) >= far else { return }
+        slid = .zero
+        if isAcross { look(across: much < 0 ? 1 : -1) } else { look(down: much < 0 ? 1 : -1) }
+    }
 
     /// Opens for a new task.
     public func write() { show(nil); type() }
@@ -210,7 +258,7 @@ public final class Island {
     }
     public func listen(adding: Bool = false) {
         leaving?.cancel()
-        isAdding = adding
+        (isAdding, spot) = (adding, nil)
         (isHearing, isHeld) = (true, true)
         Task { await ear.start() }
     }
@@ -222,9 +270,9 @@ public final class Island {
             if !words.isEmpty { ask(words) } else if ear.trouble == nil { close() } else { show(nil) }
         }
     }
-    func send() {
-        let words = draft
-        draft = ""
+    public func send() {
+        let words = draft.isEmpty ? idea?.words ?? "" : draft
+        (draft, spot) = ("", nil)
         ask(words)
     }
     private func ask(_ words: String) {

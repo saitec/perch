@@ -46,10 +46,11 @@ struct Desk<Content: View>: View {
     }
 }
 
-@MainActor func island(_ brain: Brain, hasNotch: Bool = true, open: Bool = true, ear: Ear? = nil) -> some View {
+@MainActor func island(_ brain: Brain, hasNotch: Bool = true, open: Bool = true, ear: Ear? = nil, across: Int? = nil) -> some View {
     let island = Island(brain: brain, ear: ear)
     island.crown = hasNotch ? Crown(hasNotch: true, size: CGSize(width: 185, height: 32), drop: 0, middle: 0) : Crown(hasNotch: false, size: CGSize(width: 46, height: 24), drop: 3, middle: 0)
     island.isHeld = open
+    if let across { island.look(down: 1); island.look(across: across) }
     return Desk(hasNotch: hasNotch) { IslandView(island: island, at: 2.4) }
 }
 /// The whole Mac, light and all.
@@ -105,17 +106,19 @@ struct Desk<Content: View>: View {
         getrusage(RUSAGE_SELF, &use)
         return [use.ru_utime, use.ru_stime].reduce(0) { $0 + Double($1.tv_sec) * 1000 + Double($1.tv_usec) / 1000 }
     }
-    func cost(_ name: String, _ brain: Brain, open: Bool = true, light: Bool = false) {
+    func cost(_ name: String, _ brain: Brain, open: Bool = true, light: Bool = false, ideas: Bool = false, steps: Bool = false) {
         let island = Island(brain: brain)
         (island.crown, island.isHeld) = (Crown(hasNotch: true, size: CGSize(width: 185, height: 32), drop: 0, middle: 0), open)
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: light ? 1280 : 680, height: light ? 800 : 620), styleMask: .borderless, backing: .buffered, defer: false)
         (window.isReleasedWhenClosed, window.backgroundColor, window.isOpaque, window.level) = (false, .clear, false, .statusBar)
         window.contentView = NSHostingView(rootView: light ? AnyView(SkyView(island: island)) : AnyView(IslandView(island: island)))
         window.orderFrontRegardless()
+        if ideas { island.look(down: 1) }
         RunLoop.main.run(until: .now + 2.5)
         let runs = (0..<3).map { _ in
             let before = spent()
-            RunLoop.main.run(until: .now + 2)
+            // Four steps a second, there and back.
+            if steps { for one in 0..<8 { island.look(across: one % 4 < 2 ? 1 : 0, down: one % 4 < 2 ? 0 : 1); if one == 3 { island.look(across: -2) }; RunLoop.main.run(until: .now + 0.25) }; island.look(across: -2) } else { RunLoop.main.run(until: .now + 2) }
             return (spent() - before) / 2
         }.sorted()
         print("speed", name, String(format: "%.1f", runs[1]), "ms a second, between", runs.map { String(format: "%.1f", $0) }.joined(separator: " "))
@@ -124,6 +127,8 @@ struct Desk<Content: View>: View {
     let work = brain { $0.turns = [busy]; $0.shown = busy.id }
     cost("closed", brain(), open: false)
     cost("open", brain())
+    cost("ideas", brain(), ideas: true)
+    cost("ideas, moving", brain(), ideas: true, steps: true)
     cost("working, closed", work, open: false)
     cost("working, open", work)
     cost("asking", brain { $0.cards = [card] })
@@ -164,6 +169,8 @@ MainActor.assumeIsolated {
     draw("mac-asking", screen, scale: 1.5, into: folder, mac(brain { $0.turns = [busy]; $0.cards = [card] }))
     draw("mac-done", screen, scale: 2, into: folder, mac(brain { $0.turns = [made]; $0.shown = made.id }, open: true))
     draw("island-home", low, into: folder, island(brain()))
+    draw("island-ideas", low, into: folder, island(brain { $0.asked = ["Compare the three hotels"] }, across: 1))
+    draw("island-ideas-windows", low, into: folder, island(brain(), across: 2))
     draw("island-listening", low, into: folder, island(brain(), ear: Ear(showing: "Turn today's screenshots into one", level: 0.7)))
     draw("island-working", low, into: folder, island(brain { $0.turns = [other, busy]; $0.shown = busy.id }))
     draw("island-answer", low, into: folder, island(brain { $0.turns = [other, told]; $0.shown = told.id }))

@@ -143,6 +143,21 @@ public struct Sky: View {
     }
 }
 
+/// The sky, coming up from the bottom of the black island. It's drawn once and only slides when you go
+/// along the ideas, so an open island that nobody touches costs nothing.
+public struct Horizon: View {
+    let isWarm: Bool, along: Double
+    /// `along` is how far you are, 0 to 1.
+    public init(isWarm: Bool = false, along: Double = 0) { (self.isWarm, self.along) = (isWarm, along) }
+    public var body: some View {
+        GeometryReader { space in
+            Sky(isWarm: isWarm, at: 8).frame(width: space.size.width * 1.6).offset(x: -space.size.width * 0.6 * along).animation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.5), value: along)
+        }
+        .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.42), location: 0.5), .init(color: .black.opacity(0.75), location: 1)], startPoint: .top, endPoint: .bottom) }
+        .allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
 public extension Color {
     init(hex: Int) { self.init(red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255) }
 }
