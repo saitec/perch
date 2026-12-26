@@ -9,6 +9,8 @@ One small page, and a meeting place where it finds your Mac. Both run on your ow
 3. In Perch on your Mac: Settings, Phones, **Paste web address**. Perch opens the address and checks that it's really a Perch.
 4. Press **Add a phone** and scan the code.
 
+<img src="pictures/settings-phones.png" width="360" alt="The Phones page, with your web app's address at the bottom">
+
 Moving to another address later? Copy it, press **Change**, and add your browsers again. The iPhone app needs that too, to find your Mac from far away.
 
 ## From the command line

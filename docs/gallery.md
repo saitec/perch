@@ -38,6 +38,6 @@ The Mac's come from `./build.sh pictures`, the iPhone's from the simulator, the 
 
 | | |
 |---|---|
-| ![Settings](pictures/settings.png) | ![Add a phone](pictures/settings-code.png) |
+| ![Phones](pictures/settings-phones.png) | ![Add a phone](pictures/settings-code.png) |
 
 ![The installer](pictures/installer.png)
