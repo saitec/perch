@@ -119,8 +119,13 @@ on run argv
 end run
 APPLE
 }
+# Round buttons have no words to look for, so these go by place in the window.
+inside() { limit 30 osascript -e "tell application \"System Events\" to tell process \"Perch\"
+  set {x, y} to position of (first window whose subrole is \"AXStandardWindow\")
+  click at {x + $1, y + $2}
+end tell"; }
 open /Applications/Perch.app; sleep 2; screencapture -x together/mac-settings.png
-press Phones || true; sleep 1; press "Add a phone" || true; sleep 2; press "Copy link" || true; sleep 1
+press Phones || true; sleep 1; inside 230 335; sleep 2; screencapture -x together/mac-code.png; inside 207 430; sleep 1
 code=$(pbpaste); printf '' | pbcopy
 [[ "$code" == perch://pair* ]] || { echo "✗ a code to scan"; screencapture -x together/mac.png; exit 1; }
 

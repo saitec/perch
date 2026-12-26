@@ -142,8 +142,15 @@ package enum Reach {
 
     // MARK: Acting
 
+    /// The text box of the last click. Some apps won't say where the cursor is while they're behind.
+    private static var touched: [pid_t: AXUIElement] = [:]
+    private static let boxes = [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole, "AXSearchField"]
+
     static func click(_ spot: CGPoint, _ target: Target, right: Bool, count: Int) async {
-        if !right, count == 1, let thing = thing(at: spot, target), !isWeb(thing) {
+        let hit = thing(at: spot, target), written = hit.flatMap { boxes.contains(role($0)) ? $0 : nil }
+        touched[target.pid] = written
+        defer { if !right, let written, isWeb(written) { AXUIElementSetAttributeValue(written, kAXFocusedAttribute as CFString, kCFBooleanTrue) } }
+        if !right, count == 1, let thing = hit, !isWeb(thing) {
             // A real button can be pressed without any mouse at all.
             var item: AXUIElement? = thing
             for _ in 0..<3 {
@@ -151,7 +158,7 @@ package enum Reach {
                 if ["AXButton", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXMenuButton", "AXDisclosureTriangle"].contains(role(one)) { if AXUIElementPerformAction(one, kAXPressAction as CFString) == .success { return }; break }
                 item = element(one, kAXParentAttribute)
             }
-            if ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"].contains(role(thing)) { AXUIElementSetAttributeValue(thing, kAXFocusedAttribute as CFString, kCFBooleanTrue) }
+            if written != nil { AXUIElementSetAttributeValue(thing, kAXFocusedAttribute as CFString, kCFBooleanTrue) }
         }
         let source = CGEventSource(stateID: .hidSystemState), gesture = Int64(DispatchTime.now().uptimeNanoseconds % 1_000_000_000)
         func post(_ kind: CGEventType, _ place: CGPoint, _ phase: Int64, _ clicks: Int64, _ wait: Int) async {
@@ -176,12 +183,15 @@ package enum Reach {
         if let turn = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(clamping: Int(-down)), wheel2: 0, wheel3: 0) { deliver(turn, at: spot, target) }
     }
     static func type(_ text: String, _ target: Target) async throws {
-        let box = focused(target), web = isWeb(box) || blind.contains(target.pid)
+        var box = focused(target)
+        if box.map({ boxes.contains(role($0)) }) != true { box = touched[target.pid] ?? box }
+        let web = isWeb(box) || blind.contains(target.pid)
         // Most Mac apps take the words in one piece, right where the cursor is.
-        if let box, !web, [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role(box)) {
+        if let box, !web, boxes.contains(role(box)) {
             let before = value(box, kAXValueAttribute) as? String
             if AXUIElementSetAttributeValue(box, kAXSelectedTextAttribute as CFString, text as CFString) == .success, value(box, kAXValueAttribute) as? String != before { return }
         }
+        let before = box.flatMap { value($0, kAXValueAttribute) as? String }
         for (index, line) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
             if index > 0 { try press("return", target) }
             for piece in Hands.pieces(line) {
@@ -194,6 +204,15 @@ package enum Reach {
                 try await Task.sleep(for: .milliseconds(8))
             }
         }
+        // Did it land? If the page ignored the keys, put the words in the box itself.
+        guard !text.isEmpty, web, let box, let before, boxes.contains(role(box)), value(box, kAXSubroleAttribute) as? String != kAXSecureTextFieldSubrole else { return }
+        func landed() async -> Bool {
+            for _ in 0..<10 { if value(box, kAXValueAttribute) as? String != before { return true }; try? await Task.sleep(for: .milliseconds(100)) }
+            return false
+        }
+        if await landed() { return }
+        AXUIElementSetAttributeValue(box, kAXValueAttribute as CFString, (before + text) as CFString)
+        if await !landed() { throw Oops("The words didn't arrive in the box. Look again before trying another way.") }
     }
     static func press(_ name: String, with: [String] = [], _ target: Target) throws {
         let (code, flags) = try Hands.key(name, with), web = !flags.contains(.maskCommand) && (blind.contains(target.pid) || isWeb(focused(target)))
