@@ -83,6 +83,21 @@ jobs:
         if: always()
         with: { name: web, path: Web/shots }
 
+  site:
+    # The public page, with a pretend Mac, and every link in the guides.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install && npx playwright install --with-deps chromium
+        working-directory: Web
+      - run: node Site/build.mjs && node Site/check.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: site, path: build/shots }
+
   together:
     # The real iPhone app and a real browser run the real Mac app.
     runs-on: macos-26
@@ -115,10 +130,36 @@ jobs:
           for _ in $(seq 1 30); do curl -sf "$site" | grep -q app.js && echo "Live at $site" && exit 0; sleep 5; done
           exit 1
 
+  public:
+    # Puts the public page up, then visits it there.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [site, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Put it up
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          node Site/build.mjs
+          echo "$GITHUB_SHA" > build/site/version.txt
+          ./Site/deploy.sh
+      - name: Wait for it, and visit
+        run: |
+          site=https://saitec.github.io/perch/
+          for _ in $(seq 1 60); do [ "$(curl -sf "${site}version.txt?$RANDOM")" = "$GITHUB_SHA" ] && break; sleep 5; done
+          [ "$(curl -sf "${site}version.txt?$RANDOM")" = "$GITHUB_SHA" ] || { echo "The new page isn't up yet."; exit 1; }
+          (cd Web && npm install && npx playwright install --with-deps chromium)
+          node Site/check.mjs "$site"
+
   release:
     # Every push to main that passes becomes the newest download.
     if: github.event_name == 'push'
-    needs: [mac, phone, web, together]
+    needs: [mac, phone, web, site, together]
     runs-on: ubuntu-latest
     permissions:
       contents: write

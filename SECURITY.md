@@ -1,17 +1,37 @@
 # Security
 
-**Found a hole?** Report it privately from the repository's Security tab, not in an issue.
+**Found a hole?** Report it privately from the repository's Security tab. No button there? Open an issue that says only that you found one, and we'll find a private way.
 
 ## How a phone gets in
+
+![How a phone gets in](docs/diagrams/signin.svg)
 
 - Straight over your network: the Mac listens only while a phone is added or a code is on screen (port 47872, or another if that's taken).
 - Through the web: the Mac keeps one line open to the relay, also only while somebody is added or a code is on screen. Browsers always come this way, the iPhone app only when it can't reach the Mac directly.
 - The relay passes sealed bytes along. It can see that a Mac and a guest are talking, when, how much, and from which addresses. It can't read, change or start anything. The Mac proves its room with a secret of its own.
 - The code holds a random 256-bit key and works once, for ten minutes. After the first connection both sides switch to a new key that was never on screen.
 - Each connection uses fresh X25519 keys, proven with the shared key. Every message is sealed with AES-256-GCM and numbered, so it can't be read, changed or replayed.
-- Each phone has its own key. Removing it on the Mac ends it at once.
+- Each phone has its own key. Removing it on the Mac ends it at once. Your Mac says who came in, each time a phone is added.
 - The Mac keeps the keys in `~/Library/Application Support/Perch`, readable by you alone. The iPhone keeps its own in the keychain, never in a backup. A browser keeps its key in that site's storage, so anybody who can use that browser can use your Mac. Don't add a shared computer.
-- Whoever runs the web app's site could change its page and take a browser's key. Use one you trust, or [your own](README.md#your-own-web-app).
+- Whoever runs the web app's site could change its page and take a browser's key. Use one you trust, or [your own](docs/web-app.md). Perch takes only an `https` address, and checks that a Perch answers there.
+
+The steps, exactly: [the protocol](docs/protocol.md).
+
+## Breaking in
+
+These run on every change. The first group plays a stranger against the Mac's own code (`breakIn` in `Sources/perch-check`), the second against the relay and a real browser (`Web/check.js`).
+
+| The Mac | The relay and the browser |
+|---|---|
+| One code, two phones: only the first gets in | The Mac's chair without the Mac's secret |
+| A code older than ten minutes | Another website, or a page that hides where it's from |
+| A recorded visit, played again | A room that doesn't exist, or has no proper name |
+| Orders before proving who you are | Knowing the room, but no key |
+| Junk, a message that says it's huge, and silence | Knowing the room and a real phone's name, but no key |
+| A phone that was removed | Something huge, and a crowd |
+| | A used code in another browser |
+
+Each time, nothing was done, and the real phone never noticed.
 
 ## What a job may do
 
@@ -27,4 +47,6 @@
 - Programs running as you on this Mac can talk to Perch through its local socket.
 - Requests that aren't simple go to Claude Code, and so to Anthropic, with a picture of the screen when it looks.
 - Speech becomes text on the device. If the device can't do that, Perch says so.
+- Somebody who learns your room's name could take its eight guest places. They'd hear nothing, but your browser would wait outside.
+- Anybody who knows your relay's address could use it for rooms of their own, on your free plan.
 - Nobody but the author has reviewed the protocol.

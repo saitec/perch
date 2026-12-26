@@ -1,0 +1,10 @@
+name: Something's broken
+description: It did the wrong thing, or nothing
+labels: [bug]
+body:
+  - type: textarea
+    attributes: { label: What happened?, description: What you said, what you saw, what you expected. }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Versions, placeholder: "Perch 1.0.33, macOS 26.1, iPhone or browser" }
+    validations: { required: true }

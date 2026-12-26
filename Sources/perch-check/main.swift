@@ -42,6 +42,13 @@ check("an app that isn't there", read("open photoshop") == nil)
 check("volume 500 is nonsense", read("volume 500") == nil)
 check("reminders need Claude", read("remind me in 10 minutes to call mum") == nil)
 check("the time", read("what time is it?") == .ask(.time))
+// The guide promises these happen at once. Its first table is the list.
+if let guide = try? String(contentsOfFile: "docs/what-to-say.md", encoding: .utf8), let table = guide.components(separatedBy: "## Jobs").first {
+    let said = table.matches(of: #/"([^"]+)"/#).map { String($0.output.1) }
+    check("the guide has its sentences", said.count > 40)
+    for one in said { check("the guide's “\(one)”", read(one) != nil) }
+    for one in guide.components(separatedBy: "## Jobs").last?.matches(of: #/- "([^"]+)"/#) ?? [] { check("“\(one.output.1)” is a job", read(String(one.output.1)) == nil) }
+} else { check("docs/what-to-say.md is there", false) }
 check("emptying needs a yes", Action.emptyTrash.needsYes && !Action.lock.needsYes)
 
 // MARK: Sums

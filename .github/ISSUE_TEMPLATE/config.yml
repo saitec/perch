@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A way in
+    url: https://github.com/saitec/perch/security
+    about: Security holes, privately please
