@@ -19,8 +19,11 @@
 	<key>NSHumanReadableCopyright</key><string>GPL-3.0-or-later. Based on Openbar.</string>
 	<key>NSMicrophoneUsageDescription</key><string>Perch listens while you hold the shortcut, and only then.</string>
 	<key>NSSpeechRecognitionUsageDescription</key><string>Your words turn into text on this Mac. Your voice never leaves it.</string>
-	<key>NSAppleEventsUsageDescription</key><string>Perch asks Finder to empty the Trash when you say so.</string>
+	<key>NSAppleEventsUsageDescription</key><string>Perch closes the tabs it opened and empties the Trash, when you say so.</string>
 	<key>NSLocalNetworkUsageDescription</key><string>Your phone finds this Mac over your own network.</string>
+	<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+	<!-- Where Web is deployed. Empty means your own network only. -->
+	<key>PerchWeb</key><string></string>
 	<key>NSBonjourServices</key><array><string>_perch._tcp</string></array>
 </dict>
 </plist>

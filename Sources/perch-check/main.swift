@@ -54,6 +54,9 @@ func fails(_ work: () throws -> Void) -> Bool { do { try work(); return false } 
 do {
     let invite = Invite.fresh(mac: "Test Mac & co", port: 47872, hosts: ["192.168.1.4", "100.64.0.2"])
     check("the link holds everything", Invite(link: invite.link) == invite)
+    let far = Invite.fresh(mac: "Ada + Bo & co", port: 47872, hosts: ["192.168.1.4"], site: "https://perch.example.com", room: String(repeating: "a1", count: 32))
+    check("so does the one for the web", Invite(link: far.link) == far && far.link.absoluteString.hasPrefix("https://perch.example.com/#"))
+    check("where the key stays behind the #", far.link.query() == nil && far.link.fragment()?.contains("k=") == true && !far.link.absoluteString.contains("+"))
     check("a short key is no key", Invite(link: URL(string: "perch://pair?d=\(invite.device)&k=AAAA&m=x&p=1")!) == nil)
     check("other links are ignored", Invite(link: URL(string: "https://pair?d=1")!) == nil)
 
@@ -123,7 +126,7 @@ final class Box: @unchecked Sendable { var home: Home?; var works = true }
 @MainActor func together() async {
     let file = FileManager.default.temporaryDirectory.appending(path: "perch-check-\(UUID().uuidString)/phones.json")
     defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
-    let brain = Brain(), phones = Phones(brain: brain, file: file, door: 0)
+    let brain = Brain(), phones = Phones(brain: brain, file: file, door: 0, site: nil)
     phones.start()
     check("nobody added, nothing listens", phones.port == 0)
     phones.offer()
@@ -163,7 +166,7 @@ final class Box: @unchecked Sendable { var home: Home?; var works = true }
     thief.stop()
 
     // Junk on the door doesn't bother anybody.
-    let again = Phones(brain: brain, file: file, door: 0)
+    let again = Phones(brain: brain, file: file, door: 0, site: nil)
     check("phones are remembered", again.all == phones.all)
     if let id = phones.all.first?.id { phones.remove(id) }
     await until("a removed phone is out") { link.status != .on }
@@ -172,6 +175,10 @@ final class Box: @unchecked Sendable { var home: Home?; var works = true }
 }
 /// Jobs with a stand-in for Claude Code: many at once, corrected, stopped, and picked up after a fall.
 @MainActor func jobs() async {
+    let folder = FileManager.default.temporaryDirectory.appending(path: "perch-check-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    Claude.place = folder.resolvingSymlinksInPath()
     Claude.standIn = FileManager.default.currentDirectoryPath + "/Mac/stand-in.py"
     let brain = Brain()
     brain.ask("please wait for me")
@@ -202,11 +209,50 @@ final class Box: @unchecked Sendable { var home: Home?; var works = true }
     for words in ["Send", "Send Message", "Buy now", "Place your order", "Delete…", "Pay $20", "Submit"] { check("“\(words)” needs a yes", Reach.isDanger(words)) }
     for words in ["Sender", "Search", "Save", "Sign in", "Next", "Payments", "Orders"] { check("“\(words)” doesn't", !Reach.isDanger(words)) }
     check("links are told apart", Claude.links(in: "See https://a.com/x?q=1, and <https://b.org/>.") == ["https://a.com/x?q=1", "https://b.org"])
+    brain.ask("leave a mess")
+    guard let messy = brain.current?.id else { return check("a job makes files", false) }
+    await until("a job says what it left") { brain.current?.mess == Mess(files: 2) }
+    let made = { brain.current?.files.map { URL(filePath: $0).lastPathComponent } }
+    let report = Claude.folder.appending(path: "report.txt"), there = { FileManager.default.fileExists(atPath: report.path) }
+    check("and shows what it made", made() == ["report.txt"])
+    check("delete works", await brain.tidy(messy, .files) == nil && !there() && brain.current?.mess == Mess(undo: true) && made() == [])
+    check("undo brings it all back", await brain.tidy(messy, .undo) == nil && there() && brain.current?.mess == Mess(files: 2) && made() == ["report.txt"])
+    check("a folder came back whole", FileManager.default.fileExists(atPath: Claude.folder.appending(path: "scraps/more/one.txt").path))
+    check("another job's files aren't touched", brain.turns.filter { $0.id != messy }.allSatisfy { $0.mess == nil })
+    for (asked, shown, same) in [("https://youtube.com", "https://www.youtube.com/", true), ("https://youtube.com", "https://www.youtube.com/watch?v=1", false), ("https://a.com/x", "https://a.com/x?ref=2", true), ("https://a.com/x", "https://a.com/xyz", false), ("https://a.com/x", "https://b.com/x", false)] {
+        check("\(shown) \(same ? "is" : "isn't") the tab for \(asked)", Tabs.isSame(asked, shown) == same)
+    }
     brain.stopAll()
+}
+/// The phone far from home, through the real relay. Phone/together.sh says where that is.
+@MainActor func around(_ site: String) async {
+    let file = FileManager.default.temporaryDirectory.appending(path: "perch-check-\(UUID().uuidString)/phones.json")
+    defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+    let brain = Brain(), phones = Phones(brain: brain, file: file, door: 0, site: site)
+    phones.offer()
+    try? await Task.sleep(for: .seconds(1))
+    guard let invite = phones.invite, let scanned = Invite(link: invite.link) else { return check("a code for the web", false) }
+    let box = Box(), link = Link(vault: Vault(load: { box.home }, save: { box.home = $0; return true }), name: "Far phone")
+    link.isFar = true
+    link.pair(scanned)
+    await until("a phone far away gets in", 20) { link.status == .on }
+    link.send(.ask("what's 16 times 5?"))
+    await until("and gets its answer") { link.state.turns.last?.answer == "80" }
+    link.stop()
+    await until("the Mac sees it leave") { phones.online.isEmpty }
+    link.start()
+    await until("and come back", 20) { link.status == .on }
+    phones.stop()
+    await until("no Mac, nobody home", 20) { link.status == .away || link.status == .looking }
+    phones.start()
+    await until("they find each other again", 40) { link.status == .on }
+    link.stop()
+    phones.stop()
 }
 Task { @MainActor in
     await together()
     await jobs()
+    if let site = ProcessInfo.processInfo.environment["PERCH_RELAY"] { await around(site) }
     print(bad == 0 ? "✓ All \(good) checks passed" : "\(bad) of \(good + bad) checks failed")
     exit(bad == 0 ? 0 : 1)
 }

@@ -59,6 +59,15 @@ for line in iter(sys.stdin.readline, ""):
     elif "wait for me" in request:
         step("Bash", description="Waiting")
         finish("You said: " + json.loads(sys.stdin.readline())["message"]["content"])
+    elif "leave a mess" in request:
+        open("report.txt", "w").write("Here it is.")
+        os.makedirs("scraps/more", exist_ok=True)
+        open("scraps/more/one.txt", "w").write("scrap")
+        finish("Your report is ready\n\nIt's in report.txt.")
+    elif "open the page" in request:
+        Tools().use("do", sentence="open " + request.split()[-1])
+        time.sleep(4)
+        finish("Page is open")
     elif "look around" in request:
         Tools().use("look")
         finish("Had a look")

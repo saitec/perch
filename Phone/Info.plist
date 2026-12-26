@@ -9,12 +9,13 @@
 			<key>CFBundleURLSchemes</key><array><string>perch</string></array>
 		</dict>
 	</array>
+	<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 	<key>NSBonjourServices</key><array><string>_perch._tcp</string></array>
 	<key>NSCameraUsageDescription</key><string>To read the code on your Mac.</string>
 	<key>NSLocalNetworkUsageDescription</key><string>To find and control your Mac on your own network.</string>
 	<key>NSMicrophoneUsageDescription</key><string>To hear what your Mac should do.</string>
 	<key>NSSpeechRecognitionUsageDescription</key><string>Your words turn into text on this phone. Your voice never leaves it.</string>
-	<key>UIAppFonts</key><array><string>Pacifico-Regular.ttf</string><string>SpaceGrotesk-Bold.ttf</string></array>
+	<key>UIAppFonts</key><array><string>Figtree-SemiBold.ttf</string><string>Figtree-Medium.ttf</string></array>
 	<key>UILaunchScreen</key><dict/>
 </dict>
 </plist>

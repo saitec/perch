@@ -25,8 +25,17 @@ ditto /Volumes/Perch/Perch.app /Applications/Perch.app
 for service in kTCCServiceAccessibility kTCCServicePostEvent kTCCServiceScreenCapture; do
   sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier) VALUES ('$service', 'studio.perch.mac', 0, 2, 3, 1, 'UNUSED');"
 done
+for app in com.apple.Safari com.google.Chrome; do
+  sqlite3 "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier) VALUES ('kTCCServiceAppleEvents', 'studio.perch.mac', 0, 2, 3, 1, 0, '$app');"
+done
 # The engine gets a stand-in for Claude Code, which uses the real tools.
 mkdir -p ~/.local/bin; cp Mac/stand-in.py ~/.local/bin/claude
+# The meeting place runs here too, instead of at Cloudflare.
+site=http://127.0.0.1:8791
+(cd Web && WRANGLER_SEND_METRICS=false npx wrangler dev --port 8791 --ip 127.0.0.1 --show-interactive-dev-session=false > ../together/relay.txt 2>&1 &)
+for _ in $(seq 1 60); do curl -sf "$site" >/dev/null && break; sleep 1; done
+defaults write studio.perch.mac web "$site"
+prove "a phone far away gets through" env PERCH_RELAY="$site" ./build.sh check
 open /Applications/Perch.app
 sleep 6
 perch=/Applications/Perch.app/Contents/Helpers/perch
@@ -127,7 +136,7 @@ end tell"; }
 open /Applications/Perch.app; sleep 2; screencapture -x together/mac-settings.png
 press Phones || true; sleep 1; inside 230 335; sleep 2; screencapture -x together/mac-code.png; inside 207 430; sleep 1
 code=$(pbpaste); printf '' | pbcopy
-[[ "$code" == perch://pair* ]] || { echo "✗ a code to scan"; screencapture -x together/mac.png; exit 1; }
+[[ "$code" == "$site/#"* ]] || { echo "✗ a code to scan"; screencapture -x together/mac.png; exit 1; }
 
 phone -pair "$code"
 phones="$HOME/Library/Application Support/Perch/phones.json"
@@ -158,4 +167,11 @@ sleep 1; screencapture -x together/mac-from-phone.png; xcrun simctl io "$id" scr
 phone -page screen; sleep 8
 xcrun simctl io "$id" screenshot together/phone-screen.png; screencapture -x together/mac.png
 phone -page ask; sleep 5; xcrun simctl io "$id" screenshot together/phone-ask.png
+
+# And the browser.
+open /Applications/Perch.app; sleep 2; press Phones || true; sleep 1; screencapture -x together/mac-phones.png
+# The list pushed the button up a little.
+inside 230 307; sleep 2; inside 207 430; sleep 1
+limit 240 node Web/together.js "$(pbpaste)" together || failed=1
+screencapture -x together/mac-after-web.png
 exit $failed

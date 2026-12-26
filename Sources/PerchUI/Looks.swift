@@ -1,43 +1,60 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-//  Ink on paper: black on pale grey, or white on black in the island and at
-//  night. Pacifico for the name, small spaced capitals for labels, the
-//  system's font for everything you read. The bird brings the colour.
+//  White on a clear sky, or white on black in the island. Figtree for
+//  everything short, the system's font for longer reading. The bloom brings
+//  the colour.
 
 import PerchKit
 import SwiftUI
 
 public enum Ink {
-    public static let paper = either(Color(red: 0.937, green: 0.933, blue: 0.953), .black)
-    public static let solid = either(Color(white: 0.04), Color(white: 0.95))
-    public static let words = solid
-    public static let soft = either(.black.opacity(0.62), .white.opacity(0.6))
-    public static let faint = either(.black.opacity(0.42), .white.opacity(0.36))
-    public static let wash = either(.black.opacity(0.065), .white.opacity(0.09))
+    /// What stands on a white button.
+    public static let deep = Color(hex: 0x04104F)
+    public static let words = Color.white
+    public static let soft = Color.white.opacity(0.74)
+    public static let faint = Color.white.opacity(0.52)
+    public static let wash = Color.white.opacity(0.17)
+    /// The same on the sky, where white on white wouldn't show.
+    public static let shade = Color(hex: 0x04104F).opacity(0.2)
     /// It worked, it wants an answer, it didn't work.
-    public static let good = either(Color(red: 0.16, green: 0.53, blue: 0.32), Color(red: 0.45, green: 0.80, blue: 0.56))
-    public static let ask = either(Color(red: 0.80, green: 0.34, blue: 0.08), Color(red: 1.0, green: 0.58, blue: 0.30))
-    public static let bad = either(Color(red: 0.75, green: 0.16, blue: 0.13), Color(red: 0.95, green: 0.48, blue: 0.44))
-
-    private static func either(_ day: Color, _ night: Color) -> Color {
-        #if os(macOS)
-            Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(night) : NSColor(day) })
-        #else
-            Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(night) : UIColor(day) })
-        #endif
-    }
+    public static let good = Color(hex: 0x8CF5D2)
+    public static let ask = Color(hex: 0xFFC08A)
+    public static let bad = Color(hex: 0xFFB3AC)
 }
 
 public extension Font {
-    /// Only for the name and one big word on a page.
-    static func script(_ size: CGFloat) -> Font { .custom("Pacifico-Regular", size: size) }
+    static func fig(_ size: CGFloat, bold: Bool = true) -> Font { .custom(bold ? "Figtree-SemiBold" : "Figtree-Medium", size: size) }
 }
 
-/// A small label in spaced capitals.
-public struct Caps: View {
-    let words: String, size: CGFloat
-    public init(_ words: String, size: CGFloat = 10) { (self.words, self.size) = (words, size) }
-    public var body: some View { Text(words).font(.custom("SpaceGrotesk-Bold", size: size)).tracking(size * 0.14).textCase(.uppercase).lineLimit(1) }
+/// Behind a button that isn't the main one: light in the black island, dark on the bright sky.
+public struct Wash: ShapeStyle {
+    public func resolve(in environment: EnvironmentValues) -> Color { environment.isOnSky ? Ink.shade : Ink.wash }
+}
+public extension ShapeStyle where Self == Wash { static var wash: Wash { Wash() } }
+public extension EnvironmentValues { @Entry var isOnSky = false }
+
+/// What a job left behind, and one touch to be rid of it.
+public struct TidyRow: View {
+    let mess: Mess, icons: [Image], tall: CGFloat, act: (Tidy) -> Void
+    public init(_ mess: Mess, icons: [Image] = [], tall: CGFloat = 32, act: @escaping (Tidy) -> Void) { (self.mess, self.icons, self.tall, self.act) = (mess, icons, tall, act) }
+    public var body: some View {
+        HStack(spacing: tall * 0.25) {
+            if mess.windows > 0 {
+                Button { act(.windows) } label: {
+                    HStack(spacing: tall * 0.2) {
+                        if icons.isEmpty { Image(systemName: "macwindow") } else {
+                            HStack(spacing: -tall * 0.2) { ForEach(icons.indices, id: \.self) { icons[$0].resizable().frame(width: tall * 0.7, height: tall * 0.7) } }
+                        }
+                        Text("Close")
+                    }
+                }
+                .buttonStyle(Pill(tall: tall)).accessibilityLabel("Close windows")
+            }
+            if mess.files > 0 { button("Delete", "trash", .files).accessibilityLabel("Delete files") }
+            if mess.undo { button("Undo", "arrow.uturn.backward", .undo).accessibilityLabel("Undo delete") }
+        }
+    }
+    private func button(_ name: String, _ symbol: String, _ what: Tidy) -> some View { Button { act(what) } label: { HStack(spacing: tall * 0.2) { Image(systemName: symbol); Text(name) } }.buttonStyle(Pill(tall: tall)) }
 }
 
 /// A round button with one symbol.
@@ -47,8 +64,8 @@ public struct Dot: ButtonStyle {
     public init(_ size: CGFloat = 30, on: Bool = false) { (self.size, self.on) = (size, on) }
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label.labelStyle(.iconOnly).font(.system(size: size * 0.42, weight: .semibold))
-            .foregroundStyle(on ? Ink.paper : Ink.words).frame(width: size, height: size)
-            .background(on ? Ink.solid : Ink.wash, in: Circle()).contentShape(Circle())
+            .foregroundStyle(on ? Ink.deep : Ink.words).frame(width: size, height: size)
+            .background(on ? AnyShapeStyle(.white) : AnyShapeStyle(.wash), in: Circle()).contentShape(Circle())
             .opacity(isEnabled ? 1 : 0.35).scaleEffect(configuration.isPressed ? 0.92 : 1).animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
@@ -59,9 +76,9 @@ public struct Pill: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     public init(main: Bool = false, tall: CGFloat = 30) { (self.main, self.tall) = (main, tall) }
     public func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.system(size: tall * 0.42, weight: .semibold)).lineLimit(1).fixedSize()
-            .foregroundStyle(main ? Ink.paper : Ink.words).padding(.horizontal, tall * 0.5).frame(height: tall)
-            .background(main ? Ink.solid : Ink.wash, in: Capsule()).contentShape(Capsule())
+        configuration.label.font(.fig(tall * 0.44)).lineLimit(1).fixedSize()
+            .foregroundStyle(main ? Ink.deep : Ink.words).padding(.horizontal, tall * 0.5).frame(height: tall)
+            .background(main ? AnyShapeStyle(.white) : AnyShapeStyle(.wash), in: Capsule()).contentShape(Capsule())
             .opacity(isEnabled ? 1 : 0.35).scaleEffect(configuration.isPressed ? 0.95 : 1).animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
@@ -82,7 +99,7 @@ public struct Bar: View {
                 Capsule().fill(Ink.wash)
                 sign(Ink.soft)
                 // The solid part carries its own symbol, so the edge can pass right through it.
-                ZStack(alignment: .leading) { Ink.solid; sign(Ink.paper) }
+                ZStack(alignment: .leading) { Color.white; sign(Ink.deep) }
                     .mask(alignment: .leading) { Rectangle().frame(width: space.size.width * shown) }
             }
             .clipShape(Capsule()).contentShape(Capsule())
@@ -112,8 +129,8 @@ public struct CardView: View {
         VStack(alignment: .leading, spacing: size) {
             Button { isOpen.toggle() } label: {
                 HStack(spacing: size * 0.9) {
-                    Orb(.asking, at: 1).frame(width: size * 2.8, height: size * 2.8)
-                    Text(card.headline).font(.system(size: size * 1.4, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                    Bloom(.asking).frame(width: size * 3.2, height: size * 3.2)
+                    Text(card.headline).font(.fig(size * 1.45)).lineLimit(1).minimumScaleFactor(0.7)
                     Spacer(minLength: 0)
                     if !card.whole.isEmpty, !isWhole { Image(systemName: "ellipsis").font(.system(size: size * 1.1, weight: .semibold)).foregroundStyle(Ink.soft) }
                 }
@@ -134,7 +151,7 @@ public struct CardView: View {
         .foregroundStyle(Ink.words).animation(.spring(response: 0.36, dampingFraction: 1), value: isOpen)
     }
     private func choice(_ name: String, _ symbol: String, main: Bool = false, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: symbol).font(.system(size: size * 1.2, weight: .bold)).foregroundStyle(main ? Ink.paper : Ink.words).frame(maxWidth: .infinity).frame(height: size * 3).background(main ? Ink.solid : Ink.wash, in: Capsule()).contentShape(Capsule()) }
+        Button(action: action) { Image(systemName: symbol).font(.system(size: size * 1.2, weight: .bold)).foregroundStyle(main ? Ink.deep : Ink.words).frame(maxWidth: .infinity).frame(height: size * 3).background(main ? AnyShapeStyle(.white) : AnyShapeStyle(.wash), in: Capsule()).contentShape(Capsule()) }
             .buttonStyle(.plain).accessibilityLabel(name)
     }
 }

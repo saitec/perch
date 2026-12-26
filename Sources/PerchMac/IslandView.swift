@@ -56,7 +56,7 @@ public struct IslandView: View {
                 Color.clear.frame(width: crown.size.width)
                 if left != nil || right != nil { (right ?? AnyView(Color.clear)).frame(width: 40) }
             } else {
-                (left ?? AnyView(Orb(.resting, at: at).frame(width: 16, height: 16))).frame(width: crown.size.width)
+                (left ?? AnyView(Bloom(.resting, at: at).frame(width: 20, height: 20))).frame(width: crown.size.width)
                 if let right { right.padding(.trailing, 14) }
             }
         }
@@ -67,23 +67,23 @@ public struct IslandView: View {
     private func wing(left: Bool) -> AnyView? {
         let working = brain.working
         if let turn = working.last {
-            if left { return AnyView(Orb(.thinking, at: at).frame(width: 18, height: 18)) }
-            if working.count > 1 { return AnyView(Text("\(working.count)").font(.system(size: 12, weight: .semibold)).monospacedDigit()) }
+            if left { return AnyView(Bloom(.thinking, at: at).frame(width: 24, height: 24)) }
+            if working.count > 1 { return AnyView(Text("\(working.count)").font(.fig(12)).monospacedDigit()) }
             return turn.trail.last.map { AnyView(Image(systemName: $0).font(.system(size: 12, weight: .semibold)).contentTransition(.symbolEffect(.replace))) }
         }
-        if let ends = Clock.shared.ends { return left ? AnyView(Image(systemName: "timer").font(.system(size: 12, weight: .semibold))) : AnyView(TimerText(ends: ends).font(.system(size: 11, weight: .semibold)).fixedSize()) }
+        if let ends = Clock.shared.ends { return left ? AnyView(Image(systemName: "timer").font(.system(size: 12, weight: .semibold))) : AnyView(TimerText(ends: ends).font(.fig(11)).fixedSize()) }
         return nil
     }
 
     // MARK: Open
 
-    /// The other jobs, each a small orb or a tick. And the way to Settings.
+    /// The other jobs, each a small bloom or a tick. And the way to Settings.
     private var top: some View {
         HStack(spacing: 6) {
             ForEach(brain.others.prefix(4)) { turn in
                 Button { island.show(turn.id) } label: {
-                    Group { if turn.state == .working { Orb(.thinking, at: at) } else { Image(systemName: turn.state == .done ? "checkmark" : "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(turn.state == .done ? Ink.good : Ink.soft) } }
-                        .frame(width: 18, height: 18).padding(4).background(Ink.wash, in: Circle()).contentShape(Circle())
+                    Group { if turn.state == .working { Bloom(.thinking, at: at) } else { Image(systemName: turn.state == .done ? "checkmark" : "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(turn.state == .done ? Ink.good : Ink.soft) } }
+                        .frame(width: 22, height: 22).padding(2).background(Ink.wash, in: Circle()).contentShape(Circle())
                 }
                 .buttonStyle(.plain).help(turn.ask).accessibilityLabel(turn.ask)
             }
@@ -99,7 +99,7 @@ public struct IslandView: View {
             // Reaching for the answer unfolds all of it, so nobody says yes to something hidden.
             CardView(card, isWhole: island.isNear) { brain.reply(card.id, $0) }.id(card.id).transition(.blurReplace)
         } else if Clock.shared.isRinging {
-            HStack { Image(systemName: "timer").font(.system(size: 22, weight: .semibold)).foregroundStyle(Ink.ask); Text("Time's up").font(.script(24)); Spacer(); button("Stop", "checkmark", on: true) { Clock.shared.stop() } }
+            HStack { Image(systemName: "timer").font(.system(size: 22, weight: .semibold)).foregroundStyle(Ink.ask); Text("Time's up").font(.fig(20)); Spacer(); button("Stop", "checkmark", on: true) { Clock.shared.stop() } }
         } else if island.isHearing { hearing.transition(.blurReplace) } else if island.isAdding { field("Add").transition(.blurReplace) } else if let turn = brain.current {
             if turn.state == .working { working(turn).transition(.blurReplace) } else { result(turn).transition(.blurReplace) }
         } else { field("Ask your Mac").transition(.blurReplace) }
@@ -107,8 +107,8 @@ public struct IslandView: View {
 
     private var hearing: some View {
         HStack(spacing: 14) {
-            Orb(.listening, level: island.ear.level, at: at).frame(width: 52, height: 52)
-            Text(island.ear.words.isEmpty ? "Listening" : island.ear.words.newest).font(.system(size: 19, weight: .semibold)).foregroundStyle(island.ear.words.isEmpty ? Ink.faint : Ink.words).lineLimit(1).truncationMode(.head)
+            Bloom(.listening, level: island.ear.level, at: at).frame(width: 52, height: 52)
+            Text(island.ear.words.isEmpty ? "Listening" : island.ear.words.newest).font(.fig(19)).foregroundStyle(island.ear.words.isEmpty ? Ink.faint : Ink.words).lineLimit(1).truncationMode(.head)
                 .contentTransition(.opacity).animation(.easeOut(duration: 0.15), value: island.ear.words)
             Spacer(minLength: 0)
         }
@@ -116,10 +116,10 @@ public struct IslandView: View {
 
     private func working(_ turn: Turn) -> some View {
         HStack(spacing: 14) {
-            Orb(.thinking, at: at).frame(width: 52, height: 52)
+            Bloom(.thinking, at: at).frame(width: 52, height: 52)
             VStack(alignment: .leading, spacing: 5) {
                 if turn.trail.count > 1 { Trail(turn.trail) }
-                Text(turn.step ?? "Thinking").font(.system(size: 15, weight: .semibold)).lineLimit(1).contentTransition(.opacity)
+                Text(turn.step ?? "Thinking").font(.fig(15)).lineLimit(1).contentTransition(.opacity)
             }
             Spacer(minLength: 0)
             if brain.isJob(turn.id) { button("Add", "plus") { island.add() } }
@@ -133,12 +133,15 @@ public struct IslandView: View {
             HStack(spacing: 8) {
                 Image(systemName: turn.state == .done ? "checkmark.circle.fill" : turn.state == .failed ? "exclamationmark.circle.fill" : "stop.circle.fill")
                     .font(.system(size: 22, weight: .semibold)).foregroundStyle(turn.state == .done ? Ink.good : turn.state == .failed ? Ink.ask : Ink.soft)
-                Text(turn.headline).font(.system(size: 18, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7).textSelection(.enabled)
+                Text(turn.headline).font(.fig(18)).lineLimit(1).minimumScaleFactor(0.7).textSelection(.enabled)
                 Spacer(minLength: 0)
                 if turn.state == .failed, Claude.program == nil { button("Get Claude Code", "arrow.down", on: true) { NSWorkspace.shared.open(URL(string: "https://claude.com/claude-code")!) } }
                 if turn.more != nil { button("Read it all", "ellipsis", on: island.isReading) { island.isReading.toggle() } }
                 if brain.isJob(turn.id) { button("Add", "plus") { island.add() } }
-                button("Close", "xmark") { brain.put(); island.close() }
+                button("Done", "xmark") { brain.put(); island.close() }
+            }
+            if let mess = turn.mess {
+                TidyRow(mess, icons: brain.icons(turn.id).map { Image(nsImage: $0) }) { what in Task { if await brain.tidy(turn.id, what) != nil { NSSound.beep() } } }.transition(.blurReplace)
             }
             if island.isReading, let more = turn.more {
                 ScrollView { Text(more.rich).font(.system(size: 14)).lineSpacing(3).foregroundStyle(Ink.soft).tint(Ink.words).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
@@ -149,9 +152,9 @@ public struct IslandView: View {
 
     private func field(_ prompt: String) -> some View {
         HStack(spacing: 12) {
-            Orb(.resting, at: at).frame(width: 40, height: 40)
+            Bloom(.resting, at: at).frame(width: 40, height: 40)
             HStack(spacing: 6) {
-                TextField(prompt, text: $island.draft, prompt: Text(prompt).foregroundStyle(Ink.faint)).textFieldStyle(.plain).font(.system(size: 16)).focused($isTyping).onSubmit { island.send() }
+                TextField(prompt, text: $island.draft, prompt: Text(prompt).foregroundStyle(Ink.faint)).textFieldStyle(.plain).font(.fig(16, bold: false)).focused($isTyping).onSubmit { island.send() }
                 if island.ear.trouble != nil { Image(systemName: "mic.slash.fill").foregroundStyle(Ink.ask).help(island.ear.trouble ?? "").accessibilityLabel(island.ear.trouble ?? "") }
                 if island.draft.isEmpty { Button { island.listen(adding: island.isAdding) } label: { Label("Talk", systemImage: "mic.fill") }.buttonStyle(Dot(32)).help("Talk, or hold ⌃⌥Space") } else {
                     Button { island.send() } label: { Label("Go", systemImage: "arrow.up") }.buttonStyle(Dot(32, on: true)).help("Go")

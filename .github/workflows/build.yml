@@ -52,11 +52,9 @@ jobs:
           shot hello
           shot ask -demo YES -page ask
           shot asking -demo YES -page ask -card YES
+          shot done -demo YES -page ask -done YES
           shot controls -demo YES -page controls
           shot trackpad -demo YES -page trackpad
-          xcrun simctl ui "$id" appearance dark
-          shot night-hello
-          shot night -demo YES -page controls
       - name: Build for a real iPhone, not signed
         run: |
           set -euo pipefail
@@ -68,23 +66,56 @@ jobs:
         if: always()
         with: { name: Perch-iPhone, path: "Perch-iPhone.ipa\nshots" }
 
+  web:
+    # A real browser, the real relay and a pretend Mac.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install && npx playwright install --with-deps chromium && npm run check
+        working-directory: Web
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: web, path: Web/shots }
+
   together:
-    # The real iPhone app runs the real Mac app.
+    # The real iPhone app and a real browser run the real Mac app.
     runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - run: ./build.sh dmg
+      - run: npm install && npx playwright install chromium
+        working-directory: Web
       - run: ./Phone/together.sh
-        timeout-minutes: 20
+        timeout-minutes: 25
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: together, path: together }
 
+  live:
+    # The web app, once CLOUDFLARE_API_TOKEN is in the repository's secrets.
+    needs: [web, together]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env: { CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}", WRANGLER_SEND_METRICS: "false" }
+    steps:
+      - uses: actions/checkout@v4
+      - if: env.CLOUDFLARE_API_TOKEN != ''
+        working-directory: Web
+        run: |
+          npm install
+          npx wrangler deploy | tee out.txt
+          site=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' out.txt | head -1)
+          for _ in $(seq 1 30); do curl -sf "$site" | grep -q app.js && echo "Live at $site" && exit 0; sleep 5; done
+          exit 1
+
   release:
     # Every push to main that passes becomes the newest download.
     if: github.event_name == 'push'
-    needs: [mac, phone, together]
+    needs: [mac, phone, web, together]
     runs-on: ubuntu-latest
     permissions:
       contents: write
