@@ -50,8 +50,11 @@ public final class Brain {
     public var current: Turn? { turns.first { $0.id == shown } }
     public var working: [Turn] { turns.filter { $0.state == .working } }
     public var isWorking: Bool { turns.contains { $0.state == .working } }
-    /// What else is going on beside the turn on show, newest first.
-    public var others: [Turn] { turns.reversed().filter { $0.id != shown && ($0.state == .working || unseen.contains($0.id)) } }
+    /// What else is going on beside the turn on show, newest first. At home, the last jobs too.
+    public var others: [Turn] {
+        let recent = current == nil ? Set(turns.filter { jobs[$0.id] != nil }.suffix(3).map(\.id)) : []
+        return turns.reversed().filter { $0.id != shown && ($0.state == .working || unseen.contains($0.id) || recent.contains($0.id)) }
+    }
     public func isJob(_ id: UUID) -> Bool { jobs[id] != nil }
 
     // MARK: Asking
@@ -67,6 +70,7 @@ public final class Brain {
             begin(Turn(ask: words, step: "Thinking", fromPhone: fromPhone))
             (job.turn, job.began, job.allowed, job.isTrusted) = (turns.last!.id, .now, [], false)
             jobs[following] = nil
+            unseen.remove(following)
             jobs[job.turn] = job
             return job.claude.ask(words)
         }

@@ -30,12 +30,21 @@ sleep 6
 perch=/Applications/Perch.app/Contents/Helpers/perch
 sum() { [[ "$("$perch" "7 x 6")" == *42* ]]; }
 prove "Perch runs and does sums" sum
+screencapture -x together/mac-start.png
 
-# The engine: a job works in windows that are behind others.
-open -a TextEdit; sleep 4; osascript -e 'tell application "TextEdit" to make new document'; sleep 1
-front() { osascript -e 'tell application "System Events" to get name of first process whose frontmost is true'; }
-letter() { [[ "$(osascript -e 'tell application "TextEdit" to get text of document 1')" == *"Dear Ada"* ]]; }
-osascript -e 'tell application "TextEdit" to set bounds of window 1 to {200, 120, 800, 600}' -e 'tell application "Finder" to open home' -e 'tell application "Finder" to set bounds of window 1 to {100, 80, 940, 700}' -e 'tell application "Finder" to activate'; sleep 2
+# From here a stumble is noted, and the rest still runs.
+set +e
+events() { osascript -e "tell application \"System Events\" to $1"; }
+front() { events 'get name of first process whose frontmost is true'; }
+written() { events 'tell process "TextEdit" to get value of text area 1 of scroll area 1 of window 1'; }
+place() { events "tell process \"$1\" to set position of window 1 to {$2, $3}"; events "tell process \"$1\" to set size of window 1 to {$4, $5}"; }
+paper() { echo "$1" > "/tmp/$1.txt"; open -a TextEdit "/tmp/$1.txt"; sleep 4; }
+
+# The engine: a job works in a window that is behind another.
+letter() { [[ "$(written)" == *"Dear Ada"* ]]; }
+paper letter; place TextEdit 200 120 600 480
+open "$HOME"; sleep 2; place Finder 100 80 840 620; events 'set frontmost of process "Finder" to true'
+sleep 2
 was=$(front)
 "$perch" "please write in TextEdit: Dear Ada, the notch did this." > together/said.txt 2>&1 &
 sleep 4; screencapture -x together/mac-glow.png
@@ -52,7 +61,7 @@ echo '<title>empty</title><textarea style="position:fixed;inset:0;width:100%;hei
 page() { osascript -e "tell application \"System Events\" to tell process \"$1\" to get name of every window" | grep -q "Hello page"; }
 for browser in "Safari" "Google Chrome"; do
   [[ "$browser" == Safari ]] && open -a Safari /tmp/page.html || open -na "Google Chrome" --args --no-first-run --no-default-browser-check /tmp/page.html
-  sleep 8; osascript -e 'tell application "Finder" to activate'; sleep 1
+  sleep 8; events 'set frontmost of process "Finder" to true'; sleep 1
   "$perch" "please write in $browser: Hello page" || true
   prove "a job writes in $browser behind others" page "$browser"
   still || echo "  but $(front) came forward"
@@ -109,16 +118,16 @@ sleep 3; screencapture -x together/mac-paired.png; xcrun simctl io "$id" screens
 # Every launch from here comes back with the key from the phone's own keychain.
 phone -say "open textedit"
 prove "the phone opens an app" pgrep -x TextEdit
-osascript -e 'tell application "TextEdit" to activate' -e 'tell application "TextEdit" to make new document'; sleep 2
+paper phone
 window() { osascript -e 'tell application "System Events" to tell process "TextEdit" to get {position, size} of window 1'; }
 echo "window before: $(window)"
 phone -say "textedit on the right"
 right() { [[ "$(window | cut -d, -f1)" -ge 400 && "$(window | cut -d, -f3 | tr -d ' ')" -le 1100 ]]; }
 prove "the phone moves a window" right
 echo "window after: $(window)"
-osascript -e 'tell application "TextEdit" to activate'; sleep 1
+events 'set frontmost of process "TextEdit" to true'; sleep 1
 phone -type "Hello from the phone"
-typed() { [[ "$(osascript -e 'tell application "TextEdit" to get text of document 1')" == *"Hello from the phone"* ]]; }
+typed() { [[ "$(written)" == *"Hello from the phone"* ]]; }
 prove "the phone types" typed
 phone -say "dark mode"
 dark() { [[ "$(defaults read -g AppleInterfaceStyle)" == Dark ]]; }

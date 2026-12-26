@@ -164,7 +164,8 @@ public final class Island {
             if Date.now.timeIntervalSince(since) < 0.3 {
                 ear.cancel()
                 isHearing = false
-                if isHeld, draft.isEmpty { close() } else { write() }
+                // The shortcut always means something new. Typing under a job adds to that one.
+                if isHeld, draft.isEmpty { close() } else { brain.show(nil); write() }
             } else { heard() }
         }
     }

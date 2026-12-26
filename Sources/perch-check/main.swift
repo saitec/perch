@@ -193,6 +193,8 @@ final class Box: @unchecked Sendable { var home: Home?; var works = true }
     await until("one more to stop") { brain.current?.step == "Waiting" }
     brain.stop()
     check("stop stops it", brain.current?.state == .stopped && !brain.isWorking)
+    brain.show(nil)
+    check("home lists the last jobs, and the one not seen yet", brain.others.count == 4)
     for words in ["Send", "Send Message", "Buy now", "Place your order", "Delete…", "Pay $20", "Submit"] { check("“\(words)” needs a yes", Reach.isDanger(words)) }
     for words in ["Sender", "Search", "Save", "Sign in", "Next", "Payments", "Orders"] { check("“\(words)” doesn't", !Reach.isDanger(words)) }
     check("links are told apart", Claude.links(in: "See https://a.com/x?q=1, and <https://b.org/>.") == ["https://a.com/x?q=1", "https://b.org"])
