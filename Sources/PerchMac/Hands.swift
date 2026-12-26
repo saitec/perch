@@ -121,7 +121,7 @@ enum Hands {
             dock("com.apple.showdesktop.awake" as CFString, 0)
             return "Here's your desktop."
         case .emptyTrash:
-            try script("tell application \"Finder\" to empty trash")
+            try await script("tell application \"Finder\" to empty trash")
             return "The Trash is empty."
         case .search(let words):
             NSWorkspace.shared.open(search(words))
@@ -165,10 +165,22 @@ enum Hands {
         (process.executableURL, process.arguments) = (URL(fileURLWithPath: tool), arguments)
         try process.run()
     }
-    static func script(_ words: String) throws {
-        var problem: NSDictionary?
-        NSAppleScript(source: words)?.executeAndReturnError(&problem)
-        if let problem { throw Oops(problem[NSAppleScript.errorMessage] as? String ?? "That didn't work.") }
+    /// In a program of its own: the first time, macOS asks whether Perch may, and Perch must not freeze meanwhile.
+    @discardableResult
+    static func script(_ words: String) async throws -> String {
+        let process = Process(), out = Pipe(), wrong = Pipe()
+        (process.executableURL, process.arguments, process.standardOutput, process.standardError) = (URL(fileURLWithPath: "/usr/bin/osascript"), ["-e", words], out, wrong)
+        try process.run()
+        let limit = Task { try await Task.sleep(for: .seconds(15)); process.terminate() }
+        let (said, trouble) = await Task.detached { (out.fileHandleForReading.readDataToEndOfFile(), wrong.fileHandleForReading.readDataToEndOfFile()) }.value
+        limit.cancel()
+        process.waitUntilExit()
+        if process.terminationReason == .uncaughtSignal { throw Oops("Allow it on your Mac") }
+        guard process.terminationStatus == 0 else {
+            let words = String(decoding: trouble, as: UTF8.self)
+            throw Oops(words.contains("-1743") ? "Perch may not do that yet. It's in Settings, under Privacy & Security, Automation." : "That didn't work.")
+        }
+        return String(decoding: said, as: UTF8.self)
     }
 
     // MARK: Windows

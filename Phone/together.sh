@@ -25,6 +25,9 @@ ditto /Volumes/Perch/Perch.app /Applications/Perch.app
 for service in kTCCServiceAccessibility kTCCServicePostEvent kTCCServiceScreenCapture; do
   sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier) VALUES ('$service', 'studio.perch.mac', 0, 2, 3, 1, 'UNUSED');"
 done
+for app in com.apple.Safari com.google.Chrome; do
+  sqlite3 "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier) VALUES ('kTCCServiceAppleEvents', 'studio.perch.mac', 0, 2, 3, 1, 0, '$app');"
+done
 # The engine gets a stand-in for Claude Code, which uses the real tools.
 mkdir -p ~/.local/bin; cp Mac/stand-in.py ~/.local/bin/claude
 # The meeting place runs here too, instead of at Cloudflare.

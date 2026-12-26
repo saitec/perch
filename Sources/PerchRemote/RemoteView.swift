@@ -81,15 +81,17 @@ public struct PageFrame<Content: View>: View {
                 .foregroundStyle(Ink.words).padding(.leading, 22).padding(.trailing, 84).padding(.vertical, 4).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            if let card = link.state.cards.first {
-                CardView(card, size: 20) { reply in
-                    link.send(.reply(card: card.id, reply))
-                    link.state.cards.removeAll { $0.id == card.id }
+            // One question at a time, and nothing else. What you were typing waits behind it.
+            ZStack {
+                content.frame(maxWidth: .infinity, maxHeight: .infinity).opacity(link.state.cards.isEmpty ? 1 : 0).disabled(!link.state.cards.isEmpty)
+                if let card = link.state.cards.first {
+                    QuestionPage(card: card) { reply in
+                        link.send(.reply(card: card.id, reply))
+                        link.state.cards.removeAll { $0.id == card.id }
+                    }
+                    .id(card.id).transition(.opacity)
                 }
-                .padding(16).background(Ink.shade, in: .rect(cornerRadius: 28, style: .continuous)).padding(.horizontal, 14).padding(.bottom, 8).id(card.id)
-                .transition(.move(edge: .top).combined(with: .opacity))
             }
-            content.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .animation(.spring(response: 0.36, dampingFraction: 0.86), value: link.state.cards)
         .background { Light(mood, round: 54, at: at) }.background { Sky(isWarm: mood == .asking, isWorking: mood == .working, at: at) }.environment(\.isOnSky, true).foregroundStyle(Ink.words)
@@ -103,6 +105,30 @@ public struct PageFrame<Content: View>: View {
         case .away: "Can't reach it"
         default: "Looking for it"
         }
+    }
+}
+
+/// The Mac needs a yes. The whole command shows first, uncut: one hiding its end is how people get fooled.
+struct QuestionPage: View {
+    let card: Card, answer: (Reply) -> Void
+    var body: some View {
+        VStack(spacing: 22) {
+            Bloom(.asking).frame(maxWidth: 210, maxHeight: 210)
+            Text(card.headline).font(.fig(54)).tracking(-2.2).multilineTextAlignment(.center).minimumScaleFactor(0.5).lineLimit(3)
+            if !card.whole.isEmpty {
+                ScrollView { Text(card.whole).font(.system(size: 16, design: .monospaced)).foregroundStyle(Ink.deep).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(18) }
+                    .scrollBounceBehavior(.basedOnSize).fixedSize(horizontal: false, vertical: true).frame(maxHeight: 220).background(.white.opacity(0.92), in: .rect(cornerRadius: 24, style: .continuous))
+            }
+            HStack(spacing: 10) {
+                choice("No", .no)
+                if card.offersAlways { choice("Always", .always) }
+                choice("Yes", .yes, isMain: true)
+            }
+        }
+        .padding(.horizontal, 18).frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+    private func choice(_ name: String, _ reply: Reply, isMain: Bool = false) -> some View {
+        Button { answer(reply) } label: { Text(name).font(.fig(23)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(isMain ? Ink.deep : .white).frame(maxWidth: .infinity).frame(height: 68).background(isMain ? .white : Ink.shade, in: Capsule()).contentShape(Capsule()) }.buttonStyle(Petals())
     }
 }
 
@@ -167,8 +193,6 @@ public struct AskPage: View {
             }
             bar
         }
-        // One question at a time.
-        .opacity(link.state.cards.isEmpty ? 1 : 0).disabled(!link.state.cards.isEmpty)
     }
     private var bar: some View {
         VStack(spacing: 10) {

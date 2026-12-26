@@ -98,7 +98,7 @@ final class Traces {
 
     func tidy(_ what: Tidy) async throws {
         switch what {
-        case .windows: try close()
+        case .windows: try await close()
         case .files:
             let going = here
             guard !going.isEmpty else { return }
@@ -109,7 +109,7 @@ final class Traces {
             binned = []
         }
     }
-    private func close() throws {
+    private func close() async throws {
         let shown = Self.list(), mine = shown.filter { windows[$0.id] != nil }
         for (pid, all) in Dictionary(grouping: mine, by: \.pid) {
             // An app it started, with nothing in it but the job's windows, goes altogether.
@@ -117,10 +117,11 @@ final class Traces {
             guard Hands.isAllowed else { Hands.ask(); throw Oops("Perch needs Accessibility to close windows. It's in Settings, under Privacy & Security.") }
             for one in all { Self.press(one) }
         }
-        let tabs = links
-        links = []
-        for (app, all) in Dictionary(grouping: tabs, by: \.app) { try Tabs.close(all.map(\.address), in: app) }
         for one in mine { windows[one.id] = nil }
+        for (app, all) in Dictionary(grouping: links, by: \.app) {
+            try await Tabs.close(all.map(\.address), in: app)
+            links.removeAll { $0.app == app }
+        }
     }
     private static let number: (@convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError)? = dlsym(dlopen(nil, RTLD_LAZY), "_AXUIElementGetWindow").map { unsafeBitCast($0, to: (@convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError).self) }
     private static func press(_ window: Window) {
@@ -142,9 +143,9 @@ package enum Tabs {
     static let known: Set<String> = ["com.apple.Safari", "com.google.Chrome", "com.brave.Browser", "com.microsoft.edgemac", "com.vivaldi.Vivaldi"]
 
     /// Closes one tab for each address, and only if it still shows that page.
-    static func close(_ addresses: [String], in app: String) throws {
+    static func close(_ addresses: [String], in app: String) async throws {
         guard !NSRunningApplication.runningApplications(withBundleIdentifier: app).isEmpty else { return }
-        let list = try run("""
+        let list = try await Hands.script("""
         set out to ""
         set gap to ASCII character 9
         tell application id "\(app)"
@@ -167,7 +168,7 @@ package enum Tabs {
         var going: [(String, Int)] = []
         for address in addresses { if let at = open.lastIndex(where: { isSame(address, $0.2) }) { going.append((open[at].0, open[at].1)); open.remove(at: at) } }
         for (window, index) in going.sorted(by: { $0.1 > $1.1 }) {
-            _ = try run("""
+            try await Hands.script("""
             tell application id "\(app)"
               repeat with w in windows
                 if ((id of w) as text) is "\(window)" then close tab \(index) of w
@@ -188,12 +189,5 @@ package enum Tabs {
         guard shown.hasPrefix(asked), !asked.isEmpty else { return false }
         guard let next = shown.dropFirst(asked.count).first(where: { $0 != "/" }) else { return true }
         return "?&#".contains(next)
-    }
-    private static func run(_ words: String) throws -> String {
-        var problem: NSDictionary?
-        let answer = NSAppleScript(source: words)?.executeAndReturnError(&problem)
-        if problem?[NSAppleScript.errorNumber] as? Int == -1743 { throw Oops("Perch may not close tabs yet. It's in Settings, under Privacy & Security, Automation.") }
-        if let problem { throw Oops(problem[NSAppleScript.errorMessage] as? String ?? "The tab didn't close.") }
-        return answer?.stringValue ?? ""
     }
 }
