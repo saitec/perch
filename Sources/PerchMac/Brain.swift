@@ -170,10 +170,13 @@ let files = state == .done ? job.map { Self.made(since: $0.began, namedIn: answe
     /// The files in Perch's folder that are new and that the answer names.
     static func made(since: Date, namedIn answer: String) -> [String] {
         let all = FileManager.default.enumerator(at: Claude.folder, includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey], options: [.skipsHiddenFiles, .skipsPackageDescendants])
-        return (all?.prefix(2000) ?? []).compactMap { $0 as? URL }.filter { file in
-            let facts = try? file.resourceValues(forKeys: [.contentModificationDateKey, .isRegularFileKey])
-            return facts?.isRegularFile == true && facts?.contentModificationDate ?? .distantPast >= since && answer.contains(file.lastPathComponent)
-        }.prefix(4).map(\.path)
+        var found: [String] = [], seen = 0
+        while found.count < 4, seen < 2000, let file = all?.nextObject() as? URL {
+            seen += 1
+            guard answer.contains(file.lastPathComponent), let facts = try? file.resourceValues(forKeys: [.contentModificationDateKey, .isRegularFileKey]) else { continue }
+            if facts.isRegularFile == true, let changed = facts.contentModificationDate, changed >= since { found.append(file.path) }
+        }
+        return found
     }
     /// The Mac stays awake for as long as somebody is working. The screen may still go dark.
     private func rouse() {
