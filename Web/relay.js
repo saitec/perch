@@ -18,6 +18,9 @@ export default {
     const url = new URL(request.url), room = url.pathname.match(/^\/room\/([0-9a-f]{64})$/)?.[1]
     if (!room) return env.ASSETS.fetch(request)
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Only for Perch.', { status: 426 })
+    // Somebody who knocks all day is sent away before a room even wakes.
+    const knock = await env.KNOCKS?.limit({ key: request.headers.get('CF-Connecting-IP') ?? 'here' })
+    if (knock && !knock.success) return new Response('Too often.', { status: 429 })
     // A room's name is the fingerprint of a secret only its Mac has, so nobody else can sit in the Mac's chair.
     const secret = request.headers.get('Authorization')?.replace(/^Bearer /, '')
     if (secret && hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret))) !== room) return new Response('Not your room.', { status: 403 })

@@ -20,10 +20,11 @@ For whole jobs, install [Claude Code](https://claude.com/claude-code) and sign i
 
 ## Any phone or laptop
 
-1. Put up [your own web app](web-app.md). One button, free.
-2. In Perch: Settings, Phones, **Paste web address**.
-3. **Add a phone**, and scan the code with the camera. For a laptop, copy the link and open it there.
-4. Add the page to your Home Screen. It opens like an app.
+1. In Perch: Settings, Phones.
+2. **Add a phone**, and scan the code with the camera. For a laptop, copy the link and open it there.
+3. Add the page to your Home Screen. It opens like an app.
+
+It goes through a shared address that can't read a word. You can also [run your own](web-app.md).
 
 Your Mac shows who came in. Not you? Remove it there. That ends it at once.
 

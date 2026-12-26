@@ -18,7 +18,7 @@ It opens with a pretend Mac. Nothing in it can reach a real one.
 
 ## Your own Mac
 
-You need [your own web app](web-app.md) first, a new enough one: if you made it before the Charm came along, update it.
+Nothing to put up first. Do you run [your own web app](web-app.md)? Then it has to be a new enough one: if you made it before the Charm came along, update it.
 
 1. On the Mac: Settings, Phones, **Add a Charm**.
 2. Press the page symbol. Finder shows **Perch for Muse Charm.html**. It knows where your Mac waits, and holds no key.

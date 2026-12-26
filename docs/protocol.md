@@ -9,7 +9,7 @@ The Mac's side is [`Sealed.swift`](../Sources/PerchKit/Sealed.swift) and [`Phone
 The square on the Mac is a link:
 
 ```
-https://perch.you.workers.dev/#d=<device>&k=<key>&m=<name>&p=<port>&h=<addresses>&r=<room>
+https://perch.perch-link.workers.dev/#d=<device>&k=<key>&m=<name>&p=<port>&h=<addresses>&r=<room>
 ```
 
 - `d` is a fresh random name for this phone, `k` a fresh random 256-bit key.

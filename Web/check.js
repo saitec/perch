@@ -5,7 +5,7 @@
 
 import { spawn } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
-import { createServer } from 'node:http'
+import { createServer, request } from 'node:http'
 import { createRequire } from 'node:module'
 import { webcrypto as crypto } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -345,6 +345,12 @@ try {
   // The Charm's page may call its own Space, and that's port + 1.
   sure(calls.every(one => one.startsWith(site) || one.startsWith(`http://127.0.0.1:${port + 1}/`) || one.startsWith('blob:') || one.startsWith('data:')), 'It calls nobody else')
   sure(!errors.filter(one => !/WebSocket/.test(one)).length, `No errors on the page ${errors.filter(one => !/WebSocket/.test(one))[0] ?? ''}`)
+  // Last, because after this nobody here gets in for a while.
+  const answers = await Promise.all([...Array(260)].map(() => new Promise(done => {
+    const one = request(`${site}/room/${'0'.repeat(64)}`, { headers: { Connection: 'Upgrade', Upgrade: 'websocket', Authorization: 'Bearer nobody' } })
+    one.on('response', back => { back.resume(); done(back.statusCode) }); one.on('error', () => done(0)); one.end()
+  })))
+  sure(answers.includes(403) && answers.includes(429), 'Somebody who knocks all day is sent away')
   worked = true
   console.log('\nAll good.')
 } catch (error) { console.error(`\nBroken: ${error.message}`) } finally {

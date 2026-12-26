@@ -54,15 +54,11 @@ Open [`Perch.dmg`](https://github.com/saitec/perch/releases/latest/download/Perc
 
 ![The installer](docs/pictures/installer.png)
 
-**2. The web app, once**
-
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/saitec/perch/tree/main/Web)
-
-It lands on your own free Cloudflare account. Copy its address. In Perch: Settings, Phones, **Paste web address**. [More about it](docs/web-app.md)
-
-**3. Your phone, or any laptop**
+**2. Your phone, or any laptop**
 
 On the Mac, press **Add a phone** and scan the code. Done. Your Mac tells you who came in.
+
+They meet at `perch.perch-link.workers.dev`, which Perch's author runs. It passes sealed messages it can't read. Rather trust nobody? [Run your own](docs/web-app.md), free, with one button.
 
 <img src="docs/pictures/settings-code.png" width="300" alt="The code, on the Mac">
 
@@ -192,7 +188,7 @@ You need Apple's free Command Line Tools: `xcode-select --install`. macOS forget
 
 ## Questions
 
-<details><summary>What does it cost?</summary><br>Nothing. Perch is free and open source. Whole jobs use the Claude plan you already have, and the web app fits in Cloudflare's free plan.</details>
+<details><summary>What does it cost?</summary><br>Nothing. Perch is free and open source. Whole jobs use the Claude plan you already have, and the web app is there for you. Your own fits in Cloudflare's free plan.</details>
 
 <details><summary>Does it work without the web app?</summary><br>Yes. The iPhone app then works on your own network, and Perch calls nobody.</details>
 
