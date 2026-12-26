@@ -1,18 +1,19 @@
 # For agents
 
-Perch controls a Mac from its notch and from an iPhone. SwiftUI only: no web views, no dependencies.
+Perch controls a Mac from its notch, a browser or an iPhone. The apps are SwiftUI only: no web views, no dependencies. The web app is plain JavaScript: no framework, no build.
 
 ## Where things are
 
 | Folder | What |
 |---|---|
 | `Sources/PerchKit` | Shared, no UI. `Action` (everything Perch can do), `Sentence` (words to actions, no AI), `Wire` (messages), `Sealed` (encryption) |
-| `Sources/PerchUI` | The orb, ink, type, buttons, cards, the ear |
-| `Sources/PerchMac` | The Mac app. `Brain` is the middle, `Hands` acts, `Eyes` looks, `Phones` lets phones in, `Island` draws |
+| `Sources/PerchUI` | The bloom, ink, type, buttons, cards, the ear |
+| `Sources/PerchMac` | The Mac app. `Brain` is the middle, `Hands` acts, `Eyes` looks, `Traces` knows what a job left and tidies it, `Phones` lets phones in, `Relay` waits at the meeting place, `Island` draws |
 | `Sources/PerchRemote` | The phone app's pages and connection. Also builds on the Mac, so the checks can run it |
+| `Web` | `public` is the web app, `relay.js` the meeting place (a Cloudflare Worker), `check.js` tries both in a real browser |
 | `Phone` | A thin Xcode project around PerchRemote, and the fonts both apps use |
 | `Mac` | Info.plist, entitlements, icon, `installer.py` (the DMG window) |
-| `Mac/art` | How the bird and the nest are drawn: `icon.py`, `window.py`, then `finish.py` |
+| `Mac/art` | `bloom.py` draws the icons, the installer's window and the banner |
 
 ## Rules
 
@@ -21,20 +22,22 @@ Perch controls a Mac from its notch and from an iPhone. SwiftUI only: no web vie
 2. Anything that can't be undone sets `needsYes`.
 3. A yes is asked in a few words, and the whole command unfolds, uncut, as the pointer reaches for the answer (on the phone: a tap).
 4. A sentence is understood completely or not at all. Add a line to `perch-check` for each new one.
-5. Changing `Wire.swift` changes both apps. Old phones must still decode it, or say so in the release.
+5. Changing `Wire.swift` or `Sealed.swift` changes the iPhone app and `Web/public/line.js` too. Old ones must still understand it, or say so in the release.
 6. Never touch `~/.claude/settings.json` outside `Hooks.update`, and only when the person flips the switch.
-7. No secrets in logs. The phones' keys stay in `phones.json` (0600) and the phone's keychain.
-8. Ink on paper, from `Ink`. The island is always black. Pacifico only for the name or one big word, `Caps` for labels, the system font for the rest. The bird brings the colour.
+7. No secrets in logs. The keys stay in `phones.json` and `room` (0600), the phone's keychain and the browser's storage. The relay never sees one.
+8. White on a sky (`Sky`), the island is always black. Figtree for anything short, the system font for long reading. The bloom brings the colour, warm only when it asks. Its shape lives in `Bloom.swift`, `bloom.js` and `bloom.py`: change all three.
 9. Never more than four words to read at a time (`Turn.headline`, `Card.headline`, `String.words`). The rest waits behind a tap. A symbol or a picture beats a word.
 10. The island is for giving the Mac a task. No switches, no music, no sliders.
+11. Tidying touches only what the job itself opened or made. Files go to the Trash, never further. When in doubt, it isn't ours.
 
 ## Before you say it's done
 
 ```bash
 ./build.sh check
 ./build.sh pictures
+cd Web && npm run check
 ```
 
-Look at the pictures. The iPhone app only compiles with Xcode, so GitHub's `phone` job is the proof for it. The `together` job pairs it with the installed Mac app and checks what the Mac did (`Phone/together.sh`).
+Look at the pictures. The iPhone app only compiles with Xcode, so GitHub's `phone` job is the proof for it. The `together` job lets it and a real browser run the installed Mac app, and checks what the Mac did (`Phone/together.sh`).
 
 Good to know: with only the Command Line Tools, use the macOS 26 SDK (`build.sh` picks it), no `#Preview`, no `.metal` files.

@@ -19,9 +19,12 @@ The look was redrawn in SwiftUI. Sources/PerchMac/Reach.swift, the way clicks an
 keys reach a window that is not in front, is adapted from its Atticus.swift, which
 adapted it from Cua Driver, https://github.com/trycua/cua, MIT License.
 
-Fonts, both under the SIL Open Font License 1.1, texts in Phone/App/Fonts:
-Pacifico, Copyright 2018 The Pacifico Project Authors
-Space Grotesk, Copyright 2020 The Space Grotesk Project Authors
+The font is Figtree, Copyright 2022 The Figtree Project Authors, under the SIL
+Open Font License 1.1, text in Phone/App/Fonts.
+
+The bloom and the sky are drawn by code in this repository. They're inspired by
+the glass icon of OpenAI's Skydive, and contain nothing of it. Perch has nothing
+to do with OpenAI.
 
 The license of Atticus:
 

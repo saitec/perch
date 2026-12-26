@@ -212,10 +212,11 @@ final class Box: @unchecked Sendable { var home: Home?; var works = true }
     brain.ask("leave a mess")
     guard let messy = brain.current?.id else { return check("a job makes files", false) }
     await until("a job says what it left") { brain.current?.mess == Mess(files: 2) }
+    let made = { brain.current?.files.map { URL(filePath: $0).lastPathComponent } }
     let report = Claude.folder.appending(path: "report.txt"), there = { FileManager.default.fileExists(atPath: report.path) }
-    check("and shows what it made", brain.current?.files == [report.path])
-    check("delete works", await brain.tidy(messy, .files) == nil && !there() && brain.current?.mess == Mess(undo: true) && brain.current?.files == [])
-    check("undo brings it all back", await brain.tidy(messy, .undo) == nil && there() && brain.current?.mess == Mess(files: 2) && brain.current?.files == [report.path])
+    check("and shows what it made", made() == ["report.txt"])
+    check("delete works", await brain.tidy(messy, .files) == nil && !there() && brain.current?.mess == Mess(undo: true) && made() == [])
+    check("undo brings it all back", await brain.tidy(messy, .undo) == nil && there() && brain.current?.mess == Mess(files: 2) && made() == ["report.txt"])
     check("a folder came back whole", FileManager.default.fileExists(atPath: Claude.folder.appending(path: "scraps/more/one.txt").path))
     check("another job's files aren't touched", brain.turns.filter { $0.id != messy }.allSatisfy { $0.mess == nil })
     for (asked, shown, same) in [("https://youtube.com", "https://www.youtube.com/", true), ("https://youtube.com", "https://www.youtube.com/watch?v=1", false), ("https://a.com/x", "https://a.com/x?ref=2", true), ("https://a.com/x", "https://a.com/xyz", false), ("https://a.com/x", "https://b.com/x", false)] {

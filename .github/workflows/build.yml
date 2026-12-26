@@ -95,6 +95,23 @@ jobs:
         if: always()
         with: { name: together, path: together }
 
+  live:
+    # The web app, once CLOUDFLARE_API_TOKEN is in the repository's secrets.
+    needs: [web, together]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env: { CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}", WRANGLER_SEND_METRICS: "false" }
+    steps:
+      - uses: actions/checkout@v4
+      - if: env.CLOUDFLARE_API_TOKEN != ''
+        working-directory: Web
+        run: |
+          npm install
+          npx wrangler deploy | tee out.txt
+          site=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' out.txt | head -1)
+          for _ in $(seq 1 30); do curl -sf "$site" | grep -q app.js && echo "Live at $site" && exit 0; sleep 5; done
+          exit 1
+
   release:
     # Every push to main that passes becomes the newest download.
     if: github.event_name == 'push'
