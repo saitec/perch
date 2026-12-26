@@ -2,13 +2,17 @@
 
 <img src="docs/pictures/icon.png" width="180" align="right" alt="The bird">
 
-Hold **⌃⌥Space**, say it, let go. Your Mac does it.
+Hold **⌃⌥Space**, say it, let go. The notch glows, and your Mac finishes the job by itself.
 
-> "Chrome on the left, Slack on the right."
+> "Turn today's screenshots into one PDF."
+
+![The notch, glowing](docs/pictures/island-glow.png)
+
+Keep working. He works behind your windows, several jobs at once, and comes back with the result.
+
+![A result](docs/pictures/island-answer.png)
 
 Or say it from your iPhone.
-
-![The island, open](docs/pictures/island-home.png)
 
 | | | |
 |---|---|---|
@@ -35,14 +39,14 @@ Away from home, put [Tailscale](https://tailscale.com) on both.
 
 | | |
 |---|---|
+| **By himself, with your [Claude Code](https://claude.com/claude-code)** | Whole jobs: files, the web, any app. Results land in `~/Perch` |
+| **Asks first** | Before he sends, buys or deletes, or leaves the sandbox |
 | **Right away, no AI** | Apps, windows, volume, brightness, dark mode, music, timers, sums, lock, sleep, screenshots |
-| **With your [Claude Code](https://claude.com/claude-code)** | Everything bigger. He asks before he acts |
 | **From your phone** | Ask, controls, trackpad, your Mac's screen, yes or no |
 
 | | |
 |---|---|
-| ![Listening](docs/pictures/island-listening.png) | ![An answer](docs/pictures/island-answer.png) |
-| ![Working](docs/pictures/island-working.png) | ![Asking for a yes](docs/pictures/island-asking.png) |
+| ![Two jobs at once](docs/pictures/island-working.png) | ![Asking for a yes](docs/pictures/island-asking.png) |
 
 No account, no server, encrypted. An added phone is a key to your Mac, so keep it locked. [How it works](SECURITY.md)
 

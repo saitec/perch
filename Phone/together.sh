@@ -57,6 +57,10 @@ for browser in "Safari" "Google Chrome"; do
   prove "a job writes in $browser behind others" page "$browser"
   still || echo "  but $(front) came forward"
 done
+# The real one, not signed in here: its sandbox has to start, and it has to ask for the sign-in.
+npm install -g --silent @anthropic-ai/claude-code
+real() { echo '{"type":"user","message":{"role":"user","content":"hello"}}' | "$(npm prefix -g)/bin/claude" -p --input-format stream-json --output-format stream-json --verbose --setting-sources "" --settings '{"sandbox":{"enabled":true,"failIfUnavailable":true,"autoAllowBashIfSandboxed":true,"allowUnsandboxedCommands":true}}' --permission-mode acceptEdits --tools Bash > together/real.txt 2>&1 || true; grep -q '/login' together/real.txt; }
+prove "Claude Code accepts the sandbox and asks to sign in" real
 cp ~/Perch/*.jpg ~/Perch/stand-in.log together/ 2>/dev/null || true
 
 press() {

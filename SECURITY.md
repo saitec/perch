@@ -10,6 +10,13 @@
 - Each phone has its own key. Removing it on the Mac ends it at once.
 - The Mac keeps the keys in `~/Library/Application Support/Perch/phones.json`, readable by you alone. The iPhone keeps its own in the keychain, never in a backup.
 
+## What a job may do
+
+- Commands run in Claude Code's sandbox: they write only in `~/Perch`. Without a sandbox, no job starts. Anything outside it shows you the whole command first.
+- Jobs read files on your Mac, but not keys, passwords or `.env` files. `sudo` and shutting down are off.
+- A button that says send, buy, pay, delete or the like waits for your yes. So does Return in chat apps. This goes by the words on the button, so an unlabelled one can slip through.
+- Pages you named or a search found open freely. Any other address asks.
+
 ## What to keep in mind
 
 - An added phone can do what you can do at the Mac: type, click, see the screen. Lock your phone.
