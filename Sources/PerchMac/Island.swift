@@ -44,7 +44,9 @@ public final class Island {
     /// Goes up when the text field should take the keyboard.
     private(set) var focus = 0
     @ObservationIgnored var shape = CGRect.zero
-    @ObservationIgnored private var panel: Panel?, sky: NSPanel?, setting: Task<Void, Never>?
+    @ObservationIgnored private var panel: Panel?
+    @ObservationIgnored private var sky: NSPanel?
+    @ObservationIgnored private var setting: Task<Void, Never>?
     nonisolated static let light = "Perch light"
     @ObservationIgnored private var cooling: Task<Void, Never>?
     @ObservationIgnored private var leaving: Task<Void, Never>?
