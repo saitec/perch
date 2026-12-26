@@ -1,0 +1,213 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+//  Checks without XCTest, because that comes with Xcode and Perch doesn't
+//  need Xcode. `./build.sh check` runs them. None of them change this Mac.
+
+import AppKit
+import Foundation
+import PerchKit
+import PerchMac
+import PerchRemote
+
+nonisolated(unsafe) var good = 0, bad = 0
+func check(_ name: String, _ right: Bool) { if right { good += 1 } else { bad += 1; print("✗ \(name)") } }
+
+// MARK: Sentences
+
+let apps = ["safari": "Safari", "mail": "Mail", "chrome": "Google Chrome", "slack": "Slack", "spotify": "Spotify", "notes": "Notes"]
+func read(_ words: String) -> Instant? { Sentence.read(words, app: { apps[$0] }) }
+func does(_ words: String, _ actions: Action...) { check(words, read(words) == .act(actions)) }
+
+does("Open Safari", .open("Safari"))
+does("hey perch, can you open safari please?", .open("Safari"))
+does("open Safari and Mail", .open("Safari"), .open("Mail"))
+does("open youtube", .open("https://youtube.com"))
+does("open example.com", .open("https://example.com"))
+does("open my downloads folder", .open("~/Downloads"))
+does("Chrome on the left, Slack on the right", .place([Placement(app: "Google Chrome", spot: .left), Placement(app: "Slack", spot: .right)]))
+does("put Chrome on the left half and Slack on the right half", .place([Placement(app: "Google Chrome", spot: .left), Placement(app: "Slack", spot: .right)]))
+does("move this window to the top left", .place([Placement(app: nil, spot: .topLeft)]))
+does("put notes on my big screen", .place([Placement(app: "Notes", spot: .full, display: .big)]))
+does("dark mode and volume 30", .dark(true), .volume(.to(0.3)))
+does("set the volume to 45%", .volume(.to(0.45)))
+does("set brightness to half", .brightness(.to(0.5)))
+does("set a timer for 5 minutes", .timer(seconds: 300))
+does("timer for 1 hour and 30 minutes", .timer(seconds: 5400))
+does("empty the trash", .emptyTrash)
+does("quit slack", .quit("Slack"))
+does("google salt and pepper", .search("salt and pepper"))
+check("half understood is not understood", read("open safari and write a poem") == nil)
+check("an app that isn't there", read("open photoshop") == nil)
+check("volume 500 is nonsense", read("volume 500") == nil)
+check("reminders need Claude", read("remind me in 10 minutes to call mum") == nil)
+check("the time", read("what time is it?") == .ask(.time))
+check("emptying needs a yes", Action.emptyTrash.needsYes && !Action.lock.needsYes)
+
+// MARK: Sums
+
+for (sum, answer) in [("what's 16 times 5?", "80"), ("12 x 7", "84"), ("20% of 50", "10"), ("(2+3)*4", "20"), ("square root of 144", "12"), ("1,200 / 5", "240"), ("-2^2", "-4")] { check(sum, read(sum) == .answer(answer)) }
+for no in ["2026-12-26", "555-123-4567", "42", "1/0"] { check("\(no) isn't a sum", Sums.answer(no) == nil) }
+
+// MARK: The private line
+
+func fails(_ work: () throws -> Void) -> Bool { do { try work(); return false } catch { return true } }
+do {
+    let invite = Invite.fresh(mac: "Test Mac & co", port: 47872, hosts: ["192.168.1.4", "100.64.0.2"])
+    check("the link holds everything", Invite(link: invite.link) == invite)
+    check("a short key is no key", Invite(link: URL(string: "perch://pair?d=\(invite.device)&k=AAAA&m=x&p=1")!) == nil)
+    check("other links are ignored", Invite(link: URL(string: "https://pair?d=1")!) == nil)
+
+    let phone = Handshake.Phone(device: invite.device, key: invite.key)
+    let (answer, made) = try Handshake.answer(phone.hello, key: invite.key)
+    var mac = made, there = try phone.finish(answer)
+    let one = try there.seal(Data("hello".utf8)), two = try there.seal(Data("hello".utf8))
+    check("the same words never look the same", one != two)
+    check("it opens", try mac.open(one) == Data("hello".utf8))
+    check("not twice", fails { _ = try mac.open(one) })
+    check("the next one still opens", try mac.open(two) == Data("hello".utf8))
+    var changed = try there.seal(Data("lock".utf8))
+    changed[0] ^= 1
+    check("not when it was changed", fails { _ = try mac.open(changed) })
+    let back = try mac.seal(Data("hi".utf8))
+    check("not in the wrong direction", fails { var copy = mac; _ = try copy.open(back) })
+    check("and back", try there.open(back) == Data("hi".utf8))
+
+    let wrong = Invite.fresh(mac: "", port: 0, hosts: []).key
+    check("a wrong key is refused", fails { _ = try Handshake.answer(Handshake.Phone(device: invite.device, key: wrong).hello, key: invite.key) })
+    check("a false Mac is refused", fails {
+        let phone = Handshake.Phone(device: invite.device, key: invite.key), other = Handshake.Phone(device: invite.device, key: wrong)
+        let (answer, _) = try Handshake.answer(other.hello, key: wrong)
+        _ = try phone.finish(answer)
+    })
+
+    var framer = Framer(limit: 100)
+    let stream = Framer.frame(Data("one".utf8)) + Framer.frame(Data()) + Framer.frame(Data("two".utf8))
+    var got: [String] = []
+    for byte in stream { framer.add(Data([byte])); while let next = try framer.next() { got.append(String(decoding: next, as: UTF8.self)) } }
+    check("cut into messages, a byte at a time", got == ["one", "", "two"])
+    framer.add(Framer.frame(Data(count: 101)))
+    check("too big is refused", fails { _ = try framer.next() })
+} catch { check("the private line: \(error)", false) }
+
+// MARK: Claude Code's settings
+
+do {
+    let command = Hooks.command("/tmp/it's here/door")
+    let mine: [String: Any] = ["model": "opus", "hooks": ["Stop": [["hooks": [["type": "command", "command": "say done"]]]]]]
+    let on = Hooks.added(mine, command), twice = Hooks.added(on, command)
+    check("the hook is on", Hooks.isOn(on, command) && !Hooks.isOn(mine, command))
+    check("adding twice adds once", NSDictionary(dictionary: on).isEqual(to: twice))
+    check("taking it out leaves everything else", NSDictionary(dictionary: Hooks.removed(on)).isEqual(to: mine))
+    let folder = FileManager.default.temporaryDirectory.appending(path: "perch-check-\(UUID().uuidString)"), file = folder.appending(path: "settings.json")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    try JSONSerialization.data(withJSONObject: mine).write(to: file)
+    try Hooks.update(file) { Hooks.added($0, command) }
+    check("written to the file", Hooks.isOn(try Hooks.read(file), command))
+    check("with a copy beside it", FileManager.default.fileExists(atPath: file.path + ".before-perch"))
+    try Data("{ not json".utf8).write(to: file)
+    check("a broken file is left alone", try fails { try Hooks.update(file) { Hooks.added($0, command) } } && (try Data(contentsOf: file)) == Data("{ not json".utf8))
+    let answer = try JSONSerialization.jsonObject(with: Hooks.answer(.no, suggestions: nil)) as? [String: Any]
+    check("no means deny", ((answer?["hookSpecificOutput"] as? [String: Any])?["decision"] as? [String: Any])?["behavior"] as? String == "deny")
+} catch { check("the settings: \(error)", false) }
+
+// MARK: A real phone app and a real Mac app, over a real connection
+
+final class Box: @unchecked Sendable { var home: Home?; var works = true }
+
+@MainActor func until(_ name: String, _ seconds: Double = 6, _ done: () -> Bool) async {
+    let end = Date.now.addingTimeInterval(seconds)
+    while !done(), Date.now < end { try? await Task.sleep(for: .milliseconds(20)) }
+    check(name, done())
+}
+@MainActor func together() async {
+    let file = FileManager.default.temporaryDirectory.appending(path: "perch-check-\(UUID().uuidString)/phones.json")
+    defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+    let brain = Brain(), phones = Phones(brain: brain, file: file, door: 0)
+    phones.start()
+    check("nobody added, nothing listens", phones.port == 0)
+    phones.offer()
+    await until("the Mac listens") { phones.port != 0 && phones.invite?.port == phones.port }
+    guard var invite = phones.invite else { return check("a code to scan", false) }
+    invite.hosts = ["127.0.0.1"]
+
+    let box = Box(), vault = Vault(load: { box.home }, save: { box.home = $0; return box.works })
+    let link = Link(vault: vault, name: "Test phone")
+    link.pair(invite)
+    await until("the phone gets in") { link.status == .on }
+    check("the Mac knows it", phones.all.map(\.name) == ["Test phone"] && phones.online.count == 1)
+    check("the key from the picture is gone", box.home?.key != invite.key && phones.all.first?.key == box.home?.key && phones.invite == nil)
+    let rights = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.posixPermissions] as? Int
+    check("the keys are for the owner alone", rights == 0o600)
+
+    link.send(.ask("what's 16 times 5?"))
+    await until("a question gets its answer") { link.state.turns.last?.answer == "80" }
+    check("and the island shows it", brain.current?.fromPhone == true)
+    check("Shortcuts gets it too", await link.answer("what's 6 times 7?") == "42")
+
+    let asked = Task { await brain.wants("Run this command?", "rm -rf build", always: true) }
+    await until("a card reaches the phone") { link.state.cards.first?.detail == "rm -rf build" }
+    if let card = link.state.cards.first { link.send(.reply(card: card.id, .always)) }
+    check("and the answer reaches the Mac", await asked.value == .always)
+    await until("then the card is gone") { link.state.cards.isEmpty }
+
+    link.stop()
+    await until("the Mac sees it leave") { phones.online.isEmpty }
+    link.start()
+    await until("it comes back by itself") { link.status == .on }
+
+    let thief = Link(vault: Vault(load: { nil }, save: { _ in true }), name: "Thief")
+    thief.pair(invite)
+    await until("a used code opens nothing", 25) { thief.status == .refused }
+    check("and the thief isn't in", phones.all.count == 1 && thief.state.turns.isEmpty)
+    thief.stop()
+
+    // Junk on the door doesn't bother anybody.
+    let again = Phones(brain: brain, file: file, door: 0)
+    check("phones are remembered", again.all == phones.all)
+    if let id = phones.all.first?.id { phones.remove(id) }
+    await until("a removed phone is out") { link.status != .on }
+    check("and nothing listens any more", phones.online.isEmpty)
+    link.stop()
+}
+/// Jobs with a stand-in for Claude Code: many at once, corrected, stopped, and picked up after a fall.
+@MainActor func jobs() async {
+    Claude.standIn = FileManager.default.currentDirectoryPath + "/Mac/stand-in.py"
+    let brain = Brain()
+    brain.ask("please wait for me")
+    guard let first = brain.current?.id else { return check("a job starts", false) }
+    await until("a job gets going") { brain.current?.step == "Waiting" }
+    brain.ask("tidy my notes")
+    let second = brain.current?.id
+    await until("another one finishes beside it") { brain.turns.last?.answer == "Did it: tidy my notes" }
+    check("and the first goes on", brain.working.map(\.id) == [first] && brain.others.map(\.id) == [first])
+    check("a finished job is news", brain.landed == 1 && second.map { brain.unseen.contains($0) } == true)
+    brain.ask("make it blue", following: first)
+    await until("words said mid-job reach it") { brain.turns.first { $0.id == first }?.answer == "You said: make it blue" }
+    brain.ask("and now green please", following: first)
+    await until("a follow-up goes to the same worker") { brain.current?.answer == "Did it: and now green please" }
+    check("without a second one", !brain.isJob(first) && brain.turns.count == 3)
+    brain.ask("fall over once")
+    await until("a job cut off picks itself up") { brain.current?.answer == "Picked it up again." }
+    brain.ask("wait for me again")
+    await until("one more to stop") { brain.current?.step == "Waiting" }
+    brain.stop()
+    check("stop stops it", brain.current?.state == .stopped && !brain.isWorking)
+    brain.show(nil)
+    check("home lists the last jobs, and the one not seen yet", brain.others.count == 4)
+    let told = Turn(ask: "", answer: "**$47.20 in November**\n\nMost of it was the train.", state: .done), long = Turn(ask: "", answer: "Everything is where it was before you asked.", state: .done)
+    check("four words at most", told.headline == "$47.20 in November" && told.more == "Most of it was the train." && long.headline == "Done" && long.more == long.answer)
+    check("a long question hides behind a short one", Card(title: "Would you like me to send this now?", detail: "Hi", from: "Claude").headline == "Go ahead?")
+    for (name, input) in [("Bash", ["description": "Adding up every single one of the numbers"]), ("mcp__mac__look", ["app": "Visual Studio Code Insiders"]), ("mcp__mac__do", ["sentence": "put chrome left and slack right"])] { check("\(name) fits in four words", Claude.step(name, input).1.isBrief) }
+    for words in ["Send", "Send Message", "Buy now", "Place your order", "Delete…", "Pay $20", "Submit"] { check("“\(words)” needs a yes", Reach.isDanger(words)) }
+    for words in ["Sender", "Search", "Save", "Sign in", "Next", "Payments", "Orders"] { check("“\(words)” doesn't", !Reach.isDanger(words)) }
+    check("links are told apart", Claude.links(in: "See https://a.com/x?q=1, and <https://b.org/>.") == ["https://a.com/x?q=1", "https://b.org"])
+    brain.stopAll()
+}
+Task { @MainActor in
+    await together()
+    await jobs()
+    print(bad == 0 ? "✓ All \(good) checks passed" : "\(bad) of \(good + bad) checks failed")
+    exit(bad == 0 ? 0 : 1)
+}
+RunLoop.main.run()

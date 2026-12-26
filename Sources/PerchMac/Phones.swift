@@ -1,0 +1,266 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+//  Lets your phones in. There's no server in between: the phone talks to
+//  this Mac over your own network, or over Tailscale when you're away.
+//  With no phone added, nothing listens at all.
+
+import AppKit
+import Network
+import PerchKit
+
+package struct Phone: Codable, Identifiable, Equatable {
+    /// The device's own number, picked by this Mac.
+    package var id: String
+    package var name: String
+    package var key: Data
+    var seen: Date
+}
+
+@MainActor @Observable
+public final class Phones {
+    public static let shared = Phones(brain: .shared, file: URL.applicationSupportDirectory.appending(path: "Perch/phones.json"))
+
+    package private(set) var all: [Phone] = []
+    /// The code on screen right now. It works once, for ten minutes.
+    public private(set) var invite: Invite?
+    package private(set) var trouble: String?
+    public private(set) var online: Set<String> = []
+    @ObservationIgnored private let brain: Brain
+    @ObservationIgnored private let file: URL
+    @ObservationIgnored private let door: UInt16
+    @ObservationIgnored private var listener: NWListener?
+    @ObservationIgnored private var guests: [ObjectIdentifier: Guest] = [:]
+    @ObservationIgnored private var closing: Task<Void, Never>?
+    @ObservationIgnored private var pushing: Task<Void, Never>?
+    @ObservationIgnored public private(set) var port: UInt16 = 0
+
+    public init(brain: Brain, file: URL, door: UInt16 = Invite.port) {
+        (self.brain, self.file, self.door) = (brain, file, door)
+        all = (try? JSONDecoder().decode([Phone].self, from: Data(contentsOf: file))) ?? []
+    }
+    private func save() {
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        // Made for the owner alone from the start: it holds the phones' keys.
+        let fresh = file.appendingPathExtension("new")
+        guard let data = try? JSONEncoder().encode(all) else { return }
+        try? FileManager.default.removeItem(at: fresh)
+        guard FileManager.default.createFile(atPath: fresh.path, contents: data, attributes: [.posixPermissions: 0o600]) else { return }
+        rename(fresh.path, file.path)
+    }
+
+    var isWatched: Bool { !online.isEmpty }
+
+    public func start() { start(port: door) }
+    private func start(port wanted: UInt16) {
+        guard listener == nil, !all.isEmpty || invite != nil else { return }
+        let tcp = NWProtocolTCP.Options()
+        (tcp.noDelay, tcp.enableKeepalive, tcp.keepaliveIdle) = (true, true, 20)
+        let settings = NWParameters(tls: nil, tcp: tcp)
+        settings.allowLocalEndpointReuse = true
+        settings.includePeerToPeer = true
+        guard let line = (try? NWListener(using: settings, on: NWEndpoint.Port(rawValue: wanted) ?? .any)) ?? (try? NWListener(using: settings)) else { return trouble = "Phones can't connect right now." }
+        line.service = NWListener.Service(name: Host.current().localizedName ?? "Mac", type: Invite.service)
+        line.stateUpdateHandler = { [weak self] state in MainActor.assumeIsolated { self?.changed(state, wanted) } }
+        line.newConnectionHandler = { [weak self] line in MainActor.assumeIsolated { self?.greet(line) } }
+        line.start(queue: .main)
+        listener = line
+        pushing = Task { [weak self] in while !Task.isCancelled { self?.push(); try? await Task.sleep(for: .milliseconds(120)) } }
+    }
+    private func changed(_ state: NWListener.State, _ wanted: UInt16) {
+        switch state {
+        case .ready: (trouble, port) = (nil, listener?.port?.rawValue ?? wanted)
+        case .failed:
+            listener?.cancel()
+            listener = nil
+            // Something else has that door. Any other one works too, and the phone finds it by name.
+            if wanted != 0 { start(port: 0) } else { trouble = "Phones can't connect right now." }
+        default: break
+        }
+    }
+    public func stop() {
+        listener?.cancel()
+        pushing?.cancel()
+        (listener, pushing) = (nil, nil)
+        for guest in guests.values { guest.close() }
+    }
+
+    // MARK: Adding and removing
+
+    public func offer() {
+        closing?.cancel()
+        // Listen first, so the code can say which door.
+        invite = .fresh(mac: Host.current().localizedName ?? "Mac", port: port == 0 ? Invite.port : port, hosts: Self.addresses)
+        start()
+        closing = Task { [weak self] in
+            // The door may have ended up with another number.
+            for _ in 0..<20 where self?.port == 0 { try? await Task.sleep(for: .milliseconds(50)) }
+            if let self, port != 0 { invite?.port = port }
+            try? await Task.sleep(for: .seconds(600))
+            if !Task.isCancelled { self?.withdraw() }
+        }
+    }
+    public func withdraw() { closing?.cancel(); invite = nil; if all.isEmpty { stop() } }
+
+    public func remove(_ id: String) {
+        all.removeAll { $0.id == id }
+        save()
+        for guest in guests.values where guest.device == id { guest.close() }
+        if all.isEmpty, invite == nil { stop() }
+    }
+
+    /// Every way to reach this Mac: its name, home network, and Tailscale if it's there.
+    static var addresses: [String] {
+        var found: [String] = [], list: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&list) == 0 else { return [] }
+        defer { freeifaddrs(list) }
+        for entry in sequence(first: list, next: { $0?.pointee.ifa_next }) {
+            guard let one = entry?.pointee, let raw = one.ifa_addr, raw.pointee.sa_family == UInt8(AF_INET), one.ifa_flags & UInt32(IFF_LOOPBACK) == 0, one.ifa_flags & UInt32(IFF_UP) != 0 else { continue }
+            var name = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            guard getnameinfo(raw, socklen_t(raw.pointee.sa_len), &name, socklen_t(name.count), nil, 0, NI_NUMERICHOST) == 0 else { continue }
+            let address = String(cString: name)
+            if !address.hasPrefix("169.254."), !found.contains(address) { found.append(address) }
+        }
+        return Array(found.prefix(5))
+    }
+
+    // MARK: Guests
+
+    private func greet(_ line: NWConnection) {
+        // Strangers can't fill the room.
+        guard guests.values.filter({ $0.device == nil }).count < 12 else { return line.cancel() }
+        let guest = Guest(line, self)
+        guests[ObjectIdentifier(guest)] = guest
+        guest.start()
+    }
+    fileprivate func left(_ guest: Guest) {
+        guests[ObjectIdentifier(guest)] = nil
+        if let device = guest.device, !guests.values.contains(where: { $0.device == device }) { online.remove(device) }
+    }
+    fileprivate func key(for device: String) -> Data? { all.first { $0.id == device }?.key ?? (invite?.device == device ? invite?.key : nil) }
+
+    /// The line is sealed and the phone has said its name.
+    fileprivate func came(_ guest: Guest, _ name: String) {
+        guard let device = guest.device else { return }
+        let name = String(name.filter { !$0.isNewline }.prefix(40))
+        if let at = all.firstIndex(where: { $0.id == device }) { (all[at].name, all[at].seen) = (name, .now); save() } else if let invite, invite.device == device {
+            // The key in the picture could have been photographed, so it's swapped for one nobody saw.
+            let fresh = Invite.fresh(mac: "", port: 0, hosts: []).key
+            guest.pending = Phone(id: device, name: name, key: fresh, seen: .now)
+            guest.send(.welcome(key: fresh))
+            return
+        } else { return guest.close() }
+        enter(guest, name)
+    }
+    fileprivate func kept(_ guest: Guest) {
+        // Only the first phone to finish gets in with a code.
+        guard let phone = guest.pending, invite?.device == phone.id else { return guest.close() }
+        guest.pending = nil
+        all.append(phone)
+        save()
+        closing?.cancel()
+        invite = nil
+        enter(guest, phone.name)
+    }
+    private func enter(_ guest: Guest, _ name: String) {
+        guest.isIn = true
+        online.insert(guest.device ?? "")
+        brain.refresh()
+        guest.send(.state(brain.full))
+    }
+
+    fileprivate func hear(_ words: FromPhone, _ guest: Guest) {
+        switch words {
+        case .hello(let name): if !guest.isIn, guest.pending == nil { came(guest, name) }
+        case .kept: kept(guest)
+        case _ where !guest.isIn: guest.close()
+        case .ask(let text): brain.ask(String(text.prefix(4000)), fromPhone: true)
+        case .stop(let turn): brain.stop(turn)
+        case .fresh: brain.fresh()
+        case .act(let action): Task { if let problem = await brain.act(action) { guest.send(.trouble(problem)) } }
+        case .reply(let card, let reply): brain.reply(card, reply)
+        case .touch(let touch): attempt(guest) { try Hands.touch(touch) }
+        case .type(let text): attempt(guest) { try Hands.type(String(text.prefix(4000))) }
+        case .press(let key, let with): attempt(guest) { try Hands.press(key, with: with) }
+        case .watch(let width): guest.watch(width)
+        case .seen: guest.watcher?.seen()
+        }
+    }
+    private func attempt(_ guest: Guest, _ work: () throws -> Void) { do { try work() } catch { guest.send(.trouble(error.localizedDescription)) } }
+
+    /// Sends what changed, and only to those who are in.
+    private func push() {
+        guard isWatched else { return }
+        let state = brain.full
+        for guest in guests.values where guest.isIn && guest.last != state { guest.send(.state(state)) }
+    }
+}
+
+@MainActor
+private final class Guest {
+    private let line: NWConnection
+    private weak var home: Phones?
+    private var framer = Framer(limit: 2048), sealed: Line?
+    private(set) var device: String?
+    var isIn = false, pending: Phone?, last: MacState?, watcher: Watcher?
+    private var isClosed = false
+
+    init(_ line: NWConnection, _ home: Phones) { (self.line, self.home) = (line, home) }
+
+    func start() {
+        line.stateUpdateHandler = { [weak self] state in MainActor.assumeIsolated { switch state { case .failed, .cancelled: self?.close(); default: break } } }
+        line.start(queue: .main)
+        read()
+        // Six seconds to prove who you are.
+        Task { [weak self] in try? await Task.sleep(for: .seconds(6)); if let self, !isIn { close() } }
+    }
+    func close() {
+        guard !isClosed else { return }
+        isClosed = true
+        watcher?.stop()
+        // A finger that was holding something down has gone.
+        if isIn { Hands.hold(false) }
+        line.cancel()
+        home?.left(self)
+    }
+    private func read() {
+        line.receive(minimumIncompleteLength: 1, maximumLength: 64 << 10) { [weak self] data, _, isOver, error in
+            let isOver = isOver || error != nil
+            MainActor.assumeIsolated { self?.got(data, isOver) }
+        }
+    }
+    private func got(_ data: Data?, _ isOver: Bool) {
+        guard !isClosed else { return }
+        do { if let data { framer.add(data); while !isClosed, let next = try framer.next() { try take(next) } } } catch { return close() }
+        if isOver { close() } else { read() }
+    }
+    private func take(_ data: Data) throws {
+        if sealed == nil {
+            let hello = try JSONDecoder().decode(Hello.self, from: data)
+            guard let key = home?.key(for: hello.device) else { throw Trouble.refused }
+            let (answer, made) = try Handshake.answer(hello, key: key)
+            (sealed, device) = (made, hello.device)
+            framer.limit = 256 << 10
+            line.send(content: Framer.frame(try JSONEncoder().encode(answer)), completion: .idempotent)
+            return
+        }
+        // One message that doesn't open ends the line.
+        guard let clear = try sealed?.open(data), case .words(let body)? = Parcel(clear) else { throw Trouble.broken }
+        home?.hear(try JSONDecoder().decode(FromPhone.self, from: body), self)
+    }
+    func send(_ words: FromMac) {
+        if case .state(let state) = words { last = state }
+        if let body = try? JSONEncoder().encode(words) { send(.words(body)) }
+    }
+    private func send(_ parcel: Parcel) {
+        guard !isClosed, let data = try? sealed?.seal(parcel.data) else { return }
+        line.send(content: Framer.frame(data), completion: .contentProcessed { [weak self] error in if error != nil { MainActor.assumeIsolated { self?.close() } } })
+    }
+    func watch(_ width: Int?) {
+        watcher?.stop()
+        watcher = nil
+        guard let width else { return }
+        let new = Watcher(send: { [weak self] data in Task { @MainActor in self?.send(.screen(data)) } }, ended: { [weak self] words in Task { @MainActor in self?.send(.trouble(words)) } })
+        watcher = new
+        Task { do { try await new.start(width: width); if watcher !== new { new.stop() } } catch { send(.trouble(error.localizedDescription)) } }
+    }
+}

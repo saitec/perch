@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""python icon.py <picture> [size] [samples] [feathers 0..1]"""
+"""python icon.py <picture> [size] [samples] [feathers 0..1] [alone]   `alone` leaves the paper out."""
 import math, sys, os
 import bpy, numpy as np
 from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-out, size, samples, dense = (sys.argv[1:] + ["1024", "200", "1"][len(sys.argv) - 2:])[:4]
+out, size, samples, dense = (sys.argv[1:] + ["1024", "200", "1"][len(sys.argv) - 2:])[:4]; alone = "alone" in sys.argv
 bpy.ops.wm.read_factory_settings(use_empty=True)
 from bird import bird, hue, mesh, plain
 S = bpy.context.scene
@@ -30,6 +30,7 @@ w = bpy.data.worlds.new("w"); S.world = w; w.use_nodes = True; w.node_tree.nodes
 c = bpy.data.cameras.new("c"); c.lens = 85; o = bpy.data.objects.new("c", c); S.collection.objects.link(o); o.location = (0, -6.7, 0.5); o.rotation_euler = (Vector((0.02, 0, -0.02)) - o.location).to_track_quat("-Z", "Y").to_euler(); S.camera = o
 c.dof.use_dof = True; c.dof.focus_distance = 6.15; c.dof.aperture_fstop = 2.0
 S.objects["pill"].data.materials[0].node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.18
+if alone: paper.visible_camera = False; S.render.film_transparent = True
 S.render.engine = "CYCLES"; S.cycles.samples = int(samples); S.cycles.use_denoising = True; S.cycles.adaptive_threshold = 0.02
 S.cycles_curves.shape = "RIBBONS"
 S.view_settings.view_transform = "AgX"; S.view_settings.exposure = 0.22; S.view_settings.look = "AgX - Medium High Contrast"
