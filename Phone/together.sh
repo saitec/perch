@@ -53,7 +53,7 @@ open "$HOME"; sleep 2; place Finder 100 80 840 620; events 'set frontmost of pro
 sleep 2
 was=$(front)
 limit 60 "$perch" "please write in TextEdit: Dear Ada, the notch did this." > together/said.txt 2>&1 &
-sleep 0.7; screencapture -x together/mac-dispatch.png; sleep 3; screencapture -x together/mac-glow.png
+sleep 0.7; screencapture -x together/mac-dispatch.png; sleep 0.8; screencapture -x together/mac-glow.png
 prove "a job writes in a window behind others" letter
 screencapture -x together/mac-working.png
 echo "in front before: $was, now: $(front)"
@@ -66,14 +66,16 @@ wait; sleep 2.5; cat together/said.txt; screencapture -x together/mac-done.png
 echo '<title>empty</title><textarea style="position:fixed;inset:0;width:100%;height:100%;font-size:40px" oninput="document.title=this.value"></textarea>' > /tmp/page.html
 page() { limit 20 osascript -e "tell application \"System Events\" to tell process \"$1\" to get name of every window" | grep -q "Hello page"; }
 for browser in "Safari" "Google Chrome"; do
-  [[ "$browser" == Safari ]] && open -a Safari /tmp/page.html || open -na "Google Chrome" --args --no-first-run --no-default-browser-check /tmp/page.html
+  [[ "$browser" == Safari ]] && limit 20 open -a Safari /tmp/page.html || limit 20 open -na "Google Chrome" --args --no-first-run --no-default-browser-check /tmp/page.html
   sleep 8; events 'set frontmost of process "Finder" to true'; sleep 1
   limit 60 "$perch" "please write in $browser: Hello page" || true
   prove "a job writes in $browser behind others" page "$browser"
   still || echo "  but $(front) came forward"
+  screencapture -x "together/$browser.png"; events "tell process \"$browser\" to get name of every window"
+  cp ~/Perch/*.jpg ~/Perch/stand-in.log together/ 2>/dev/null
 done
 # The real one, not signed in here: its sandbox has to start, and it has to ask for the sign-in.
-npm install -g --silent @anthropic-ai/claude-code
+limit 180 npm install -g --silent @anthropic-ai/claude-code
 real() { echo '{"type":"user","message":{"role":"user","content":"hello"}}' | limit 90 "$(npm prefix -g)/bin/claude" -p --input-format stream-json --output-format stream-json --verbose --setting-sources "" --settings '{"sandbox":{"enabled":true,"failIfUnavailable":true,"autoAllowBashIfSandboxed":true,"allowUnsandboxedCommands":true}}' --permission-mode acceptEdits --tools Bash > together/real.txt 2>&1 || true; grep -q '/login' together/real.txt; }
 prove "Claude Code accepts the sandbox and asks to sign in" real
 cp ~/Perch/*.jpg ~/Perch/stand-in.log together/ 2>/dev/null || true

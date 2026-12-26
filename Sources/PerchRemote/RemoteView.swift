@@ -147,6 +147,8 @@ public struct AskPage: View {
             }
             bar
         }
+        // One question at a time.
+        .opacity(link.state.cards.isEmpty ? 1 : 0).disabled(!link.state.cards.isEmpty)
     }
     private var bar: some View {
         VStack(spacing: 10) {
@@ -241,12 +243,6 @@ public struct ControlsPage: View {
                     if state.volume >= 0 { Bar("Volume", symbol: state.muted ? "speaker.slash.fill" : "speaker.wave.3.fill", value: Binding { state.muted ? 0 : state.volume } set: { link.dial(.volume(.to($0))) }, tall: 54) }
                     if let bright = state.brightness { Bar("Brightness", symbol: "sun.max.fill", value: Binding { bright } set: { link.dial(.brightness(.to($0))) }, tall: 54) }
                 }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 18) {
-                    key("moon.fill", "Dark", on: state.dark, .dark(!state.dark))
-                    key("cup.and.saucer.fill", "Awake", on: state.awake, .awake(!state.awake))
-                    key("lock.fill", "Lock", .lock)
-                    key("camera.viewfinder", "Screenshot", .screenshot)
-                }
                 if let ends = state.timerEnds {
                     HStack { Image(systemName: "timer").foregroundStyle(Ink.soft); TimerText(ends: ends).font(.system(size: 22, weight: .semibold)); Spacer(); Button { link.act(.stopTimer) } label: { Label("Stop", systemImage: "stop.fill") }.buttonStyle(Dot(40)) }
                 }
@@ -254,10 +250,6 @@ public struct ControlsPage: View {
             .padding(18)
         }
         .disabled(link.status != .on).opacity(link.status == .on ? 1 : 0.5)
-        .sensoryFeedback(.selection, trigger: state.dark).sensoryFeedback(.selection, trigger: state.awake)
-    }
-    private func key(_ symbol: String, _ name: String, on: Bool = false, _ action: Action) -> some View {
-        Button { link.act(action) } label: { Label(name, systemImage: symbol) }.buttonStyle(Dot(62, on: on)).accessibilityAddTraits(on ? .isSelected : [])
     }
     private var music: some View {
         VStack(spacing: 18) {
