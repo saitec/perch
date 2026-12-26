@@ -200,6 +200,8 @@ public final class Island {
     @discardableResult
     public func look(across: Int = 0, down: Int = 0) -> Bool {
         guard isHome, draft.isEmpty else { return false }
+        // Whoever moves has seen them, so Return counts again.
+        offered = nil
         guard var next = spot else {
             guard across > 0 || down > 0 else { return false }
             spot = Browse(after: brain.asked)
@@ -269,7 +271,7 @@ public final class Island {
     }
     public func send() {
         // Nothing written? Then here's what you could say.
-        if draft.isEmpty, spot == nil { offered = .now; look(down: 1); return type() }
+        if draft.isEmpty, spot == nil { look(down: 1); offered = .now; return type() }
         // Return twice in a hurry isn't a yes to the first idea.
         if draft.isEmpty, let offered, Date.now.timeIntervalSince(offered) < 0.6 { return }
         let words = draft.isEmpty ? idea?.words ?? "" : draft
