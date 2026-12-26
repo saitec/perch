@@ -33,10 +33,10 @@ public struct IslandView: View {
             } else { resting.padding(.horizontal, flare).transition(.opacity) }
         }
         .foregroundStyle(Ink.words)
-        .clipShape(shape)
-        .background { if isOpen { Glow(shape, much: shine, isWarm: !brain.cards.isEmpty, isBusy: isBusy, along: island.spot?.along ?? 0, hasNotch: crown.hasNotch, at: at).transition(.opacity) } }
-        .background { shape.fill(.black).shadow(color: .black.opacity(isOpen ? 0.35 : 0), radius: 18, y: 8) }
+        .background(alignment: .bottom) { if dawn > 0 { Horizon(isWarm: !brain.cards.isEmpty, along: island.spot?.along ?? 0).frame(height: dawn).transition(.opacity) } }
+        .background(.black).clipShape(shape)
         .overlay { if !crown.hasNotch { shape.stroke(.white.opacity(0.13), lineWidth: 0.5) } }
+        .shadow(color: .black.opacity(isOpen ? 0.35 : 0), radius: 18, y: 8)
         .contentShape(shape)
         .onTapGesture { if !isOpen { island.write() } }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("island")) } action: { island.shape = $0 }
@@ -49,10 +49,12 @@ public struct IslandView: View {
         .ignoresSafeArea()
     }
 
-    /// Something goes on that you'd want to see: it works, it listens, or it asks.
-    private var isBusy: Bool { !brain.cards.isEmpty || island.isHearing || !island.isHome && brain.current?.state == .working }
-    /// How bright the edge is: soft while you type, full when something goes on.
-    private var shine: Double { isBusy ? 1 : island.spot != nil ? 0.9 : 0.7 }
+    /// How high the sky comes up from the bottom: an edge while it works or asks, and more under the ideas.
+    private var dawn: CGFloat {
+        guard island.isOpen else { return 0 }
+        if !brain.cards.isEmpty || island.isHearing { return 21 }
+        return island.isHome ? island.spot == nil ? 0 : 104 : brain.current?.state == .working ? 21 : 0
+    }
 
     // MARK: Closed
 
