@@ -211,3 +211,5 @@ You need Apple's free Command Line Tools: `xcode-select --install`. macOS forget
 A small fork of [Openbar](https://github.com/wrr-studio/Openbar) that talks like [Atticus](https://github.com/saarthurr/atticus-mac), and reaches windows the way [Cua Driver](https://github.com/trycua/cua) does. The font is [Figtree](https://github.com/erikdkennedy/figtree). [Everyone's credits](NOTICE).
 
 GPL-3.0-or-later. Use it, change it, share it, and keep it open.
+
+**Guides:** [Whose work we use](THIRD-PARTY.md)
