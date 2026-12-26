@@ -33,6 +33,6 @@ Perch controls a Mac from its notch and from an iPhone. SwiftUI only: no web vie
 ./build.sh pictures
 ```
 
-Look at the pictures. The iPhone app only compiles with Xcode, so GitHub's `phone` job is the proof for it.
+Look at the pictures. The iPhone app only compiles with Xcode, so GitHub's `phone` job is the proof for it. The `together` job pairs it with the installed Mac app and checks what the Mac did (`Phone/together.sh`).
 
 Good to know: with only the Command Line Tools, use the macOS 26 SDK (`build.sh` picks it), no `#Preview`, no `.metal` files.

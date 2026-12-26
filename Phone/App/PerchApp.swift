@@ -21,8 +21,12 @@ private extension PerchRemote.Link {
     @MainActor static var fromLaunch: PerchRemote.Link {
         #if DEBUG
             if UserDefaults.standard.bool(forKey: "demo") { return PerchRemote.Link(showing: .demo) }
+            let link = PerchRemote.Link(vault: .keychain, name: UIDevice.current.name)
+            link.rehearse()
+            return link
+        #else
+            return PerchRemote.Link(vault: .keychain, name: UIDevice.current.name)
         #endif
-        return PerchRemote.Link(vault: .keychain, name: UIDevice.current.name)
     }
 }
 
@@ -42,6 +46,19 @@ struct Shortcuts: AppShortcutsProvider {
 }
 
 #if DEBUG
+    private extension PerchRemote.Link {
+        /// A simulator has no camera and no fingers, so Phone/together.sh hands it the code and the words.
+        @MainActor func rehearse() {
+            let given = UserDefaults.standard
+            if let code = given.string(forKey: "pair"), let url = URL(string: code), let invite = Invite(link: url) { pair(invite) }
+            guard given.string(forKey: "say") != nil || given.string(forKey: "type") != nil else { return }
+            Task {
+                for _ in 0..<300 where status != .on { try? await Task.sleep(for: .milliseconds(100)) }
+                if let words = given.string(forKey: "say") { send(.ask(words)) }
+                if let words = given.string(forKey: "type") { send(.type(words)) }
+            }
+        }
+    }
     private extension MacState {
         static var demo: MacState {
             var state = MacState()

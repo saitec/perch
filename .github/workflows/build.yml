@@ -68,17 +68,29 @@ jobs:
         if: always()
         with: { name: Perch-iPhone, path: "Perch-iPhone.ipa\nshots" }
 
+  together:
+    # The real iPhone app runs the real Mac app.
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./build.sh dmg
+      - run: ./Phone/together.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: together, path: together }
+
   release:
     # Every push to main that passes becomes the newest download.
     if: github.event_name == 'push'
-    needs: [mac, phone]
+    needs: [mac, phone, together]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { merge-multiple: true }
+        with: { pattern: "Perch-*", merge-multiple: true }
       - run: gh release create "v1.0.${{ github.run_number }}" Perch.dmg Perch-iPhone.ipa --target "$GITHUB_SHA" --title "Perch 1.0.${{ github.run_number }}" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

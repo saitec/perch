@@ -1,0 +1,79 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+#  Installs Perch from the DMG, pairs the iPhone app in a simulator with it,
+#  then lets the phone run the Mac and looks at what the Mac did.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+# It gives itself permissions and moves windows about, so only on a throwaway Mac.
+[[ "${GITHUB_ACTIONS:-}" == true ]] || { echo "Only for GitHub's Macs."; exit 1; }
+mkdir -p together
+failed=0
+prove() { local what=$1; shift; for _ in $(seq 1 20); do if "$@" >/dev/null 2>&1; then echo "✓ $what"; return; fi; sleep 1; done; echo "✗ $what"; failed=1; }
+
+xcodebuild -project Phone/Perch.xcodeproj -scheme Perch -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim CODE_SIGN_IDENTITY=- -quiet build
+id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-26") or contains("iOS-27")) | .value[] | select(.name | test("^iPhone [0-9]+ Pro$"))] | last | .udid')
+xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b >/dev/null
+xcrun simctl install "$id" build/sim/Build/Products/Debug-iphonesimulator/Perch.app
+phone() { xcrun simctl launch --terminate-running-process "$id" studio.perch.phone "$@" >/dev/null; }
+
+hdiutil attach build/Perch.dmg -nobrowse -quiet
+ditto /Volumes/Perch/Perch.app /Applications/Perch.app
+# What a person does by pressing Allow.
+for service in kTCCServiceAccessibility kTCCServicePostEvent kTCCServiceScreenCapture; do
+  sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier) VALUES ('$service', 'studio.perch.mac', 0, 2, 3, 1, 'UNUSED');"
+done
+open /Applications/Perch.app
+sleep 6
+perch=/Applications/Perch.app/Contents/Helpers/perch
+sum() { [[ "$("$perch" "7 x 6")" == *42* ]]; }
+prove "Perch runs and does sums" sum
+
+press() {
+  osascript - "$1" <<'APPLE'
+on run given
+  set wanted to item 1 of given
+  tell application "System Events" to tell process "Perch"
+    repeat with thing in (entire contents of window 1)
+      try
+        if (name of thing is wanted or description of thing is wanted or title of thing is wanted) and (role of thing is in {"AXButton", "AXRadioButton"}) then
+          click thing
+          return "pressed " & wanted
+        end if
+      end try
+    end repeat
+    error "no " & wanted
+  end tell
+end run
+APPLE
+}
+press Phones || true; sleep 1; press "Add a phone"; sleep 2; press "Copy link"; sleep 1
+code=$(pbpaste); printf '' | pbcopy
+[[ "$code" == perch://pair* ]] || { echo "✗ a code to scan"; screencapture -x together/mac.png; exit 1; }
+
+phone -pair "$code"
+phones="$HOME/Library/Application Support/Perch/phones.json"
+prove "the phone is let in" grep -q iPhone "$phones"
+sleep 3; screencapture -x together/mac-paired.png; xcrun simctl io "$id" screenshot together/phone-paired.png
+
+# Every launch from here comes back with the key from the phone's own keychain.
+phone -say "open textedit"
+prove "the phone opens an app" pgrep -x TextEdit
+osascript -e 'tell application "TextEdit" to activate' -e 'tell application "TextEdit" to make new document'; sleep 2
+window() { osascript -e 'tell application "System Events" to tell process "TextEdit" to get {position, size} of window 1'; }
+echo "window before: $(window)"
+phone -say "textedit on the right"
+right() { [[ "$(window | cut -d, -f1)" -ge 400 && "$(window | cut -d, -f3 | tr -d ' ')" -le 1100 ]]; }
+prove "the phone moves a window" right
+echo "window after: $(window)"
+osascript -e 'tell application "TextEdit" to activate'; sleep 1
+phone -type "Hello from the phone"
+typed() { [[ "$(osascript -e 'tell application "TextEdit" to get text of document 1')" == *"Hello from the phone"* ]]; }
+prove "the phone types" typed
+phone -say "dark mode"
+dark() { [[ "$(defaults read -g AppleInterfaceStyle)" == Dark ]]; }
+prove "the phone turns the Mac dark" dark
+phone -page screen; sleep 8
+xcrun simctl io "$id" screenshot together/phone-screen.png; screencapture -x together/mac.png
+phone -page ask; sleep 5; xcrun simctl io "$id" screenshot together/phone-ask.png
+exit $failed
