@@ -5,10 +5,11 @@
 //  Both already share a key from the code the phone scanned. Each side makes
 //  a throwaway key pair for this one connection, proves it knows the shared
 //  key, and both work out the same two session keys: one per direction. Every
-//  message is then sealed with ChaChaPoly and a number that only goes up, so
+//  message is then sealed with AES-GCM and a number that only goes up, so
 //  nothing can be read, changed, replayed or put in another order. Because
 //  the throwaway keys are thrown away, a key stolen later opens nothing that
-//  was recorded earlier. All of it is Apple's CryptoKit.
+//  was recorded earlier. Here it's Apple's CryptoKit. Web/public/line.js does
+//  the same with the browser's own.
 
 import CryptoKit
 import Foundation
@@ -22,7 +23,7 @@ public struct Hello: Codable, Sendable {
 }
 
 public enum Handshake {
-    static let phoneSide = Data("perch 1 phone".utf8), macSide = Data("perch 1 mac".utf8)
+    static let phoneSide = Data("perch 2 phone".utf8), macSide = Data("perch 2 mac".utf8)
 
     static func proof(_ shared: SymmetricKey, _ parts: [Data]) -> Data {
         var hash = HMAC<SHA256>(key: shared)
@@ -74,18 +75,18 @@ public struct Line: Sendable {
     var sent: UInt64 = 0, received: UInt64 = 0
     init(send: SymmetricKey, receive: SymmetricKey) { (sendKey, receiveKey) = (send, receive) }
 
-    private static func nonce(_ count: UInt64) throws -> ChaChaPoly.Nonce {
-        try ChaChaPoly.Nonce(data: Data(count: 4) + withUnsafeBytes(of: count.bigEndian) { Data($0) })
+    private static func nonce(_ count: UInt64) throws -> AES.GCM.Nonce {
+        try AES.GCM.Nonce(data: Data(count: 4) + withUnsafeBytes(of: count.bigEndian) { Data($0) })
     }
     public mutating func seal(_ data: Data) throws -> Data {
-        let box = try ChaChaPoly.seal(data, using: sendKey, nonce: Self.nonce(sent))
+        let box = try AES.GCM.seal(data, using: sendKey, nonce: Self.nonce(sent))
         sent += 1
         return Data(box.ciphertext + box.tag)
     }
     public mutating func open(_ data: Data) throws -> Data {
         guard data.count >= 16 else { throw Trouble.broken }
-        let box = try ChaChaPoly.SealedBox(nonce: Self.nonce(received), ciphertext: data.dropLast(16), tag: data.suffix(16))
-        guard let clear = try? ChaChaPoly.open(box, using: receiveKey) else { throw Trouble.broken }
+        let box = try AES.GCM.SealedBox(nonce: Self.nonce(received), ciphertext: data.dropLast(16), tag: data.suffix(16))
+        guard let clear = try? AES.GCM.open(box, using: receiveKey) else { throw Trouble.broken }
         received += 1
         return clear
     }
@@ -114,27 +115,39 @@ public struct Framer: Sendable {
 /// What the square code on the Mac holds.
 public struct Invite: Codable, Equatable, Sendable {
     public var device: String, key: Data, mac: String, port: UInt16, hosts: [String]
+    /// The web app's address, and this Mac's room there. Without them it's this network only.
+    public var site: String?, room: String?
     public static let service = "_perch._tcp", port: UInt16 = 47872
 
-    public init(device: String, key: Data, mac: String, port: UInt16, hosts: [String]) {
-        (self.device, self.key, self.mac, self.port, self.hosts) = (device, key, mac, port, hosts)
+    public init(device: String, key: Data, mac: String, port: UInt16, hosts: [String], site: String? = nil, room: String? = nil) {
+        (self.device, self.key, self.mac, self.port, self.hosts, self.site, self.room) = (device, key, mac, port, hosts, site, room)
     }
-    public static func fresh(mac: String, port: UInt16, hosts: [String]) -> Invite {
-        Invite(device: UUID().uuidString, key: SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }, mac: mac, port: port, hosts: hosts)
+    public static func fresh(mac: String, port: UInt16, hosts: [String], site: String? = nil, room: String? = nil) -> Invite {
+        Invite(device: UUID().uuidString, key: SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }, mac: mac, port: port, hosts: hosts, site: site, room: room)
     }
 
+    /// With a site, any camera opens the web app and the iPhone app reads the same code.
+    /// The key stands behind the #, which browsers never send anywhere.
     public var link: URL {
         var parts = URLComponents()
-        (parts.scheme, parts.host) = ("perch", "pair")
-        parts.queryItems = [.init(name: "d", value: device), .init(name: "k", value: key.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")),
+        parts.queryItems = [.init(name: "d", value: device), .init(name: "k", value: key.base64EncodedString().replacing("+", with: "-").replacing("/", with: "_")),
                             .init(name: "m", value: mac), .init(name: "p", value: "\(port)"), .init(name: "h", value: hosts.joined(separator: ","))]
-        return parts.url!
+        if let room { parts.queryItems?.append(.init(name: "r", value: room)) }
+        // A plus would come out as a space in a browser.
+        let facts = (parts.percentEncodedQuery ?? "").replacing("+", with: "%2B")
+        return URL(string: site.map { "\($0)/#\(facts)" } ?? "perch://pair?\(facts)")!
     }
     public init?(link: URL) {
-        guard link.scheme == "perch", link.host() == "pair", let items = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems else { return nil }
-        let value = { (name: String) in items.first { $0.name == name }?.value }
+        let isOurs = link.scheme == "perch" && link.host() == "pair", isWeb = ["https", "http"].contains(link.scheme)
+        guard isOurs || isWeb, let facts = isOurs ? link.query(percentEncoded: true) : link.fragment(percentEncoded: true) else { return nil }
+        var parts = URLComponents()
+        parts.percentEncodedQuery = facts
+        let value = { (name: String) in parts.queryItems?.first { $0.name == name }?.value }
         guard let device = value("d"), UUID(uuidString: device) != nil, let mac = value("m"), let port = value("p").flatMap(UInt16.init),
-              let key = value("k").flatMap({ Data(base64Encoded: $0.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")) }), key.count == 32 else { return nil }
-        self.init(device: device, key: key, mac: mac, port: port, hosts: (value("h") ?? "").split(separator: ",").map(String.init))
+              let key = value("k").flatMap({ Data(base64Encoded: $0.replacing("-", with: "+").replacing("_", with: "/")) }), key.count == 32 else { return nil }
+        let room = value("r").flatMap { $0.count == 64 && $0.allSatisfy(\.isHexDigit) ? $0 : nil }
+        var site: String?
+        if isWeb, room != nil, let host = link.host() { site = "\(link.scheme!)://\(host)\(link.port.map { ":\($0)" } ?? "")" }
+        self.init(device: device, key: key, mac: mac, port: port, hosts: (value("h") ?? "").split(separator: ",").map(String.init), site: site, room: site == nil ? nil : room)
     }
 }

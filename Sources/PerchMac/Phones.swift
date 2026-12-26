@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-//  Lets your phones in. There's no server in between: the phone talks to
-//  this Mac over your own network, or over Tailscale when you're away.
-//  With no phone added, nothing listens at all.
+//  Lets your phones and browsers in: straight over your own network, or
+//  through the meeting place when a site is set (Relay). With nobody added,
+//  nothing listens and nothing calls out.
 
 import AppKit
 import Network
@@ -28,21 +28,38 @@ public final class Phones {
     @ObservationIgnored private let brain: Brain
     @ObservationIgnored private let file: URL
     @ObservationIgnored private let door: UInt16
+    @ObservationIgnored private let relay: Relay?
     @ObservationIgnored private var listener: NWListener?
     @ObservationIgnored private var guests: [ObjectIdentifier: Guest] = [:]
     @ObservationIgnored private var closing: Task<Void, Never>?
     @ObservationIgnored private var pushing: Task<Void, Never>?
     @ObservationIgnored public private(set) var port: UInt16 = 0
 
-    public init(brain: Brain, file: URL, door: UInt16 = Invite.port) {
-        (self.brain, self.file, self.door) = (brain, file, door)
-        all = (try? JSONDecoder().decode([Phone].self, from: Data(contentsOf: file))) ?? []
+    /// The web app's address: this build's, or your own with `defaults write studio.perch.mac web https://…`.
+    public static var site: String? {
+        let site = (UserDefaults.standard.string(forKey: "web") ?? Bundle.main.object(forInfoDictionaryKey: "PerchWeb") as? String ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
+        return site.hasPrefix("http") ? site : nil
     }
-    private func save() {
+
+    public init(brain: Brain, file: URL, door: UInt16 = Invite.port, site: String? = Phones.site) {
+        (self.brain, self.file, self.door) = (brain, file, door)
+        relay = site.map { Relay(site: $0, secret: Self.secret(beside: file)) }
+        all = (try? JSONDecoder().decode([Phone].self, from: Data(contentsOf: file))) ?? []
+        relay?.met = { [weak self] in self?.greet($0) }
+    }
+    /// What this Mac's room is made from. It stays the same, so everybody finds it again.
+    private static func secret(beside file: URL) -> String {
+        let place = file.deletingLastPathComponent().appending(path: "room")
+        if let old = try? String(contentsOf: place, encoding: .utf8), !old.isEmpty { return old }
+        let new = Invite.fresh(mac: "", port: 0, hosts: []).key.base64EncodedString()
+        keep(Data(new.utf8), place)
+        return new
+    }
+    private func save() { if let data = try? JSONEncoder().encode(all) { Self.keep(data, file) } }
+    /// Made for the owner alone from the start: these hold keys.
+    private static func keep(_ data: Data, _ file: URL) {
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        // Made for the owner alone from the start: it holds the phones' keys.
         let fresh = file.appendingPathExtension("new")
-        guard let data = try? JSONEncoder().encode(all) else { return }
         try? FileManager.default.removeItem(at: fresh)
         guard FileManager.default.createFile(atPath: fresh.path, contents: data, attributes: [.posixPermissions: 0o600]) else { return }
         rename(fresh.path, file.path)
@@ -52,7 +69,10 @@ public final class Phones {
 
     public func start() { start(port: door) }
     private func start(port wanted: UInt16) {
-        guard listener == nil, !all.isEmpty || invite != nil else { return }
+        guard !all.isEmpty || invite != nil else { return }
+        relay?.start()
+        if pushing == nil { pushing = Task { [weak self] in while !Task.isCancelled { self?.push(); try? await Task.sleep(for: .milliseconds(120)) } } }
+        guard listener == nil else { return }
         let tcp = NWProtocolTCP.Options()
         (tcp.noDelay, tcp.enableKeepalive, tcp.keepaliveIdle) = (true, true, 20)
         let settings = NWParameters(tls: nil, tcp: tcp)
@@ -61,10 +81,9 @@ public final class Phones {
         guard let line = (try? NWListener(using: settings, on: NWEndpoint.Port(rawValue: wanted) ?? .any)) ?? (try? NWListener(using: settings)) else { return trouble = "Phones can't connect right now." }
         line.service = NWListener.Service(name: Host.current().localizedName ?? "Mac", type: Invite.service)
         line.stateUpdateHandler = { [weak self] state in MainActor.assumeIsolated { self?.changed(state, wanted) } }
-        line.newConnectionHandler = { [weak self] line in MainActor.assumeIsolated { self?.greet(line) } }
+        line.newConnectionHandler = { [weak self] line in MainActor.assumeIsolated { self?.greet(Cable(line)) } }
         line.start(queue: .main)
         listener = line
-        pushing = Task { [weak self] in while !Task.isCancelled { self?.push(); try? await Task.sleep(for: .milliseconds(120)) } }
     }
     private func changed(_ state: NWListener.State, _ wanted: UInt16) {
         switch state {
@@ -79,6 +98,7 @@ public final class Phones {
     }
     public func stop() {
         listener?.cancel()
+        relay?.stop()
         pushing?.cancel()
         (listener, pushing) = (nil, nil)
         for guest in guests.values { guest.close() }
@@ -89,7 +109,7 @@ public final class Phones {
     public func offer() {
         closing?.cancel()
         // Listen first, so the code can say which door.
-        invite = .fresh(mac: Host.current().localizedName ?? "Mac", port: port == 0 ? Invite.port : port, hosts: Self.addresses)
+        invite = .fresh(mac: Host.current().localizedName ?? "Mac", port: port == 0 ? Invite.port : port, hosts: Self.addresses, site: relay?.site, room: relay?.name)
         start()
         closing = Task { [weak self] in
             // The door may have ended up with another number.
@@ -125,9 +145,9 @@ public final class Phones {
 
     // MARK: Guests
 
-    private func greet(_ line: NWConnection) {
+    private func greet(_ line: any Pipe) {
         // Strangers can't fill the room.
-        guard guests.values.filter({ $0.device == nil }).count < 12 else { return line.cancel() }
+        guard guests.values.filter({ $0.device == nil }).count < 12 else { return line.close() }
         let guest = Guest(line, self)
         guests[ObjectIdentifier(guest)] = guest
         guest.start()
@@ -176,6 +196,7 @@ public final class Phones {
         case .ask(let text): brain.ask(String(text.prefix(4000)), fromPhone: true)
         case .stop(let turn): brain.stop(turn)
         case .fresh: brain.fresh()
+        case .tidy(let turn, let what): Task { if let problem = await brain.tidy(turn, what) { guest.send(.trouble(problem)) } }
         case .act(let action): Task { if let problem = await brain.act(action) { guest.send(.trouble(problem)) } }
         case .reply(let card, let reply): brain.reply(card, reply)
         case .touch(let touch): attempt(guest) { try Hands.touch(touch) }
@@ -197,19 +218,19 @@ public final class Phones {
 
 @MainActor
 private final class Guest {
-    private let line: NWConnection
+    private let line: any Pipe
     private weak var home: Phones?
     private var framer = Framer(limit: 2048), sealed: Line?
     private(set) var device: String?
     var isIn = false, pending: Phone?, last: MacState?, watcher: Watcher?
     private var isClosed = false
 
-    init(_ line: NWConnection, _ home: Phones) { (self.line, self.home) = (line, home) }
+    init(_ line: any Pipe, _ home: Phones) { (self.line, self.home) = (line, home) }
 
     func start() {
-        line.stateUpdateHandler = { [weak self] state in MainActor.assumeIsolated { switch state { case .failed, .cancelled: self?.close(); default: break } } }
-        line.start(queue: .main)
-        read()
+        line.got = { [weak self] in self?.got($0) }
+        line.over = { [weak self] _ in self?.close() }
+        line.start()
         // Six seconds to prove who you are.
         Task { [weak self] in try? await Task.sleep(for: .seconds(6)); if let self, !isIn { close() } }
     }
@@ -219,19 +240,11 @@ private final class Guest {
         watcher?.stop()
         // A finger that was holding something down has gone.
         if isIn { Hands.hold(false) }
-        line.cancel()
+        line.close()
         home?.left(self)
     }
-    private func read() {
-        line.receive(minimumIncompleteLength: 1, maximumLength: 64 << 10) { [weak self] data, _, isOver, error in
-            let isOver = isOver || error != nil
-            MainActor.assumeIsolated { self?.got(data, isOver) }
-        }
-    }
-    private func got(_ data: Data?, _ isOver: Bool) {
-        guard !isClosed else { return }
-        do { if let data { framer.add(data); while !isClosed, let next = try framer.next() { try take(next) } } } catch { return close() }
-        if isOver { close() } else { read() }
+    private func got(_ data: Data) {
+        do { framer.add(data); while !isClosed, let next = try framer.next() { try take(next) } } catch { close() }
     }
     private func take(_ data: Data) throws {
         if sealed == nil {
@@ -240,7 +253,7 @@ private final class Guest {
             let (answer, made) = try Handshake.answer(hello, key: key)
             (sealed, device) = (made, hello.device)
             framer.limit = 256 << 10
-            line.send(content: Framer.frame(try JSONEncoder().encode(answer)), completion: .idempotent)
+            line.send(Framer.frame(try JSONEncoder().encode(answer)))
             return
         }
         // One message that doesn't open ends the line.
@@ -253,7 +266,7 @@ private final class Guest {
     }
     private func send(_ parcel: Parcel) {
         guard !isClosed, let data = try? sealed?.seal(parcel.data) else { return }
-        line.send(content: Framer.frame(data), completion: .contentProcessed { [weak self] error in if error != nil { MainActor.assumeIsolated { self?.close() } } })
+        line.send(Framer.frame(data))
     }
     func watch(_ width: Int?) {
         watcher?.stop()

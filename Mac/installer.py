@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # How the installer's window looks. `./build.sh dmg` gives this to dmgbuild.
-# Applications lands in the nest in Mac/art/window.png.
+# Applications lands on the cloud in Mac/art/window.png.
 format = "UDZO"
 filesystem = "HFS+"
 files = ["build/Perch.app"]

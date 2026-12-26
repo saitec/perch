@@ -1,0 +1,2 @@
+{ "name": "Perch", "short_name": "Perch", "start_url": "/", "display": "standalone", "background_color": "#3fa9f8", "theme_color": "#2f80f0",
+  "icons": [{ "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }] }

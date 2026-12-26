@@ -124,9 +124,7 @@ enum Hands {
             try script("tell application \"Finder\" to empty trash")
             return "The Trash is empty."
         case .search(let words):
-            var address = URLComponents(string: "https://www.google.com/search")!
-            address.queryItems = [.init(name: "q", value: words)]
-            NSWorkspace.shared.open(address.url!)
+            NSWorkspace.shared.open(search(words))
             return "Searching for \(words)."
         case .timer(let seconds):
             Clock.shared.start(seconds)
@@ -137,6 +135,7 @@ enum Hands {
             return had ? "Timer stopped." : "No timer is running."
         }
     }
+    static func search(_ words: String) -> URL { URL(string: "https://www.google.com/search")!.appending(queryItems: [.init(name: "q", value: words)]) }
     private static func percent(_ value: Double) -> String { "\(Int((value * 100).rounded()))%" }
 
     private static func open(_ what: String) async throws -> String {

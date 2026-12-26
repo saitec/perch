@@ -37,6 +37,8 @@ public final class Brain {
         /// Its last picture: how big it was, and of which window.
         var view = CGSize.zero, target: Target?
         var cards: Set<UUID> = []
+        let traces = Traces()
+        var files: [String] = []
         init(_ number: Int, _ turn: UUID) { (self.number, self.turn) = (number, turn) }
     }
     @ObservationIgnored private var count = 0
@@ -66,6 +68,7 @@ public final class Brain {
             begin(Turn(ask: words, step: "Thinking", fromPhone: fromPhone))
             (job.turn, job.began, job.allowed, job.isTrusted) = (turns.last!.id, .now, [], false)
             jobs[following] = nil
+            edit(following) { $0.mess = nil }
             unseen.remove(following)
             jobs[job.turn] = job
             return job.claude.ask(words)
@@ -86,6 +89,7 @@ public final class Brain {
             count += 1
             let notes = notes(), job = Job(count, id)
             jobs[id] = job
+            for other in jobs.values where other !== job && working.contains(where: { $0.id == other.turn }) { (job.traces.isShared, other.traces.isShared) = (true, true) }
             job.claude.tell = { [weak self, weak job] news in if let job { self?.hear(news, job) } }
             job.claude.ask(notes + words)
         }
@@ -157,10 +161,11 @@ public final class Brain {
     }
     private func end(_ id: UUID, _ state: Turn.State, _ answer: String) {
         guard turns.contains(where: { $0.id == id && $0.state == .working }) else { return }
-        let job = jobs[id]
-let files = state == .done ? job.map { Self.made(since: $0.began, namedIn: answer) } ?? [] : []
+        let job = jobs[id], files = state == .done ? job.map { Self.made(since: $0.began, namedIn: answer) } ?? [] : []
+        job?.traces.end(named: files)
+        job?.files = files
         edit(id) { turn in
-            (turn.state, turn.step, turn.files) = (state, nil, files)
+            (turn.state, turn.step, turn.files, turn.mess) = (state, nil, files, job?.traces.mess(Traces.list()))
             if !answer.isEmpty { turn.answer = answer }
         }
         for card in job?.cards ?? [] { reply(card, .no) }
@@ -178,6 +183,28 @@ let files = state == .done ? job.map { Self.made(since: $0.began, namedIn: answe
         }
         return found
     }
+    // MARK: Tidying up
+
+    /// Closes what a job opened, or puts away what it made. What went wrong comes back.
+    @discardableResult
+    public func tidy(_ id: UUID, _ what: Tidy) async -> String? {
+        guard let job = jobs[id], turns.contains(where: { $0.id == id && $0.state != .working }) else { return nil }
+        var problem: String?
+        do { try await job.traces.tidy(what) } catch { problem = error.localizedDescription }
+        // A window takes a moment to go.
+        if what == .windows { try? await Task.sleep(for: .milliseconds(500)) }
+        count(id, Traces.list())
+        return problem
+    }
+    /// The apps a job left open.
+    public func icons(_ id: UUID) -> [NSImage] { jobs[id]?.traces.icons ?? [] }
+    private func count(_ id: UUID, _ shown: [Traces.Window]) {
+        guard let turn = turns.first(where: { $0.id == id }), turn.state != .working, let mess = jobs[id].map({ $0.traces.mess(shown) }), mess != turn.mess else { return }
+        edit(id) { $0.mess = mess }
+        // What's in the Trash isn't shown as a result any more.
+        edit(id) { $0.files = (jobs[id]?.files ?? []).filter { FileManager.default.fileExists(atPath: $0) } }
+    }
+
     /// The Mac stays awake for as long as somebody is working. The screen may still go dark.
     private func rouse() {
         if isWorking, awake == nil { awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Perch is doing a job") }
@@ -254,7 +281,14 @@ let files = state == .done ? job.map { Self.made(since: $0.began, namedIn: answe
         }
     }
 
+    /// Everything a job does goes through here, so what it leaves behind is known.
     func use(_ name: String, _ input: [String: Any], _ job: Job) async throws -> (String, Data?) {
+        let acts = ["do", "arrange", "look", "click", "type", "press"].contains(name)
+        if acts { job.traces.before() }
+        defer { if acts { job.traces.expect(name == "do" || name == "arrange" ? nil : (job.target?.app ?? NSWorkspace.shared.frontmostApplication)?.bundleURL); job.traces.after() } }
+        return try await perform(name, input, job)
+    }
+    private func perform(_ name: String, _ input: [String: Any], _ job: Job) async throws -> (String, Data?) {
         let text = { (key: String) in input[key] as? String ?? "" }
         let number = { (key: String) in (input[key] as? NSNumber)?.doubleValue }
         func spot() throws -> CGPoint {
@@ -267,14 +301,21 @@ let files = state == .done ? job.map { Self.made(since: $0.began, namedIn: answe
         case "do":
             let sentence = text("sentence")
             // A file can be a program in disguise. The person decides.
-            if let link = Self.track(sentence) { return (try await Hands.run(.open(link)), nil) }
+            if let link = Self.track(sentence) { job.traces.expect(Apps.url("spotify")); return (try await Hands.run(.open(link)), nil) }
             if ["/", "~"].contains(where: { sentence.lowercased().hasPrefix("open " + $0) }) {
                 let path = String(sentence.dropFirst(5))
                 if ["app", "terminal", "command", "tool", "workflow", "scpt", "pkg", "mpkg", "jar"].contains((path as NSString).pathExtension.lowercased()) { try await mayI(job, path, "Open this?", path) }
+                job.traces.expect(NSWorkspace.shared.urlForApplication(toOpen: URL(filePath: (path as NSString).expandingTildeInPath)))
                 return (try await Hands.run(.open(path)), nil)
             }
             switch Sentence.read(sentence, app: Apps.name) {
-            case .act(let actions): return (try await carryOut(actions), nil)
+            case .act(let actions):
+                for action in actions {
+                    if case .open(let what) = action { if let app = Apps.url(what) { job.traces.expect(app) } else if let link = URL(string: what) { job.traces.expect(link: link) } }
+                    if case .search(let words) = action { job.traces.expect(link: Hands.search(words)) }
+                    if case .place(let places) = action { for place in places { job.traces.expect(place.app.flatMap(Apps.url)) } }
+                }
+                return (try await carryOut(actions), nil)
             case .answer(let answer): return (answer, nil)
             case .ask(let query): return (answer(query), nil)
             case nil: throw Oops("Not one of the simple sentences. Try another tool.")
@@ -285,10 +326,12 @@ let files = state == .done ? job.map { Self.made(since: $0.began, namedIn: answe
                 return Placement(app: (one["app"] as? String).map { Apps.name($0) ?? $0 }, spot: spot, display: (one["display"] as? String).flatMap(Display.init))
             }
             guard !places.isEmpty else { throw Oops("Say which app goes to which spot.") }
+            for place in places { job.traces.expect(place.app.flatMap(Apps.url)) }
             return (try await Hands.run(.place(places)), nil)
         case "windows": return (Hands.windows(), nil)
         case "look":
             let app = text("app"), picture: CGImage
+            job.traces.expect(Apps.url(app))
             if app.isEmpty { job.target = nil; await Reach.open(NSWorkspace.shared.frontmostApplication); picture = try await Eyes.look(width: 1400) } else {
                 let target = try await Reach.find(app, text("title"))
                 await Reach.open(target.app, target.frame)
@@ -383,6 +426,8 @@ let files = state == .done ? job.map { Self.made(since: $0.began, namedIn: answe
         (next.apps, next.timerEnds) = (Apps.open, Clock.shared.ends)
         (next.canTouch, next.canSee) = (Hands.isAllowed, Eyes.isAllowed)
         if next != state { state = next }
+        // Somebody may have closed a window by hand.
+        if turns.contains(where: { $0.mess != nil }) { let shown = Traces.list(); for id in jobs.keys { count(id, shown) } }
     }
     /// Everything a phone shows.
     public var full: MacState {

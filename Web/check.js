@@ -1,0 +1,190 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+//  Uses the web app like a visitor would: the real relay, a real browser and a
+//  pretend Mac. `npm run check` fails with one plain sentence. Pictures go to shots/.
+
+import { spawn } from 'node:child_process'
+import { mkdirSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { webcrypto as crypto } from 'node:crypto'
+import { Framer, base64, join, shake } from './public/line.js'
+
+const { chromium } = createRequire(import.meta.url)('playwright')
+const port = 8791, site = `http://127.0.0.1:${port}`, shots = new URL('shots/', import.meta.url).pathname
+const wait = time => new Promise(done => setTimeout(done, time)), text = words => new TextEncoder().encode(words)
+const sure = (fact, words) => { if (!fact) throw new Error(words); console.log('  ✓', words) }
+async function until(test, words, time = 8000) {
+  for (const end = Date.now() + time; Date.now() < end; await wait(50)) if (await test()) return console.log('  ✓', words)
+  throw new Error(words)
+}
+
+/** Does what Phones.swift does, with made-up news. */
+class Mac {
+  secret = base64(crypto.getRandomValues(new Uint8Array(32))); phones = new Map(); lines = new Map(); heard = []
+  state = { name: 'Studio Mac', battery: 82, volume: .4, muted: false, dark: true, awake: false, apps: [], canTouch: true, canSee: true, turns: [], cards: [] }
+  async room() { return Buffer.from(await crypto.subtle.digest('SHA-256', text(this.secret))).toString('hex') }
+  invite(device = crypto.randomUUID().toUpperCase()) {
+    const key = crypto.getRandomValues(new Uint8Array(32))
+    this.phones.set(device, { key, isNew: true })
+    return this.room().then(room => `${site}/#${new URLSearchParams({ v: 2, d: device, k: base64(key), m: this.state.name, r: room })}`)
+  }
+  async call() {
+    this.socket = new WebSocket(`ws://127.0.0.1:${port}/room/${await this.room()}`, { headers: { Authorization: `Bearer ${this.secret}` } })
+    this.socket.binaryType = 'arraybuffer'
+    this.socket.onmessage = ({ data }) => {
+      if (typeof data === 'string') return
+      const who = new DataView(data).getUint32(0), kind = new Uint8Array(data)[4], body = new Uint8Array(data).slice(5)
+      if (kind === 0) this.meet(who)
+      if (kind === 1) for (const one of this.lines.get(who)?.framer.add(body) ?? []) this.lines.get(who).take(one)
+      if (kind === 2) this.lines.delete(who)
+    }
+    await new Promise((done, no) => { this.socket.onopen = done; this.socket.onerror = () => no(new Error('The Mac could not reach the relay')) })
+  }
+  post(who, kind, data = new Uint8Array()) { const head = new Uint8Array(5); new DataView(head.buffer).setUint32(0, who); head[4] = kind; this.socket.send(join(head, data)) }
+  meet(who) {
+    const waiting = []; let reader
+    const one = { framer: new Framer(), take: data => reader ? (reader(data), reader = null) : waiting.push(data) }
+    const next = () => new Promise(done => waiting.length ? done(waiting.shift()) : reader = done)
+    this.lines.set(who, one)
+    ;(async () => {
+      const first = await next(), device = JSON.parse(new TextDecoder().decode(first)).device, phone = this.phones.get(device)
+      if (!phone) { this.post(who, 2); return this.lines.delete(who) }
+      waiting.unshift(first)
+      let line
+      try { line = await shake('mac', device, phone.key, data => this.post(who, 1, Framer.frame(data)), next) } catch { this.post(who, 2); return this.lines.delete(who) }
+      let writing = Promise.resolve()
+      one.say = (kind, body) => { writing = writing.then(async () => this.post(who, 1, Framer.frame(await line.seal(join(new Uint8Array([kind]), body))))) }
+      one.tell = words => one.say(0, text(JSON.stringify(words)))
+      let fresh
+      if (phone.isNew) { fresh = crypto.getRandomValues(new Uint8Array(32)); one.tell({ welcome: { key: base64(fresh) } }) } else one.tell({ state: { _0: this.state } })
+      while (this.lines.get(who) === one) {
+        const words = JSON.parse(new TextDecoder().decode((await line.open(await next())).slice(1)))
+        this.heard.push(words)
+        if (words.kept) { this.phones.set(device, { key: fresh, isNew: false }); one.tell({ state: { _0: this.state } }) }
+      }
+    })().catch(() => {})
+  }
+  news(change) { Object.assign(this.state, structuredClone(change)); for (const one of this.lines.values()) one.tell?.({ state: { _0: this.state } }) }
+  picture(data) { for (const one of this.lines.values()) one.say?.(1, data) }
+  has(name) { return this.heard.findLast(one => name in one)?.[name] }
+}
+
+const server = spawn('npx', ['wrangler', 'dev', '--port', port, '--ip', '127.0.0.1', '--show-interactive-dev-session=false', '--log-level=warn'], { cwd: new URL('.', import.meta.url).pathname, detached: true, stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } })
+let browser, worked = false
+try {
+  await until(() => fetch(site).then(one => one.ok, () => false), 'The site is up', 60000)
+  browser = await chromium.launch()
+  mkdirSync(shots, { recursive: true })
+  const errors = [], calls = []
+  const visitor = async (width, height, more = {}) => {
+    const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, ...more }), page = await context.newPage()
+    page.on('pageerror', error => errors.push(error.message))
+    page.on('console', note => note.type() === 'error' && errors.push(note.text()))
+    page.on('request', one => calls.push(one.url()))
+    return page
+  }
+  const phone = await visitor(393, 852, { hasTouch: true, isMobile: true }), laptop = await visitor(1280, 800)
+  const shot = async name => { await wait(900); await phone.screenshot({ path: `${shots}web-${name}.png` }); await laptop.screenshot({ path: `${shots}web-${name}-laptop.png` }) }
+  const both = act => Promise.all([phone, laptop].map(act)), says = page => page.locator('#say').textContent()
+
+  console.log('Coming in')
+  await both(page => page.goto(site))
+  await shot('hello')
+  const mac = new Mac()
+  await mac.call()
+  for (const page of [phone, laptop]) await page.goto(await mac.invite())
+  await until(() => !phone.url().includes('#') && !laptop.url().includes('#'), 'The key leaves the address bar')
+  sure(await says(phone) === 'Is Studio Mac yours?', 'A link never connects by itself')
+  sure(mac.lines.size === 0, 'Nothing was sent before the yes')
+  await shot('invite')
+  await both(page => page.getByRole('button', { name: 'Yes' }).click())
+  await both(page => page.locator('body[data-mood=idle] #ask:not([hidden])').waitFor())
+  sure([...mac.phones.values()].every(one => !one.isNew), 'Both sides changed the key')
+  sure(calls.every(one => !one.includes('k=')), 'No key went over the network')
+  await shot('ask')
+
+  console.log('One order')
+  await phone.getByLabel('Ask your Mac').fill('Turn today’s screenshots into one PDF')
+  await phone.getByRole('button', { name: 'Send' }).click()
+  await until(() => mac.has('ask')?._0 === 'Turn today’s screenshots into one PDF', 'The Mac got the words')
+  const id = crypto.randomUUID().toUpperCase(), turn = { id, ask: 'Turn today’s screenshots into one PDF', answer: '', state: 'working', began: 0, trail: [], files: [], step: 'Making the PDF' }
+  mac.news({ turns: [turn] })
+  await until(async () => await says(phone) === 'Making the PDF', 'The browser shows the step')
+  await shot('working')
+  await phone.getByRole('button', { name: 'Stop' }).click()
+  await until(() => mac.has('stop')?._0 === id, 'Stop stops it')
+  mac.news({ cards: [{ id: crypto.randomUUID().toUpperCase(), title: 'Run this command?', detail: 'git push origin main', offersAlways: true }] })
+  await until(async () => await says(phone) === 'Run this command?', 'A question comes to the front')
+  await shot('asking')
+  const top = one => phone.locator(one).evaluate(it => it.getBoundingClientRect().top)
+  sure(await top('#whole') < await top('#chips'), 'The command comes before the yes')
+  await phone.getByRole('button', { name: 'Yes' }).click()
+  await until(() => mac.has('reply')?._1 === 'yes', 'The yes arrived')
+  Object.assign(turn, { state: 'done', step: undefined, answer: 'Your PDF is ready\n\nIt has **12 pages** and sits in Screenshots.pdf.', files: ['/x/Screenshots.pdf'], mess: { windows: 2, files: 1, undo: false } })
+  mac.news({ cards: [], turns: [turn] })
+  await until(async () => await says(phone) === 'Your PDF is ready', 'The result is here')
+  await shot('done')
+
+  console.log('Tidying up')
+  const lines = await phone.locator('#chips > *').evaluateAll(all => new Set(all.map(one => Math.round(one.getBoundingClientRect().top))).size)
+  sure(lines === 1, 'The choices fit on one line')
+  await phone.getByRole('button', { name: 'Read it all' }).click()
+  sure((await phone.locator('#whole').textContent()).includes('12 pages'), 'The rest is one tap away')
+  await phone.getByRole('button', { name: 'Read it all' }).click()
+  await phone.getByRole('button', { name: 'Close' }).click()
+  await until(() => mac.has('tidy')?._1 === 'windows' && mac.has('tidy')._0 === id, 'Close closes the windows')
+  mac.news({ turns: [{ ...turn, mess: { windows: 0, files: 1, undo: false } }] })
+  await phone.getByRole('button', { name: 'Delete' }).click()
+  await until(() => mac.has('tidy')?._1 === 'files', 'Delete takes the files')
+  mac.news({ turns: [{ ...turn, mess: { windows: 0, files: 0, undo: true } }] })
+  await phone.getByRole('button', { name: 'Undo' }).click()
+  await until(() => mac.has('tidy')?._1 === 'undo', 'Undo brings them back')
+
+  console.log('Looking')
+  await phone.getByRole('button', { name: 'See your Mac' }).click()
+  await until(() => mac.has('watch')?.width > 300, 'The screen starts')
+  mac.picture(new Uint8Array(await laptop.screenshot({ type: 'jpeg', quality: 60 })))
+  await phone.locator('#view[src^=blob]').waitFor()
+  await until(() => mac.has('seen'), 'The picture came through')
+  await phone.locator('#view').click()
+  await until(() => mac.has('touch')?._0.click, 'A tap clicks on the Mac')
+  await shot('screen')
+  await phone.getByRole('button', { name: 'Close', exact: true }).last().click()
+
+  console.log('Bad days')
+  mac.socket.close()
+  await until(async () => (await says(phone)).includes('reach'), 'It says when the Mac is gone', 15000)
+  await shot('away')
+  await wait(300)
+  await mac.call()
+  await until(() => phone.locator('#ask').isVisible(), 'It comes back by itself', 20000)
+  await phone.reload()
+  await until(() => phone.locator('#ask').isVisible(), 'It remembers its Mac')
+  const wrong = await fetch(`${site}/room/${'0'.repeat(64)}`, { headers: { Upgrade: 'websocket', Authorization: 'Bearer nope' } }).catch(() => ({ status: 0 }))
+  sure(wrong.status !== 101, 'Nobody else can sit in the Mac’s chair')
+  mac.phones.clear(); mac.lines.forEach((_, who) => mac.post(who, 2)); mac.lines.clear()
+  await until(async () => await says(phone) === 'Scan again', 'A removed browser is out', 40000)
+
+  await phone.getByRole('button', { name: 'Start over' }).click()
+  sure(await says(phone) === 'Perch', 'Starting over forgets the Mac')
+  await laptop.getByRole('button', { name: 'Disconnect' }).waitFor()
+
+  console.log('The page itself')
+  for (const [width, height] of [[320, 568], [360, 740], [844, 390], [1920, 1080]]) {
+    const page = await visitor(width, height)
+    await page.goto(site)
+    sure(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight + 1), `Everything fits ${width} by ${height}`)
+    await page.close()
+  }
+  sure(await laptop.evaluate(() => { const all = [...document.querySelectorAll('[id]')].map(one => one.id); return all.length === new Set(all).size }), 'Every name on the page is used once')
+  const weight = (await Promise.all(['', 'app.js', 'line.js', 'style.css', 'figtree.woff2', 'bloom.js'].map(name => fetch(`${site}/${name}`).then(one => one.arrayBuffer())))).reduce((sum, one) => sum + one.byteLength, 0) / 1024
+  sure(weight < 160, `It loads ${Math.round(weight)} KB, under 160`)
+  sure(calls.every(one => one.startsWith(site) || one.startsWith('blob:') || one.startsWith('data:')), 'It calls nobody else')
+  sure(!errors.filter(one => !/WebSocket/.test(one)).length, `No errors on the page ${errors.filter(one => !/WebSocket/.test(one))[0] ?? ''}`)
+  worked = true
+  console.log('\nAll good.')
+} catch (error) { console.error(`\nBroken: ${error.message}`) } finally {
+  await browser?.close()
+  try { process.kill(-server.pid) } catch {}
+}
+process.exit(worked ? 0 : 1)

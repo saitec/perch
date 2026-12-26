@@ -24,13 +24,13 @@ package final class Claude {
     private var round = 0
 
     /// Where jobs work, and where what they make ends up.
-    static var folder: URL {
-        let folder = URL(fileURLWithPath: NSHomeDirectory()).appending(path: "Perch")
+    package static var folder: URL {
+        let folder = place ?? URL(fileURLWithPath: NSHomeDirectory()).appending(path: "Perch")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return folder
     }
     /// The checks put a stand-in here.
-    package static var standIn: String?
+    package static var standIn: String?, place: URL?
     static var program: String? {
         let home = NSHomeDirectory()
         return standIn ?? ["\(home)/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude", "\(home)/.claude/local/claude"].first { FileManager.default.isExecutableFile(atPath: $0) }

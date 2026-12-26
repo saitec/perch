@@ -73,14 +73,15 @@ sample.apps = ["Safari", "Slack", "Notes", "Terminal", "Figma"]
 let done = Turn(ask: "Chrome on the left, Slack on the right", answer: "Chrome is on the left, Slack on the right.", state: .done)
 let busy = Turn(ask: "Turn today's screenshots into one PDF", step: "Making the PDF", state: .working, trail: ["folder.fill", "eye.fill", "terminal.fill"])
 let other = Turn(ask: "Compare the three hotels in my email", step: "Reading booking.com", state: .working, trail: ["magnifyingglass", "globe"])
-let made = Turn(ask: "Make a picture of the installer", answer: "Your picture is ready\n\nIt's in Installer.png, at twice the size.", state: .done, files: [FileManager.default.currentDirectoryPath + "/docs/pictures/installer.png"])
-let told = Turn(ask: "What did I spend in November?", answer: "$47.20 in November\n\n**$38.20** went on the train and **$9.00** on two coffees. I left out the rent, which was paid in December.", state: .done)
+let made = Turn(ask: "Make a picture of the installer", answer: "Your picture is ready\n\nIt's in Installer.png, at twice the size.", state: .done, files: [FileManager.default.currentDirectoryPath + "/docs/pictures/installer.png"], mess: Mess(windows: 2, files: 1))
+let told = Turn(ask: "What did I spend in November?", answer: "$47.20 in November\n\n**$38.20** went on the train and **$9.00** on two coffees. I left out the rent, which was paid in December.", state: .done, mess: Mess(windows: 1))
+let gone = Turn(ask: "Make a picture of the installer", answer: "Your picture is ready", state: .done, mess: Mess(undo: true))
 let card = Card(title: "Run this command?", detail: "git push origin main", from: "website", offersAlways: true)
 
 MainActor.assumeIsolated {
     NSApplication.shared.setActivationPolicy(.accessory)
     // The apps carry their fonts; this tool borrows them.
-    for font in ["Pacifico-Regular", "SpaceGrotesk-Bold"] { CTFontManagerRegisterFontsForURL(URL(filePath: "Phone/App/Fonts/\(font).ttf") as CFURL, .process, nil) }
+    for font in ["Figtree-SemiBold", "Figtree-Medium"] { CTFontManagerRegisterFontsForURL(URL(filePath: "Phone/App/Fonts/\(font).ttf") as CFURL, .process, nil) }
     if let icon = NSImage(contentsOfFile: "docs/pictures/icon.png") { NSApplication.shared.applicationIconImage = icon }
     let arguments = CommandLine.arguments, folder = URL(filePath: arguments.count > 1 ? arguments[1] : "docs/pictures")
     let wide = CGSize(width: 760, height: 330), phone = CGSize(width: 393, height: 760)
@@ -93,6 +94,7 @@ MainActor.assumeIsolated {
     draw("island-listening", low, into: folder, island(brain(), ear: Ear(showing: "Turn today's screenshots into one", level: 0.7)))
     draw("island-working", low, into: folder, island(brain { $0.turns = [other, busy]; $0.shown = busy.id }))
     draw("island-answer", low, into: folder, island(brain { $0.turns = [other, told]; $0.shown = told.id }))
+    draw("island-undo", low, into: folder, island(brain { $0.turns = [gone]; $0.shown = gone.id }))
     draw("island-asking", low, into: folder, mac(brain { $0.cards = [card] }, near: true))
     draw("island-pill", low, into: folder, island(brain { $0.turns = [done]; $0.shown = done.id }, hasNotch: false))
 
@@ -101,12 +103,16 @@ MainActor.assumeIsolated {
     waiting.cards = [card]
     finished.turns = [told]
     let page = { (state: MacState, view: (PerchRemote.Link) -> AnyView) -> AnyView in let link = PerchRemote.Link(showing: state); return AnyView(PageFrame(link: link, at: 2.4) { view(link) }) }
-    draw("phone-ask", phone, light: true, into: folder, page(sample) { AnyView(AskPage(link: $0, at: 2.4)) })
-    draw("phone-talk", phone, light: true, into: folder, page(talked) { AnyView(AskPage(link: $0, at: 2.4)) })
-    draw("phone-done", phone, light: true, into: folder, page(finished) { AnyView(AskPage(link: $0, at: 2.4)) })
-    draw("phone-asking", phone, light: true, into: folder, page(waiting) { AnyView(AskPage(link: $0, at: 2.4)) })
-    draw("phone-controls", phone, light: true, into: folder, page(sample) { AnyView(ControlsPage(link: $0)) })
-    draw("phone-trackpad", phone, light: true, into: folder, page(sample) { AnyView(TrackpadPage(link: $0)) })
-    draw("settings", CGSize(width: 460, height: 440), light: true, into: folder, HelloPage().background(Color(nsColor: .windowBackgroundColor)))
+    draw("phone-hello", phone, into: folder, WelcomePage(link: PerchRemote.Link(showing: sample), at: 2.4))
+    draw("phone-ask", phone, into: folder, page(sample) { AnyView(AskPage(link: $0, at: 2.4)) })
+    draw("phone-talk", phone, into: folder, page(talked) { AnyView(AskPage(link: $0, at: 2.4)) })
+    draw("phone-done", phone, into: folder, page(finished) { AnyView(AskPage(link: $0, at: 2.4)) })
+    draw("phone-asking", phone, into: folder, page(waiting) { AnyView(AskPage(link: $0, at: 2.4)) })
+    draw("phone-controls", phone, into: folder, page(sample) { AnyView(ControlsPage(link: $0)) })
+    draw("phone-trackpad", phone, into: folder, page(sample) { AnyView(TrackpadPage(link: $0)) })
+    draw("settings", CGSize(width: 460, height: 480), light: true, into: folder, HelloPage())
+    let phones = Phones(brain: brain(), file: URL.temporaryDirectory.appending(path: "perch-pictures/phones.json"), door: 0, site: "https://perch.example.com")
+    phones.offer()
+    draw("settings-code", CGSize(width: 460, height: 480), light: true, into: folder, PhonesPage(phones))
     exit(0)
 }

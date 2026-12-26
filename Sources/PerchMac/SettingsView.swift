@@ -15,7 +15,7 @@ public enum Page: String, CaseIterable, Identifiable {
     public var id: String { rawValue }
     var symbol: String {
         switch self {
-        case .hello: "bird.fill"
+        case .hello: "sparkle"
         case .phones: "iphone"
         case .more: "slider.horizontal.3"
         }
@@ -50,8 +50,8 @@ public struct HelloPage: View {
     public init() {}
     public var body: some View {
         VStack(spacing: 0) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 150, height: 150).accessibilityHidden(true)
-            Text("Perch").font(.script(46))
+            Bloom(.resting).frame(width: 176, height: 176)
+            Text("Perch").font(.fig(44)).tracking(-1.2)
             HStack(spacing: 22) {
                 pass("Let Perch hear you", "mic.fill", passes.ear) { Task { _ = await Ear.ask(); passes = Passes(); if !passes.ear { Passes.open("Privacy_Microphone") } } }
                 pass("Let Perch move and click", "cursorarrow.click", passes.hands) { Hands.ask() }
@@ -60,16 +60,16 @@ public struct HelloPage: View {
             }
             .padding(.top, 20)
             // How to start, drawn instead of explained.
-            HStack(spacing: 8) { ForEach(["⌃", "⌥", "space"], id: \.self) { key in Text(key).font(.system(size: 15, weight: .medium)).padding(.horizontal, key == "space" ? 34 : 13).frame(height: 38).background(Ink.wash, in: .rect(cornerRadius: 9, style: .continuous)) } }
+            HStack(spacing: 8) { ForEach(["⌃", "⌥", "space"], id: \.self) { key in Text(key).font(.fig(15)).padding(.horizontal, key == "space" ? 34 : 13).frame(height: 38).background(Ink.wash, in: .rect(cornerRadius: 9, style: .continuous)) } }
                 .padding(.top, 30).accessibilityElement().accessibilityLabel("Hold Control, Option and Space, and say it")
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .foregroundStyle(Ink.words).frame(maxWidth: .infinity, maxHeight: .infinity).background { Sky() }.environment(\.colorScheme, .dark)
         // macOS doesn't tell when a switch is flipped, so look while the page is open.
         .task { while !Task.isCancelled { passes = Passes(); try? await Task.sleep(for: .seconds(1)) } }
     }
     private func pass(_ name: String, _ symbol: String, _ on: Bool, _ ask: @escaping () -> Void) -> some View {
         Button(action: ask) { Label(name, systemImage: symbol) }.buttonStyle(Dot(62, on: !on)).disabled(on)
-            .overlay(alignment: .topTrailing) { if on { Image(systemName: "checkmark.circle.fill").font(.system(size: 20)).foregroundStyle(.white, Ink.good) } }
+            .overlay(alignment: .topTrailing) { if on { Image(systemName: "checkmark.circle.fill").font(.system(size: 20)).foregroundStyle(Ink.deep, Ink.good) } }
             .help(name).accessibilityValue(on ? "Allowed" : "")
     }
 }
@@ -81,12 +81,13 @@ private struct Passes {
 
 // MARK: - Phones
 
-struct PhonesPage: View {
-    @State private var phones = Phones.shared
-    var body: some View {
+public struct PhonesPage: View {
+    @State private var phones: Phones
+    public init(_ phones: Phones = .shared) { _phones = State(initialValue: phones) }
+    public var body: some View {
         VStack(spacing: 18) {
             if let invite = phones.invite {
-                if let code = Self.code(invite.link.absoluteString) { Image(nsImage: code).interpolation(.none).resizable().frame(width: 240, height: 240).padding(16).background(.white, in: .rect(cornerRadius: 24, style: .continuous)).accessibilityLabel("Code to scan with Perch on your iPhone") }
+                if let code = Self.code(invite.link.absoluteString) { Image(nsImage: code).interpolation(.none).resizable().frame(width: 240, height: 240).padding(16).background(.white, in: .rect(cornerRadius: 24, style: .continuous)).accessibilityLabel("Code to scan with your phone") }
                 HStack(spacing: 12) {
                     icon("Copy link", "link") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(invite.link.absoluteString, forType: .string) }
                     icon("Cancel", "xmark") { phones.withdraw() }
@@ -104,7 +105,7 @@ struct PhonesPage: View {
             }
             if let trouble = phones.trouble { Text(trouble).foregroundStyle(Ink.bad) }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .font(.fig(15)).foregroundStyle(Ink.words).frame(maxWidth: .infinity, maxHeight: .infinity).background { Sky() }.environment(\.colorScheme, .dark)
     }
     private func icon(_ name: String, _ symbol: String, _ action: @escaping () -> Void) -> some View { Button(action: action) { Label(name, systemImage: symbol) }.buttonStyle(Dot(34)).help(name).accessibilityLabel(name) }
     static func code(_ text: String) -> NSImage? {

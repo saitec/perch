@@ -4,6 +4,15 @@
 
 import Foundation
 
+/// What a job left lying around.
+public struct Mess: Codable, Equatable, Sendable {
+    public var windows: Int, files: Int
+    /// The files just went to the Trash and can come back.
+    public var undo: Bool
+    public init(windows: Int = 0, files: Int = 0, undo: Bool = false) { (self.windows, self.files, self.undo) = (windows, files, undo) }
+}
+public enum Tidy: String, Codable, Sendable { case windows, files, undo }
+
 /// One thing somebody asked, and how it went.
 public struct Turn: Codable, Equatable, Identifiable, Sendable {
     public enum State: String, Codable, Sendable { case working, done, failed, stopped }
@@ -18,8 +27,10 @@ public struct Turn: Codable, Equatable, Identifiable, Sendable {
     public var files: [String] = []
     /// What it did so far, as symbols.
     public var trail: [String] = []
-    public init(id: UUID = UUID(), ask: String, step: String? = nil, answer: String = "", state: State = .working, fromPhone: Bool = false, files: [String] = [], trail: [String] = []) {
-        (self.id, self.ask, self.step, self.answer, self.state, self.fromPhone, self.files, self.trail) = (id, ask, step, answer, state, fromPhone, files, trail)
+    /// Nil when there's nothing to tidy up.
+    public var mess: Mess?
+    public init(id: UUID = UUID(), ask: String, step: String? = nil, answer: String = "", state: State = .working, fromPhone: Bool = false, files: [String] = [], trail: [String] = [], mess: Mess? = nil) {
+        (self.id, self.ask, self.step, self.answer, self.state, self.fromPhone, self.files, self.trail, self.mess) = (id, ask, step, answer, state, fromPhone, files, trail, mess)
     }
 }
 
@@ -82,6 +93,7 @@ public enum FromPhone: Codable, Sendable {
     /// The new key is safely stored; the one in the picture can go.
     case kept
     case ask(String), stop(UUID), fresh
+    case tidy(UUID, Tidy)
     case act(Action)
     case reply(card: UUID, Reply)
     case touch(Touch)

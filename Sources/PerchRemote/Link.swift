@@ -14,7 +14,9 @@ public struct Home: Codable, Equatable, Sendable {
     public var device: String, key: Data, name: String, port: UInt16, hosts: [String]
     /// The key from the picture, until the Mac has shown that it uses the new one.
     var old: Data?
-    public init(_ invite: Invite) { (device, key, name, port, hosts) = (invite.device, invite.key, invite.mac, invite.port, invite.hosts) }
+    /// The way through the web, when there is one.
+    var site: String?, room: String?
+    public init(_ invite: Invite) { (device, key, name, port, hosts, site, room) = (invite.device, invite.key, invite.mac, invite.port, invite.hosts, invite.site, invite.room) }
 }
 
 /// Where the key lives. On a phone that's the keychain.
@@ -58,6 +60,8 @@ public final class Link {
     @ObservationIgnored private var refusals = 0
     @ObservationIgnored private var dialing: [String: Action] = [:]
     @ObservationIgnored private var dialer: Task<Void, Never>?
+    /// For the checks: pretends to be far from home.
+    @ObservationIgnored package var isFar = false
 
     public init(vault: Vault, name: String) {
         (self.vault, self.name) = (vault, name)
@@ -97,7 +101,11 @@ public final class Link {
                     if status != .refused { status = status == .away ? .away : .looking }
                     attempt()
                     // Long enough for a slow network, then everything starts over.
-                    for _ in 0..<50 where line == nil && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
+                    for tick in 0..<60 where line == nil && !Task.isCancelled {
+                        try? await Task.sleep(for: .milliseconds(100))
+                        // Straight there is faster, so it gets a head start.
+                        if tick == 7, line == nil, !Task.isCancelled { around() }
+                    }
                     if line != nil { wait = 1 } else {
                         drop()
                         guard !Task.isCancelled else { return }
@@ -124,6 +132,7 @@ public final class Link {
     private func attempt() {
         guard let home else { return }
         drop()
+        if isFar { return }
         for host in home.hosts { if let port = NWEndpoint.Port(rawValue: home.port) { reach(.hostPort(host: .init(host), port: port)) } }
         let near = NWParameters()
         near.includePeerToPeer = true
@@ -133,9 +142,22 @@ public final class Link {
         self.browser = browser
     }
     private func reach(_ place: NWEndpoint) {
+        reach("\(place)") {
+            let tcp = NWProtocolTCP.Options()
+            (tcp.noDelay, tcp.enableKeepalive, tcp.keepaliveIdle, tcp.keepaliveInterval, tcp.keepaliveCount, tcp.connectionTimeout) = (true, true, 5, 3, 3, 5)
+            let settings = NWParameters(tls: nil, tcp: tcp)
+            settings.includePeerToPeer = true
+            return Cable(NWConnection(to: place, using: settings))
+        }
+    }
+    private func around() {
+        guard let site = home?.site, let room = home?.room.flatMap({ Socket.room($0, at: site) }) else { return }
+        reach("around") { Socket(room) }
+    }
+    private func reach(_ place: String, _ pipe: () -> any Pipe) {
         guard let home, line == nil, !tries.contains(where: { $0.place == place }) else { return }
         for key in [home.key, home.old].compactMap({ $0 }) {
-            let one = Attempt(place, device: home.device, key: key)
+            let one = Attempt(place, pipe(), device: home.device, key: key)
             tries.append(one)
             one.ready = { [weak self] one in self?.won(one) }
             one.heard = { [weak self] parcel, one in if self?.line === one { self?.hear(parcel) } }
@@ -221,46 +243,25 @@ public final class Link {
 /// One way to the Mac, from knocking to talking.
 @MainActor
 private final class Attempt {
-    let place: NWEndpoint
-    private let line: NWConnection, hand: Handshake.Phone
-    private var framer = Framer(limit: 2048), sealed: Line?, isClosed = false, said = false
+    let place: String
+    private let line: any Pipe, hand: Handshake.Phone
+    private var framer = Framer(limit: 2048), sealed: Line?, isClosed = false
     private(set) var wasRefused = false
     var ready: (Attempt) -> Void = { _ in }, heard: (Parcel, Attempt) -> Void = { _, _ in }, ended: (Attempt) -> Void = { _ in }
 
-    init(_ place: NWEndpoint, device: String, key: Data) {
-        let tcp = NWProtocolTCP.Options()
-        (tcp.noDelay, tcp.enableKeepalive, tcp.keepaliveIdle, tcp.keepaliveInterval, tcp.keepaliveCount, tcp.connectionTimeout) = (true, true, 5, 3, 3, 5)
-        let settings = NWParameters(tls: nil, tcp: tcp)
-        settings.includePeerToPeer = true
-        (self.place, line, hand) = (place, NWConnection(to: place, using: settings), .init(device: device, key: key))
-    }
+    init(_ place: String, _ line: any Pipe, device: String, key: Data) { (self.place, self.line, hand) = (place, line, .init(device: device, key: key)) }
     func start() {
-        line.stateUpdateHandler = { [weak self] state in MainActor.assumeIsolated { self?.changed(state) } }
-        line.start(queue: .main)
-    }
-    private func changed(_ state: NWConnection.State) {
-        switch state {
-        case .ready:
-            guard !said, let hello = try? JSONEncoder().encode(hand.hello) else { return }
-            said = true
-            line.send(content: Framer.frame(hello), completion: .idempotent)
-            read()
-        case .failed, .cancelled: close()
-        default: break
+        line.opened = { [weak self] in if let self, let hello = try? JSONEncoder().encode(hand.hello) { line.send(Framer.frame(hello)) } }
+        line.got = { [weak self] in self?.got($0) }
+        line.over = { [weak self] onPurpose in
+            guard let self else { return }
+            wasRefused = onPurpose && sealed == nil
+            close()
         }
+        line.start()
     }
-    private func read() {
-        line.receive(minimumIncompleteLength: 1, maximumLength: 256 << 10) { [weak self] data, _, isOver, error in
-            let isOver = isOver || error != nil
-            MainActor.assumeIsolated { self?.got(data, isOver) }
-        }
-    }
-    private func got(_ data: Data?, _ isOver: Bool) {
-        guard !isClosed else { return }
-        do { if let data { framer.add(data); while !isClosed, let next = try framer.next() { try take(next) } } } catch { return close() }
-        guard isOver else { return read() }
-        wasRefused = sealed == nil
-        close()
+    private func got(_ data: Data) {
+        do { framer.add(data); while !isClosed, let next = try framer.next() { try take(next) } } catch { close() }
     }
     private func take(_ data: Data) throws {
         if sealed == nil {
@@ -273,12 +274,12 @@ private final class Attempt {
     }
     func send(_ parcel: Parcel) {
         guard !isClosed, let data = try? sealed?.seal(parcel.data) else { return }
-        line.send(content: Framer.frame(data), completion: .contentProcessed { [weak self] error in if error != nil { MainActor.assumeIsolated { self?.close() } } })
+        line.send(Framer.frame(data))
     }
     func close() {
         guard !isClosed else { return }
         isClosed = true
-        line.cancel()
+        line.close()
         ended(self)
     }
 }

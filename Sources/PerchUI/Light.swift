@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 //  The light around the whole screen. It runs out of the notch when a job
-//  starts, stays as a faint edge while it's worked on, turns orange when it
+//  starts, stays as a faint edge while it's worked on, goes warm when it
 //  needs you, and flows back into the notch when the job is done.
 
 import SwiftUI
@@ -87,10 +87,10 @@ private struct Edge: View, Animatable {
         path.addLine(to: CGPoint(x: start, y: size.height))
         return path
     }
-    /// The bird's own blue and orange.
+    /// The bloom's own colours: cyan, azure and indigo, or a warm evening when it asks.
     private var colors: [Color] {
-        let orange = Color(red: 1.0, green: 0.52, blue: 0.26), blue = Color(red: 0.36, green: 0.60, blue: 1.0).mix(with: orange, by: heat), pale = Color(red: 0.66, green: 0.80, blue: 1.0).mix(with: orange, by: heat)
-        return [blue, pale, orange, pale, blue].map { $0.mix(with: .white, by: shine * 0.45) }
+        let day = [0x6FE1FC, 0x34A9F4, 0x5B6EF5, 0x34A9F4, 0x6FE1FC], evening = [0xFFD27D, 0xFF9A5F, 0xF0649A, 0xFF9A5F, 0xFFD27D]
+        return zip(day, evening).map { Color(hex: $0).mix(with: Color(hex: $1), by: heat).mix(with: .white, by: shine * 0.45) }
     }
 }
 
