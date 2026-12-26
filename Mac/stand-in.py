@@ -62,5 +62,7 @@ for line in iter(sys.stdin.readline, ""):
     elif "look around" in request:
         Tools().use("look")
         finish("Had a look")
+    elif "send it" in request:
+        behind("Google Chrome", "")
     elif "write in" in request: behind(request.split("write in ")[1].split(":")[0], request.split(": ")[1])
     else: finish("Did it: " + request)

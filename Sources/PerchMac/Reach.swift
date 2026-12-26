@@ -118,8 +118,10 @@ package enum Reach {
         // A click often lands on the label inside the button.
         for _ in 0..<4 {
             guard let one = item else { return nil }
+            // A page's or a window's title, or what somebody wrote in a box, isn't a button.
+            if ["AXWindow", "AXWebArea", kAXTextAreaRole, kAXTextFieldRole].contains(role(one)) { return nil }
             for name in [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute] { if let words = value(one, name) as? String, isDanger(words) { return words } }
-            if ["AXButton", "AXLink", "AXMenuItem", "AXWindow", "AXWebArea"].contains(role(one)) { return nil }
+            if ["AXButton", "AXLink", "AXMenuItem"].contains(role(one)) { return nil }
             item = element(one, kAXParentAttribute)
         }
         return nil

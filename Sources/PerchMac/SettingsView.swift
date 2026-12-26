@@ -93,7 +93,7 @@ struct PhonesPage: View {
                 }
             } else {
                 Image(systemName: "iphone.radiowaves.left.and.right").font(.system(size: 64, weight: .light)).foregroundStyle(Ink.soft).padding(.bottom, 6)
-                Button("Add a phone") { phones.offer() }.buttonStyle(Pill(main: true, tall: 40))
+                Button("Add a phone") { phones.offer() }.buttonStyle(Pill(main: true, tall: 40)).accessibilityLabel("Add a phone")
                 ForEach(phones.all) { phone in
                     HStack(spacing: 10) {
                         Circle().fill(phones.online.contains(phone.id) ? Ink.good : Ink.faint).frame(width: 8, height: 8)
@@ -106,7 +106,7 @@ struct PhonesPage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-    private func icon(_ name: String, _ symbol: String, _ action: @escaping () -> Void) -> some View { Button(action: action) { Label(name, systemImage: symbol) }.buttonStyle(Dot(34)).help(name) }
+    private func icon(_ name: String, _ symbol: String, _ action: @escaping () -> Void) -> some View { Button(action: action) { Label(name, systemImage: symbol) }.buttonStyle(Dot(34)).help(name).accessibilityLabel(name) }
     static func code(_ text: String) -> NSImage? {
         let filter = CIFilter.qrCodeGenerator()
         (filter.message, filter.correctionLevel) = (Data(text.utf8), "L")
