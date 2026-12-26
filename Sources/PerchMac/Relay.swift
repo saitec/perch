@@ -13,7 +13,7 @@ final class Relay {
     /// Everybody may know the room's name. Only this Mac knows the secret it's made from.
     let site: String, name: String
     private let secret: String
-    var met: (any Pipe) -> Void = { _ in }
+    var met: (any Road) -> Void = { _ in }
     private var socket: Socket?, waiting: Task<Void, Never>?, guests: [UInt32: Visitor] = [:]
 
     init(site: String, secret: String) {
@@ -64,7 +64,7 @@ final class Relay {
 
 /// One of them, as if they had a line of their own.
 @MainActor
-private final class Visitor: Pipe {
+private final class Visitor: Road {
     var opened: () -> Void = {}, got: (Data) -> Void = { _ in }, over: (Bool) -> Void = { _ in }
     private let who: UInt32
     private weak var relay: Relay?

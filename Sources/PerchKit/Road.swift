@@ -8,7 +8,7 @@ import Foundation
 import Network
 
 @MainActor
-public protocol Pipe: AnyObject {
+public protocol Road: AnyObject {
     var opened: () -> Void { get set }
     var got: (Data) -> Void { get set }
     /// The other side is gone. True when it closed the door on purpose.
@@ -20,7 +20,7 @@ public protocol Pipe: AnyObject {
 
 /// Straight there.
 @MainActor
-public final class Cable: Pipe {
+public final class Cable: Road {
     public var opened: () -> Void = {}, got: (Data) -> Void = { _ in }, over: (Bool) -> Void = { _ in }
     private let line: NWConnection
     private var isClosed = false, isOpen = false
@@ -56,7 +56,7 @@ public final class Cable: Pipe {
 
 /// Through the meeting place.
 @MainActor
-public final class Socket: Pipe {
+public final class Socket: Road {
     public var opened: () -> Void = {}, got: (Data) -> Void = { _ in }, over: (Bool) -> Void = { _ in }
     private let task: URLSessionWebSocketTask
     private var isClosed = false, pulse: Task<Void, Never>?

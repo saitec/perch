@@ -145,7 +145,7 @@ public final class Phones {
 
     // MARK: Guests
 
-    private func greet(_ line: any Pipe) {
+    private func greet(_ line: any Road) {
         // Strangers can't fill the room.
         guard guests.values.filter({ $0.device == nil }).count < 12 else { return line.close() }
         let guest = Guest(line, self)
@@ -218,14 +218,14 @@ public final class Phones {
 
 @MainActor
 private final class Guest {
-    private let line: any Pipe
+    private let line: any Road
     private weak var home: Phones?
     private var framer = Framer(limit: 2048), sealed: Line?
     private(set) var device: String?
     var isIn = false, pending: Phone?, last: MacState?, watcher: Watcher?
     private var isClosed = false
 
-    init(_ line: any Pipe, _ home: Phones) { (self.line, self.home) = (line, home) }
+    init(_ line: any Road, _ home: Phones) { (self.line, self.home) = (line, home) }
 
     func start() {
         line.got = { [weak self] in self?.got($0) }

@@ -154,7 +154,7 @@ public final class Link {
         guard let site = home?.site, let room = home?.room.flatMap({ Socket.room($0, at: site) }) else { return }
         reach("around") { Socket(room) }
     }
-    private func reach(_ place: String, _ pipe: () -> any Pipe) {
+    private func reach(_ place: String, _ pipe: () -> any Road) {
         guard let home, line == nil, !tries.contains(where: { $0.place == place }) else { return }
         for key in [home.key, home.old].compactMap({ $0 }) {
             let one = Attempt(place, pipe(), device: home.device, key: key)
@@ -244,12 +244,12 @@ public final class Link {
 @MainActor
 private final class Attempt {
     let place: String
-    private let line: any Pipe, hand: Handshake.Phone
+    private let line: any Road, hand: Handshake.Phone
     private var framer = Framer(limit: 2048), sealed: Line?, isClosed = false
     private(set) var wasRefused = false
     var ready: (Attempt) -> Void = { _ in }, heard: (Parcel, Attempt) -> Void = { _, _ in }, ended: (Attempt) -> Void = { _ in }
 
-    init(_ place: String, _ line: any Pipe, device: String, key: Data) { (self.place, self.line, hand) = (place, line, .init(device: device, key: key)) }
+    init(_ place: String, _ line: any Road, device: String, key: Data) { (self.place, self.line, hand) = (place, line, .init(device: device, key: key)) }
     func start() {
         line.opened = { [weak self] in if let self, let hello = try? JSONEncoder().encode(hand.hello) { line.send(Framer.frame(hello)) } }
         line.got = { [weak self] in self?.got($0) }
