@@ -34,14 +34,14 @@ public final class Brain {
     @ObservationIgnored private var forgetting: Task<Void, Never>?
 
     /// One worker and what it was allowed. A follow-up is a new turn for the same job.
-    final class Job {
+    @MainActor final class Job {
         let claude = Claude(), number: Int
         var turn: UUID, began = Date.now
         var allowed: Set<String> = [], isTrusted = false
         /// Its last picture: how big it was, and of which window.
         var view = CGSize.zero, target: Target?
         var cards: Set<UUID> = []
-        @MainActor init(_ number: Int, _ turn: UUID) { (self.number, self.turn) = (number, turn) }
+        init(_ number: Int, _ turn: UUID) { (self.number, self.turn) = (number, turn) }
     }
     @ObservationIgnored private var count = 0
 
@@ -158,7 +158,11 @@ public final class Brain {
     private func end(_ id: UUID, _ state: Turn.State, _ answer: String) {
         guard turns.contains(where: { $0.id == id && $0.state == .working }) else { return }
         let job = jobs[id]
-        edit(id) { ($0.state, $0.step) = (state, nil); if !answer.isEmpty { $0.answer = answer }; if state == .done, let job { $0.files = Self.made(since: job.began, namedIn: answer) } }
+let files = state == .done ? job.map { Self.made(since: $0.began, namedIn: answer) } ?? [] : []
+        edit(id) { turn in
+            (turn.state, turn.step, turn.files) = (state, nil, files)
+            if !answer.isEmpty { turn.answer = answer }
+        }
         for card in job?.cards ?? [] { reply(card, .no) }
         if job != nil, state != .stopped { unseen.insert(id); landed += 1 }
         rouse()

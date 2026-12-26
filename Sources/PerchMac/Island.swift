@@ -121,12 +121,12 @@ public final class Island {
         withObservationTracking { _ = brain.isWorking; _ = brain.landed } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
-                if brain.landed != before {
-                    bloom()
-                    if !isHearing, draft.isEmpty, let turn = brain.turns.last(where: { $0.state != .working && brain.unseen.contains($0.id) }) { brain.show(turn.id); isHeld = true }
+                if self.brain.landed != before {
+                    self.bloom()
+                    if !self.isHearing, self.draft.isEmpty, let turn = self.brain.turns.last(where: { $0.state != .working && self.brain.unseen.contains($0.id) }) { self.brain.show(turn.id); self.isHeld = true }
                 }
-                settle()
-                follow()
+                self.settle()
+                self.follow()
             }
         }
     }
