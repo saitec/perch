@@ -111,19 +111,19 @@ func fails(_ work: () throws -> Void) -> Bool { do { try work(); return false } 
 do {
     let invite = Invite.fresh(mac: "Test Mac & co", port: 47872, hosts: ["192.168.1.4", "100.64.0.2"])
     check("the link holds everything", Invite(link: invite.link) == invite)
-    let far = Invite.fresh(mac: "Ada + Bo & co", port: 47872, hosts: ["192.168.1.4"], site: "https://perch.example.com", room: String(repeating: "a1", count: 32))
-    check("so does the one for the web", Invite(link: far.link) == far && far.link.absoluteString.hasPrefix("https://perch.example.com/#"))
+    let far = Invite.fresh(mac: "Ada + Bo & co", port: 47872, hosts: ["192.168.1.4"], site: "https://perch.link", room: String(repeating: "a1", count: 32))
+    check("so does the one for the web", Invite(link: far.link) == far && far.link.absoluteString.hasPrefix("https://perch.link/#"))
     check("where the key stays behind the #", far.link.query() == nil && far.link.fragment()?.contains("k=") == true && !far.link.absoluteString.contains("+"))
     check("a short key is no key", Invite(link: URL(string: "perch://pair?d=\(invite.device)&k=AAAA&m=x&p=1")!) == nil)
-    for no in ["http://perch.example.com", "http://127.0.0.1.example.com", "ftp://perch.example.com", "https://me@perch.example.com", "perch", ""] { check("\(no.isEmpty ? "nothing" : no) is no web app", Invite.site(no) == nil) }
-    check("a web address is tidied", Invite.site(" https://Perch.example.com/some/page#x\n") == "https://perch.example.com")
+    for no in ["http://perch.link", "http://127.0.0.1.example.com", "ftp://perch.link", "https://me@perch.link", "perch", ""] { check("\(no.isEmpty ? "nothing" : no) is no web app", Invite.site(no) == nil) }
+    check("a web address is tidied", Invite.site(" https://Perch.link/some/page#x\n") == "https://perch.link")
     check("a code from an open page is refused", Invite(link: URL(string: far.link.absoluteString.replacing("https:", with: "http:"))!) == nil)
     let room = String(repeating: "ab", count: 32), typed = Invite.typed("234567ACEHKX", mac: "Mac", port: 1, hosts: [], site: nil, room: room)
     check("twelve signs make the same key as in line.js", typed?.device == "54AACBFB-AE69-0334-BADF-00575820F91A" && typed?.key.base64EncodedString() == "ePkOn/hTqYrWb+Q0YIbhUnEvux1lYBLlIsPepgVxmFk=")
     check("a code can be typed as it comes", Invite.code(" 2345 67ac-ehkx ") == "234567ACEHKX" && Invite.code("234567ACEHK") == nil && Invite.code("234567ACEHK0") == nil)
     let blank = #"<meta name="perch" data-site="" data-room="" data-mac="">"#
-    check("the Charm's page learns where to go", Phones.page(blank, site: "https://perch.example.com", room: room, mac: "Ada's <Mac>\"") == #"<meta name="perch" data-site="https://perch.example.com" data-room="\#(room)" data-mac="Adas Mac">"#)
-    check("and never anywhere odd", Phones.page(blank, site: "https://a.b\" onload=\"", room: room, mac: "") == nil && Phones.page(blank, site: "https://perch.example.com", room: "x", mac: "") == nil)
+    check("the Charm's page learns where to go", Phones.page(blank, site: "https://perch.link", room: room, mac: "Ada's <Mac>\"") == #"<meta name="perch" data-site="https://perch.link" data-room="\#(room)" data-mac="Adas Mac">"#)
+    check("and never anywhere odd", Phones.page(blank, site: "https://a.b\" onload=\"", room: room, mac: "") == nil && Phones.page(blank, site: "https://perch.link", room: "x", mac: "") == nil)
     check("other links are ignored", Invite(link: URL(string: "https://pair?d=1")!) == nil)
 
     let phone = Handshake.Phone(device: invite.device, key: invite.key)

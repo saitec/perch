@@ -94,6 +94,70 @@ private struct Edge: View, Animatable {
     }
 }
 
+/// The light around the open island, inside its edge and spilling over it. The middle stays black, for the words.
+/// It goes around once when the island opens, and keeps turning only while `isBusy`. Otherwise it stands still.
+public struct Glow<Outline: Shape>: View {
+    let outline: Outline, much: Double, isWarm: Bool, isBusy: Bool, along: Double, hasNotch: Bool, at: Double?
+    @State private var turned = 0.0
+    @Environment(\.accessibilityReduceMotion) private var still
+    /// `along` is how far you are in the ideas, 0 to 1. Pass a moment for a light that stands still.
+    public init(_ outline: Outline, much: Double = 1, isWarm: Bool = false, isBusy: Bool = false, along: Double = 0, hasNotch: Bool = true, at: Double? = nil) {
+        (self.outline, self.much, self.isWarm, self.isBusy, self.along, self.hasNotch, self.at) = (outline, much, isWarm, isBusy, along, hasNotch, at)
+    }
+    public var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 15, paused: !isBusy || still || at != nil)) { now in
+            let time = isBusy && !still ? at ?? now.date.timeIntervalSinceReferenceDate : 0
+            Ring(turn: turned + along * 140, heat: isWarm ? 1 : 0, much: much, time: time, outline: outline, hasNotch: hasNotch)
+        }
+        .animation(.easeInOut(duration: 0.5), value: isWarm).animation(.easeInOut(duration: 0.4), value: much).animation(still ? nil : .timingCurve(0.16, 1, 0.3, 1, duration: 0.6), value: along)
+        .onAppear { if !still, at == nil { withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: 1.4)) { turned = 360 } } }
+        .allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+private struct Ring<Outline: Shape>: View, Animatable {
+    var turn: Double, heat: Double, much: Double
+    let time: Double, outline: Outline, hasNotch: Bool
+    var animatableData: AnimatablePair<Double, AnimatablePair<Double, Double>> {
+        get { .init(turn, .init(heat, much)) }
+        set { (turn, heat, much) = (newValue.first, newValue.second.first, newValue.second.second) }
+    }
+    /// How far it spills over, and how small it's drawn.
+    private static var spill: CGFloat { 44 }
+    private static var small: CGFloat { 2 }
+
+    var body: some View {
+        GeometryReader { space in
+            let whole = CGSize(width: space.size.width + 2 * Self.spill, height: space.size.height + 2 * Self.spill)
+            Canvas { canvas, _ in draw(&canvas, space.size, whole) }
+                .frame(width: whole.width / Self.small, height: whole.height / Self.small)
+                .scaleEffect(Self.small, anchor: .topLeading)
+                .offset(x: -Self.spill, y: -Self.spill)
+        }
+    }
+    private func draw(_ canvas: inout GraphicsContext, _ size: CGSize, _ whole: CGSize) {
+        canvas.scaleBy(x: 1 / Self.small, y: 1 / Self.small)
+        // Nothing along the top of the screen: the light comes up from under the edge.
+        if hasNotch { canvas.clip(to: Path(CGRect(x: 0, y: Self.spill + 1, width: whole.width, height: whole.height))) }
+        let path = outline.path(in: CGRect(x: Self.spill, y: Self.spill - (hasNotch ? 30 : 0), width: size.width, height: size.height + (hasNotch ? 30 : 0)))
+        let angle = Angle.degrees((turn + time * 40).truncatingRemainder(dividingBy: 360) + 200)
+        let paint = GraphicsContext.Shading.conicGradient(Gradient(colors: colors), center: CGPoint(x: whole.width / 2, y: whole.height / 2), angle: angle)
+        let breath = time == 0 ? 1 : 0.9 + 0.1 * sin(time * 1.6)
+        for (width, blur, share) in [(30.0, 18.0, 0.8), (9.0, 6.0, 0.9), (2.5, 0.8, 1.0)] {
+            canvas.drawLayer { layer in
+                layer.opacity = much * share * breath
+                layer.addFilter(.blur(radius: blur / Self.small))
+                layer.stroke(path, with: paint, lineWidth: width)
+            }
+        }
+    }
+    /// The bloom's colours, and violet between them. Warm is only for a question.
+    private var colors: [Color] {
+        let day = [0x6FE1FC, 0x34A9F4, 0x5B6EF5, 0x9A6BFF, 0xC98BFF, 0x5B6EF5, 0x34A9F4, 0x6FE1FC], evening = [0xFFD27D, 0xFF9A5F, 0xF0649A, 0xC65AD6, 0xF0649A, 0xFF9A5F, 0xFFB46B, 0xFFD27D]
+        return zip(day, evening).map { Color(hex: $0).mix(with: Color(hex: $1), by: heat) }
+    }
+}
+
 /// What a job has done so far, as symbols. The last one is now.
 public struct Trail: View {
     let symbols: [String], size: CGFloat

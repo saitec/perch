@@ -28,7 +28,7 @@ Perch controls a Mac from its notch, a browser or an iPhone. The apps are SwiftU
 5. Changing `Wire.swift` or `Sealed.swift` changes the iPhone app and `Web/public/line.js` too. Old ones must still understand it, or say so in the release.
 6. Never touch `~/.claude/settings.json` outside `Hooks.update`, and only when the person flips the switch.
 7. No secrets in logs. The keys stay in `phones.json` and `room` (0600), the phone's keychain and the browser's storage. The relay never sees one.
-8. White on a sky (`Sky`), the island is always black, with the sky only as a thin edge below (`Horizon`). Figtree for anything short, the system font for long reading. The bloom brings the colour, warm only when it asks. Its shape lives in `Bloom.swift`, `bloom.js` and `bloom.py`: change all three.
+8. White on a sky (`Sky`), the island is always black, with light only around its edge (`Glow`), never behind words. Figtree for anything short, the system font for long reading. The bloom brings the colour, warm only when it asks. Its shape lives in `Bloom.swift`, `bloom.js` and `bloom.py`: change all three.
 9. Never more than four words to read at a time (`Turn.headline`, `Card.headline`, `String.words`). The rest waits behind a tap. A symbol or a picture beats a word.
 10. The island is for giving the Mac a task. No switches, no music, no sliders. It opens plain, ready to type. The ideas come only when somebody reaches for them, and every idea is a sentence you could have said.
 11. Tidying touches only what the job itself opened or made. Files go to the Trash, never further. When in doubt, it isn't ours.

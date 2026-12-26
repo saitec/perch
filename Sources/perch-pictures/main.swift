@@ -202,7 +202,7 @@ MainActor.assumeIsolated {
     draw("phone-controls", phone, into: folder, page(sample) { AnyView(ControlsPage(link: $0)) })
     draw("phone-trackpad", phone, into: folder, page(sample) { AnyView(TrackpadPage(link: $0)) })
     draw("settings", CGSize(width: 460, height: 480), light: true, into: folder, HelloPage())
-    let phones = Phones(brain: brain(), file: URL.temporaryDirectory.appending(path: "perch-pictures/phones.json"), door: 0, site: "https://perch.example.com")
+    let phones = Phones(brain: brain(), file: URL.temporaryDirectory.appending(path: "perch-pictures/phones.json"), door: 0, site: "https://perch.link")
     draw("settings-phones", CGSize(width: 460, height: 480), light: true, into: folder, PhonesPage(phones))
     phones.offer()
     draw("settings-code", CGSize(width: 460, height: 480), light: true, into: folder, PhonesPage(phones))
