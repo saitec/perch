@@ -167,7 +167,8 @@ phone -page ask; sleep 5; xcrun simctl io "$id" screenshot together/phone-ask.pn
 
 # And the browser.
 open /Applications/Perch.app; sleep 2; press Phones || true; sleep 1; screencapture -x together/mac-phones.png
-press "Add a phone" || true; sleep 2; inside 207 430; sleep 1
+# The list pushed the button up a little.
+inside 230 307; sleep 2; inside 207 430; sleep 1
 limit 240 node Web/together.js "$(pbpaste)" together || failed=1
 screencapture -x together/mac-after-web.png
 exit $failed

@@ -53,8 +53,11 @@ public struct Bloom: View {
             canvas.drawLayer { layer in
                 layer.addFilter(.shadow(color: ink.deep.opacity(0.5), radius: whole * 0.03, y: whole * 0.012))
                 let arrow = Self.arrow(middle, whole, lift: lift), dark = GraphicsContext.Shading.linearGradient(Gradient(colors: Self.night), startPoint: at(0.5, 0.35), endPoint: at(0.5, 0.65))
-                layer.fill(arrow, with: dark)
-                layer.stroke(arrow, with: dark, style: StrokeStyle(lineWidth: whole * 0.072, lineJoin: .round))
+                // Both as one, or the edge would throw its shadow on the middle.
+                layer.drawLayer { one in
+                    one.fill(arrow, with: dark)
+                    one.stroke(arrow, with: dark, style: StrokeStyle(lineWidth: whole * 0.072, lineJoin: .round))
+                }
             }
         }
     }

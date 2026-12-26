@@ -15,7 +15,7 @@ public struct RemoteView: View {
     public init(link: Link, first: String = "ask") { self.link = link; _tab = State(initialValue: Tab(rawValue: first) ?? .ask) }
 
     public var body: some View {
-        asking.tint(.white).preferredColorScheme(.dark)
+        asking.tint(Color(hex: 0x1F63DC)).preferredColorScheme(.dark)
             .onChange(of: phase, initial: true) { if phase == .active { link.start() } else if phase == .background { link.stop() } }
             .sensoryFeedback(.success, trigger: link.status == .on) { _, isOn in isOn }
             .sensoryFeedback(.warning, trigger: link.state.cards.count) { old, new in old < new }
@@ -109,7 +109,7 @@ public struct WelcomePage: View {
             #if os(iOS)
                 Button { isScanning = true } label: { Text("Scan your Mac").frame(maxWidth: .infinity) }.buttonStyle(Pill(main: true, tall: 52))
             #endif
-            PasteButton(payloadType: String.self) { words in Task { @MainActor in take(words.first ?? "") } }.labelStyle(.iconOnly).buttonBorderShape(.circle).tint(Ink.deep.opacity(0.55)).padding(.top, 14)
+            PasteButton(payloadType: String.self) { words in Task { @MainActor in take(words.first ?? "") } }.labelStyle(.iconOnly).buttonBorderShape(.circle).tint(Ink.deep).padding(.top, 14)
         }
         .padding(.horizontal, 28).padding(.bottom, 24).frame(maxWidth: .infinity, maxHeight: .infinity).background { Sky() }.foregroundStyle(Ink.words)
         #if os(iOS)
@@ -155,7 +155,7 @@ public struct AskPage: View {
             if let trouble = ear.trouble { Text(trouble).font(.system(size: 14)).foregroundStyle(Ink.bad).multilineTextAlignment(.center) }
             HStack(spacing: 10) {
                 if !link.state.turns.isEmpty, !ear.isOn {
-                    Button { if let working { link.send(.stop(working.id)) } else { link.send(.fresh) } } label: { Label(working == nil ? "Clear" : "Stop", systemImage: working == nil ? "xmark" : "stop.fill") }.buttonStyle(Dot(52, on: working != nil))
+                    Button { if let working { link.send(.stop(working.id)) } else { link.send(.fresh) } } label: { Label(working == nil ? "Clear" : "Stop", systemImage: working == nil ? "xmark" : "stop.fill") }.buttonStyle(Dot(52, on: true))
                 }
                 Group {
                     if ear.isOn {
@@ -166,7 +166,7 @@ public struct AskPage: View {
                             Button { ear.cancel() } label: { Label("Cancel", systemImage: "xmark").labelStyle(.iconOnly).font(.system(size: 15, weight: .bold)).foregroundStyle(Ink.deep).frame(width: 34, height: 34).contentShape(Circle()) }.buttonStyle(.plain)
                         }
                     } else {
-                        TextField("Ask your Mac", text: $draft, prompt: Text(link.state.turns.isEmpty ? "Ask your Mac" : "Ask").foregroundStyle(Ink.deep.opacity(0.62)), axis: .vertical).textFieldStyle(.plain).font(.fig(18, bold: false)).tint(Ink.deep).lineLimit(1...5).focused($isTyping).submitLabel(.send)
+                        TextField("Ask your Mac", text: $draft, prompt: Text(link.state.turns.isEmpty ? "Ask your Mac" : "Ask").foregroundStyle(Ink.deep.opacity(0.62)), axis: .vertical).textFieldStyle(.plain).font(.fig(18, bold: false)).tint(Ink.deep).environment(\.colorScheme, .light).lineLimit(1...5).focused($isTyping).submitLabel(.send)
                             // A field that grows adds a line on return. Here return sends.
                             .onChange(of: draft) { if draft.hasSuffix("\n") { ask(draft) } }.onSubmit { ask(draft) }
                     }
@@ -293,8 +293,8 @@ public struct TrackpadPage: View {
                 }
                 .scrollIndicators(.hidden)
                 // Letters go over as they're typed. One space always sits in the field, so delete has something to take away.
-                TextField("Type on your Mac", text: $text, prompt: Text("Type on your Mac").foregroundStyle(Ink.faint)).textFieldStyle(.plain).font(.system(size: 17)).focused($isTyping).autocorrectionDisabled()
-                    .padding(.horizontal, 16).frame(height: 46).background(Ink.wash, in: Capsule())
+                TextField("Type on your Mac", text: $text, prompt: Text("Type on your Mac").foregroundStyle(Ink.deep.opacity(0.62))).textFieldStyle(.plain).font(.fig(18, bold: false)).foregroundStyle(Ink.deep).tint(Ink.deep).environment(\.colorScheme, .light).focused($isTyping).autocorrectionDisabled()
+                    .padding(.horizontal, 20).frame(height: 52).background(.white, in: Capsule())
                     .onChange(of: isTyping) { text = isTyping ? "\u{200B}" : "" }
                     .onChange(of: text) { old, new in typed(old, new) }
                     .onSubmit { press("return"); isTyping = true }
