@@ -10,19 +10,19 @@ import UIKit
 
 @main
 struct PerchApp: App {
-    @MainActor static let link = Link.fromLaunch
+    @MainActor static let link = PerchRemote.Link.fromLaunch
     var body: some Scene {
         WindowGroup { RemoteView(link: Self.link, first: UserDefaults.standard.string(forKey: "page") ?? "ask") }
     }
 }
 
-private extension Link {
+private extension PerchRemote.Link {
     /// `-demo YES` shows made-up things, for the pictures in the README. Otherwise it's the real Mac.
-    @MainActor static var fromLaunch: Link {
+    @MainActor static var fromLaunch: PerchRemote.Link {
         #if DEBUG
-            if UserDefaults.standard.bool(forKey: "demo") { return Link(showing: .demo) }
+            if UserDefaults.standard.bool(forKey: "demo") { return PerchRemote.Link(showing: .demo) }
         #endif
-        return Link(vault: .keychain, name: UIDevice.current.name)
+        return PerchRemote.Link(vault: .keychain, name: UIDevice.current.name)
     }
 }
 
