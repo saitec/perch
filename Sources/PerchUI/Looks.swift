@@ -14,6 +14,8 @@ public enum Ink {
     public static let soft = Color.white.opacity(0.74)
     public static let faint = Color.white.opacity(0.52)
     public static let wash = Color.white.opacity(0.17)
+    /// The same on the sky, where white on white wouldn't show.
+    public static let shade = Color(hex: 0x04104F).opacity(0.2)
     /// It worked, it wants an answer, it didn't work.
     public static let good = Color(hex: 0x8CF5D2)
     public static let ask = Color(hex: 0xFFC08A)
@@ -23,6 +25,13 @@ public enum Ink {
 public extension Font {
     static func fig(_ size: CGFloat, bold: Bool = true) -> Font { .custom(bold ? "Figtree-SemiBold" : "Figtree-Medium", size: size) }
 }
+
+/// Behind a button that isn't the main one: light in the black island, dark on the bright sky.
+public struct Wash: ShapeStyle {
+    public func resolve(in environment: EnvironmentValues) -> Color { environment.isOnSky ? Ink.shade : Ink.wash }
+}
+public extension ShapeStyle where Self == Wash { static var wash: Wash { Wash() } }
+public extension EnvironmentValues { @Entry var isOnSky = false }
 
 /// What a job left behind, and one touch to be rid of it.
 public struct TidyRow: View {
@@ -56,7 +65,7 @@ public struct Dot: ButtonStyle {
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label.labelStyle(.iconOnly).font(.system(size: size * 0.42, weight: .semibold))
             .foregroundStyle(on ? Ink.deep : Ink.words).frame(width: size, height: size)
-            .background(on ? Color.white : Ink.wash, in: Circle()).contentShape(Circle())
+            .background(on ? AnyShapeStyle(.white) : AnyShapeStyle(.wash), in: Circle()).contentShape(Circle())
             .opacity(isEnabled ? 1 : 0.35).scaleEffect(configuration.isPressed ? 0.92 : 1).animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
@@ -69,7 +78,7 @@ public struct Pill: ButtonStyle {
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.fig(tall * 0.44)).lineLimit(1).fixedSize()
             .foregroundStyle(main ? Ink.deep : Ink.words).padding(.horizontal, tall * 0.5).frame(height: tall)
-            .background(main ? Color.white : Ink.wash, in: Capsule()).contentShape(Capsule())
+            .background(main ? AnyShapeStyle(.white) : AnyShapeStyle(.wash), in: Capsule()).contentShape(Capsule())
             .opacity(isEnabled ? 1 : 0.35).scaleEffect(configuration.isPressed ? 0.95 : 1).animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
@@ -142,7 +151,7 @@ public struct CardView: View {
         .foregroundStyle(Ink.words).animation(.spring(response: 0.36, dampingFraction: 1), value: isOpen)
     }
     private func choice(_ name: String, _ symbol: String, main: Bool = false, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: symbol).font(.system(size: size * 1.2, weight: .bold)).foregroundStyle(main ? Ink.deep : Ink.words).frame(maxWidth: .infinity).frame(height: size * 3).background(main ? Color.white : Ink.wash, in: Capsule()).contentShape(Capsule()) }
+        Button(action: action) { Image(systemName: symbol).font(.system(size: size * 1.2, weight: .bold)).foregroundStyle(main ? Ink.deep : Ink.words).frame(maxWidth: .infinity).frame(height: size * 3).background(main ? AnyShapeStyle(.white) : AnyShapeStyle(.wash), in: Capsule()).contentShape(Capsule()) }
             .buttonStyle(.plain).accessibilityLabel(name)
     }
 }

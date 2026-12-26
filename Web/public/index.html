@@ -34,31 +34,31 @@
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4.5 9.5 9 5M5 9.5h9a5 5 0 0 1 0 10h-3"/></symbol>
   </svg>
 
-  <div class="sky" aria-hidden="true"><i></i><i></i><i></i></div>
+  <canvas id="sky" aria-hidden="true"></canvas>
   <div class="edge" aria-hidden="true"></div>
 
   <header>
     <p id="where" role="status"></p>
     <nav id="dots" aria-label="Jobs"></nav>
-    <button class="round" id="peek" aria-label="See your Mac" hidden><svg><use href="#i-screen"/></svg></button>
-    <button class="round" id="leave" aria-label="Disconnect" hidden><svg><use href="#i-leave"/></svg></button>
+    <button class="round big" id="peek" aria-label="See your Mac" hidden><svg><use href="#i-screen"/></svg></button>
+    <button class="round big" id="leave" aria-label="Disconnect" hidden><svg><use href="#i-leave"/></svg></button>
   </header>
 
   <main>
-    <canvas id="bloom" width="720" height="720" aria-hidden="true"></canvas>
+    <button id="petals" aria-label="Talk to your Mac"><canvas id="bloom" width="720" height="720"></canvas></button>
     <h1 id="say" aria-live="polite"></h1>
     <div class="row" id="chips"></div>
     <p id="whole" hidden></p>
   </main>
 
   <form id="ask" hidden autocomplete="off">
-    <button type="button" class="round big" id="stop" aria-label="Stop" hidden><svg><use href="#i-stop"/></svg></button>
     <input id="words" aria-label="Ask your Mac" placeholder="Ask your Mac" enterkeyhint="send" maxlength="4000">
-    <button type="button" class="round big solid" id="talk" aria-label="Talk"><svg><use href="#i-mic"/></svg></button>
-    <button class="round big solid" id="send" aria-label="Send" hidden><svg><use href="#i-up"/></svg></button>
+    <button type="button" class="round big ink" id="talk" aria-label="Talk"><svg><use href="#i-mic"/></svg></button>
+    <button type="button" class="round big ink" id="stop" aria-label="Stop" hidden><svg><use href="#i-stop"/></svg></button>
+    <button class="round big ink" id="send" aria-label="Send" hidden><svg><use href="#i-up"/></svg></button>
   </form>
 
-  <dialog id="glass" aria-label="Your Mac's screen"><img id="view" alt="Your Mac's screen"><button class="round" id="shut" aria-label="Close"><svg><use href="#i-close"/></svg></button></dialog>
+  <dialog id="glass" aria-label="Your Mac's screen"><img id="view" alt="Your Mac's screen"><button class="round big solid" id="quit" aria-label="Disconnect"><svg><use href="#i-leave"/></svg></button><button class="round big solid" id="shut" aria-label="Close"><svg><use href="#i-close"/></svg></button></dialog>
   <noscript>Perch needs JavaScript.</noscript>
 </body>
 </html>

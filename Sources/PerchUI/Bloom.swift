@@ -90,26 +90,54 @@ public struct Bloom: View {
     }
 }
 
-/// A clear day: deep above, bright below, a few clouds. The phone lives in it.
+/// A clear day that drifts, warm when there's a question. While the Mac works,
+/// small signs stream up through it. Web/public/sky.js draws the same as a shader.
 public struct Sky: View {
-    let isWarm: Bool
-    public init(isWarm: Bool = false) { self.isWarm = isWarm }
+    let isWarm: Bool, isWorking: Bool, at: Double?
+    @Environment(\.accessibilityReduceMotion) private var still
+    /// Pass a moment for a sky that stands still.
+    public init(isWarm: Bool = false, isWorking: Bool = false, at: Double? = nil) { (self.isWarm, self.isWorking, self.at) = (isWarm, isWorking, at) }
+
     public var body: some View {
         ZStack {
-            day([0x2370E8, 0x2F8CF3, 0x44B8FB, 0x7DEAFF], corner: 0x6673F6, clouds: 1)
-            day([0x6A58EA, 0xE0668C, 0xF58A78, 0xFFAB7C], corner: 0xFF9A7A, clouds: 0.35).opacity(isWarm ? 1 : 0)
+            moving(20) { mesh($0, Self.day) }
+            if isWarm { moving(20) { mesh($0, Self.dusk) }.transition(.opacity) }
+            if isWorking { moving(15) { signs($0) }.transition(.opacity) }
         }
-        .animation(.easeInOut(duration: 0.7), value: isWarm).ignoresSafeArea().accessibilityHidden(true)
+        .animation(.easeInOut(duration: 0.7), value: isWarm).animation(.easeInOut(duration: 0.9), value: isWorking).ignoresSafeArea().accessibilityHidden(true).allowsHitTesting(false)
     }
-    private func day(_ inks: [Int], corner: Int, clouds: Double) -> some View {
+    @ViewBuilder private func moving(_ times: Double, @ViewBuilder _ draw: @escaping (Double) -> some View) -> some View {
+        if let at { draw(at) } else if still { draw(8) } else { TimelineView(.animation(minimumInterval: 1 / times)) { draw($0.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 86400)) } }
+    }
+
+    private static let day = [0x1A59DE, 0x2C6CF0, 0x6B6BFA, 0x2A7DF2, 0x4A9CFF, 0x4F78F6, 0x319CF7, 0x2F8CF3, 0x3FB4FC, 0x5CCCFF, 0x8FE4FF, 0x5CC8FF].map { Color(hex: $0) }
+    private static let dusk = [0x6652E5, 0x9A58D0, 0xFF9476, 0xB557B4, 0xE8649A, 0xEE6E86, 0xE86486, 0xF2807A, 0xF58A78, 0xFF9C74, 0xFFB887, 0xFFAE80].map { Color(hex: $0) }
+    /// Three across, four down. The edges stay, the middle wanders.
+    private func mesh(_ time: Double, _ inks: [Color]) -> some View {
+        let sway = { (speed: Double, start: Double, far: Double) in Float(sin(time * speed + start) * far) }
+        return MeshGradient(width: 3, height: 4, points: [
+            [0, 0], [0.5 + sway(0.23, 0, 0.18), 0], [1, 0],
+            [0, 0.34 + sway(0.31, 1, 0.10)], [0.5 + sway(0.27, 2, 0.24), 0.34 + sway(0.36, 3, 0.11)], [1, 0.30 + sway(0.29, 4, 0.10)],
+            [0, 0.68 + sway(0.26, 5, 0.09)], [0.5 + sway(0.33, 6, 0.24), 0.68 + sway(0.24, 7, 0.10)], [1, 0.70 + sway(0.35, 8, 0.09)],
+            [0, 1], [0.5 + sway(0.21, 9, 0.2), 1], [1, 1],
+        ], colors: inks)
+    }
+    private func signs(_ time: Double) -> some View {
         Canvas { canvas, size in
-            let all = CGRect(origin: .zero, size: size), long = max(size.width, size.height)
-            canvas.fill(Path(all), with: .linearGradient(Gradient(stops: zip(inks, [0, 0.52, 0.78, 1]).map { .init(color: Color(hex: $0), location: $1) }), startPoint: CGPoint(x: size.width * 0.6, y: 0), endPoint: CGPoint(x: size.width * 0.4, y: size.height)))
-            canvas.fill(Path(all), with: .radialGradient(Gradient(colors: [Color(hex: corner), Color(hex: corner).opacity(0)]), center: CGPoint(x: size.width, y: 0), startRadius: 0, endRadius: long * 0.5))
-            canvas.addFilter(.blur(radius: long * 0.022))
-            for (x, y, wide) in [(-0.02, 1.02, 0.13), (0.20, 1.06, 0.10), (1.02, 0.97, 0.15), (0.80, 1.04, 0.11), (0.55, 1.10, 0.10)] {
-                let far = long * wide
-                canvas.fill(Path(ellipseIn: CGRect(x: size.width * x - far, y: size.height * y - far, width: far * 2, height: far * 2)), with: .color(.white.opacity(0.75 * clouds)))
+            let ink = ".:-=+*^".map { canvas.resolve(Text(String($0)).font(.system(size: 13, weight: .semibold, design: .monospaced)).foregroundStyle(.white)) }
+            let wide = 14.0, tall = 20.0
+            for y in 0..<Int(size.height / tall + 1) {
+                for x in 0..<Int(size.width / wide + 1) {
+                    let (dx, dy) = (Double(x), Double(y))
+                    let a = sin(dx * 0.35 + sin(dy * 0.21 - time * 0.9) * 1.6), b = sin(dy * 0.28 + time * 1.4 + cos(dx * 0.23 + time * 0.4) * 1.7)
+                    let much = pow(max(0, (a + b) / 4 + 0.5), 1.5), sign = Int(much * 7.99)
+                    guard sign > 0 else { continue }
+                    let spot = CGPoint(x: (dx + 0.5) * wide, y: (dy + 0.5) * tall)
+                    // Quieter in the middle, where the words are.
+                    let away = min(max((hypot(spot.x / size.width - 0.5, spot.y / size.height - 0.52) - 0.1) / 0.52, 0), 1)
+                    canvas.opacity = (0.12 + 0.5 * much) * (0.28 + 0.72 * away)
+                    canvas.draw(ink[sign - 1], at: spot)
+                }
             }
         }
     }

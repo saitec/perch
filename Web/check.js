@@ -83,7 +83,10 @@ try {
     page.on('request', one => calls.push(one.url()))
     return page
   }
+  // A browser under test has no ears, so it gets some.
+  const ears = () => { globalThis.SpeechRecognition = globalThis.webkitSpeechRecognition = class { start() { setTimeout(() => this.onresult({ results: [[{ transcript: 'please turn the kitchen lights off' }]] }), 50) } stop() { this.onend() } } }
   const phone = await visitor(393, 852, { hasTouch: true, isMobile: true }), laptop = await visitor(1280, 800)
+  await phone.addInitScript(ears)
   const shot = async name => { await wait(900); await phone.screenshot({ path: `${shots}web-${name}.png` }); await laptop.screenshot({ path: `${shots}web-${name}-laptop.png` }) }
   const both = act => Promise.all([phone, laptop].map(act)), says = page => page.locator('#say').textContent()
 
@@ -111,6 +114,7 @@ try {
   mac.news({ turns: [turn] })
   await until(async () => await says(phone) === 'Making the PDF', 'The browser shows the step')
   await shot('working')
+  sure(await phone.locator('#sky').count() === 1, 'The sky is a living one')
   await phone.getByRole('button', { name: 'Stop' }).click()
   await until(() => mac.has('stop')?._0 === id, 'Stop stops it')
   mac.news({ cards: [{ id: crypto.randomUUID().toUpperCase(), title: 'Run this command?', detail: 'git push origin main', offersAlways: true }] })
@@ -139,6 +143,13 @@ try {
   mac.news({ turns: [{ ...turn, mess: { windows: 0, files: 0, undo: true } }] })
   await phone.getByRole('button', { name: 'Undo' }).click()
   await until(() => mac.has('tidy')?._1 === 'undo', 'Undo brings them back')
+
+  console.log('Talking')
+  await phone.getByRole('button', { name: 'Talk to your Mac' }).click()
+  await until(async () => await says(phone) === 'the kitchen lights off', 'Tapping the petals listens')
+  await shot('talk')
+  await phone.getByRole('button', { name: 'Send' }).click()
+  await until(() => mac.has('ask')?._0 === 'please turn the kitchen lights off', 'And sends what it heard')
 
   console.log('Looking')
   await phone.getByRole('button', { name: 'See your Mac' }).click()
@@ -177,7 +188,7 @@ try {
     await page.close()
   }
   sure(await laptop.evaluate(() => { const all = [...document.querySelectorAll('[id]')].map(one => one.id); return all.length === new Set(all).size }), 'Every name on the page is used once')
-  const weight = (await Promise.all(['', 'app.js', 'line.js', 'style.css', 'figtree.woff2', 'bloom.js'].map(name => fetch(`${site}/${name}`).then(one => one.arrayBuffer())))).reduce((sum, one) => sum + one.byteLength, 0) / 1024
+  const weight = (await Promise.all(['', 'app.js', 'line.js', 'style.css', 'figtree.woff2', 'bloom.js', 'sky.js'].map(name => fetch(`${site}/${name}`).then(one => one.arrayBuffer())))).reduce((sum, one) => sum + one.byteLength, 0) / 1024
   sure(weight < 160, `It loads ${Math.round(weight)} KB, under 160`)
   sure(calls.every(one => one.startsWith(site) || one.startsWith('blob:') || one.startsWith('data:')), 'It calls nobody else')
   sure(!errors.filter(one => !/WebSocket/.test(one)).length, `No errors on the page ${errors.filter(one => !/WebSocket/.test(one))[0] ?? ''}`)

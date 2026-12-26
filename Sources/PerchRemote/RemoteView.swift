@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-//  The phone app: four tabs, and a card on top whenever the Mac needs a yes.
+//  The phone app: one place to ask, and the Mac itself one touch away. A card
+//  comes on top whenever the Mac needs a yes.
 
 import PerchKit
 import PerchUI
@@ -15,7 +16,7 @@ public struct RemoteView: View {
     public init(link: Link, first: String = "ask") { self.link = link; _tab = State(initialValue: Tab(rawValue: first) ?? .ask) }
 
     public var body: some View {
-        asking.tint(Color(hex: 0x1F63DC)).preferredColorScheme(.dark)
+        asking.environment(\.isOnSky, true).tint(Color(hex: 0x1F63DC)).preferredColorScheme(.dark)
             .onChange(of: phase, initial: true) { if phase == .active { link.start() } else if phase == .background { link.stop() } }
             .sensoryFeedback(.success, trigger: link.status == .on) { _, isOn in isOn }
             .sensoryFeedback(.warning, trigger: link.state.cards.count) { old, new in old < new }
@@ -33,14 +34,26 @@ public struct RemoteView: View {
     }
     @ViewBuilder private var pages: some View { if link.home == nil { WelcomePage(link: link) } else { tabs } }
     private var tabs: some View {
-        TabView(selection: $tab) {
-            SwiftUI.Tab(value: Tab.ask) { page { AskPage(link: link) } } label: { Image(systemName: "arrowshape.up.fill").accessibilityLabel("Ask") }
-            SwiftUI.Tab(value: Tab.controls) { page { ControlsPage(link: link) } } label: { Image(systemName: "slider.horizontal.3").accessibilityLabel("Controls") }
-            SwiftUI.Tab(value: Tab.trackpad) { page { TrackpadPage(link: link) } } label: { Image(systemName: "hand.point.up.left.fill").accessibilityLabel("Trackpad") }
-            SwiftUI.Tab(value: Tab.screen) { page { ScreenPage(link: link, isShown: tab == .screen) } } label: { Image(systemName: "macbook").accessibilityLabel("Screen") }
+        PageFrame(link: link) {
+            VStack(spacing: 0) {
+                switch tab {
+                case .ask: AskPage(link: link)
+                case .screen: ScreenPage(link: link)
+                case .trackpad: TrackpadPage(link: link)
+                case .controls: ControlsPage(link: link)
+                }
+                if tab != .ask {
+                    HStack(spacing: 14) { place(.screen, "Screen", "macbook"); place(.trackpad, "Trackpad", "hand.point.up.left.fill"); place(.controls, "Controls", "slider.horizontal.3") }.padding(.vertical, 10)
+                }
+            }
         }
+        .overlay(alignment: .topTrailing) {
+            Button { tab = tab == .ask ? .screen : .ask } label: { Label(tab == .ask ? "Your Mac" : "Back", systemImage: tab == .ask ? "macbook" : "xmark").contentTransition(.symbolEffect(.replace)) }
+                .buttonStyle(Dot(56)).padding(.trailing, 16).padding(.top, 4)
+        }
+        .foregroundStyle(Ink.words).animation(.spring(response: 0.36, dampingFraction: 1), value: tab).sensoryFeedback(.selection, trigger: tab)
     }
-    private func page(_ content: () -> some View) -> some View { PageFrame(link: link, content: content) }
+    private func place(_ to: Tab, _ name: String, _ symbol: String) -> some View { Button { tab = to } label: { Label(name, systemImage: symbol) }.buttonStyle(Dot(66, on: tab == to)) }
 }
 
 /// The name on top, the card when there's one, and the sky behind.
@@ -58,28 +71,28 @@ public struct PageFrame<Content: View>: View {
             } label: {
                 VStack(spacing: 0) {
                     HStack(spacing: 8) {
-                        Circle().fill(link.status == .on ? Ink.good : link.status == .refused ? Ink.bad : Ink.ask).frame(width: 7, height: 7)
+                        Circle().fill(link.status == .on ? Ink.good : link.status == .refused ? Ink.bad : Ink.ask).frame(width: 10, height: 10)
                         // Connected needs no words.
-                        if link.status != .on { Text(headline).font(.fig(15)) }
+                        if link.status != .on { Text(headline).font(.fig(19)) }
                         Spacer(minLength: 0)
                     }
-                    .frame(height: 40).accessibilityElement(children: .combine).accessibilityLabel(headline)
+                    .frame(height: 56).accessibilityElement(children: .combine).accessibilityLabel(headline)
                 }
-                .foregroundStyle(Ink.words).padding(.horizontal, 18).padding(.bottom, 8).contentShape(Rectangle())
+                .foregroundStyle(Ink.words).padding(.leading, 22).padding(.trailing, 84).padding(.vertical, 4).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             if let card = link.state.cards.first {
-                CardView(card, size: 16) { reply in
+                CardView(card, size: 20) { reply in
                     link.send(.reply(card: card.id, reply))
                     link.state.cards.removeAll { $0.id == card.id }
                 }
-                .padding(16).background(Ink.wash, in: .rect(cornerRadius: 28, style: .continuous)).padding(.horizontal, 14).padding(.bottom, 8).id(card.id)
+                .padding(16).background(Ink.shade, in: .rect(cornerRadius: 28, style: .continuous)).padding(.horizontal, 14).padding(.bottom, 8).id(card.id)
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .animation(.spring(response: 0.36, dampingFraction: 0.86), value: link.state.cards)
-        .background { Light(mood, round: 54, at: at) }.background { Sky(isWarm: mood == .asking) }.foregroundStyle(Ink.words)
+        .background { Light(mood, round: 54, at: at) }.background { Sky(isWarm: mood == .asking, isWorking: mood == .working, at: at) }.environment(\.isOnSky, true).foregroundStyle(Ink.words)
         .confirmationDialog("Disconnect from \(link.home?.name ?? "this Mac")?", isPresented: $asksToForget, titleVisibility: .visible) { Button("Disconnect", role: .destructive) { link.forget() } }
     }
     private var headline: String {
@@ -103,15 +116,15 @@ public struct WelcomePage: View {
     public var body: some View {
         VStack(spacing: 0) {
             Spacer()
-            Bloom(.resting, at: at).frame(maxWidth: 300, maxHeight: 300)
-            Text("Perch").font(.fig(68)).tracking(-2.4)
+            Bloom(.resting, at: at).frame(maxWidth: 380, maxHeight: 380).padding(.horizontal, -20)
+            Text("Perch").font(.fig(104)).tracking(-5).minimumScaleFactor(0.6).lineLimit(1)
             Spacer()
             #if os(iOS)
-                Button { isScanning = true } label: { Text("Scan your Mac").frame(maxWidth: .infinity) }.buttonStyle(Pill(main: true, tall: 52))
+                Button { isScanning = true } label: { Text("Scan your Mac").frame(maxWidth: .infinity) }.buttonStyle(Pill(main: true, tall: 68))
             #endif
             PasteButton(payloadType: String.self) { words in Task { @MainActor in take(words.first ?? "") } }.labelStyle(.iconOnly).buttonBorderShape(.circle).tint(Ink.deep).padding(.top, 14)
         }
-        .padding(.horizontal, 28).padding(.bottom, 24).frame(maxWidth: .infinity, maxHeight: .infinity).background { Sky() }.foregroundStyle(Ink.words)
+        .padding(.horizontal, 28).padding(.bottom, 24).frame(maxWidth: .infinity, maxHeight: .infinity).background { Sky(at: at) }.foregroundStyle(Ink.words)
         #if os(iOS)
             .sheet(isPresented: $isScanning) { ScanPage { isScanning = false; take($0) } }
         #endif
@@ -136,10 +149,17 @@ public struct AskPage: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            if link.state.turns.isEmpty { Bloom(ear.isOn ? .listening : .resting, level: ear.level, at: at).frame(maxWidth: 270, maxHeight: 270).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle()).onTapGesture { isTyping = false } } else {
+            if ear.isOn || link.state.turns.isEmpty {
+                // Touch the petals and talk. Touch again and it's on its way.
+                VStack(spacing: 10) {
+                    petals(ear.isOn ? .listening : .resting, 380)
+                    if ear.isOn { Text(ear.words.isEmpty ? "Listening" : ear.words.newest).font(.fig(48)).tracking(-1.8).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.5) }
+                }
+                .padding(.horizontal, 20).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle()).onTapGesture { isTyping = false }
+            } else {
                 // One job per page. Swipe for the earlier ones.
                 ScrollView(.horizontal) {
-                    LazyHStack(spacing: 0) { ForEach(link.state.turns) { turn in TurnPage(turn: turn, at: at) { link.send(.tidy(turn.id, $0)) }.containerRelativeFrame(.horizontal).id(turn.id) } }.scrollTargetLayout()
+                    LazyHStack(spacing: 0) { ForEach(link.state.turns) { turn in TurnPage(turn: turn, tidy: { link.send(.tidy(turn.id, $0)) }) { petals(turn.state == .working ? .thinking : .resting, turn.state == .working ? 340 : 230) }.containerRelativeFrame(.horizontal).id(turn.id) } }.scrollTargetLayout()
                 }
                 .scrollTargetBehavior(.paging).scrollPosition(id: $seen).defaultScrollAnchor(.trailing).scrollIndicators(.hidden)
                 .onChange(of: link.state.turns.last?.id) { _, last in withAnimation(.spring(response: 0.4, dampingFraction: 1)) { seen = last } }
@@ -153,35 +173,33 @@ public struct AskPage: View {
     private var bar: some View {
         VStack(spacing: 10) {
             if let trouble = ear.trouble { Text(trouble).font(.system(size: 14)).foregroundStyle(Ink.bad).multilineTextAlignment(.center) }
-            HStack(spacing: 10) {
-                if !link.state.turns.isEmpty, !ear.isOn {
-                    Button { if let working { link.send(.stop(working.id)) } else { link.send(.fresh) } } label: { Label(working == nil ? "Clear" : "Stop", systemImage: working == nil ? "xmark" : "stop.fill") }.buttonStyle(Dot(52, on: true))
+            // One bar, and one button in it: send what's typed, stop the job, or talk.
+            HStack(spacing: 8) {
+                if ear.isOn {
+                    Button { ear.cancel() } label: { sign("xmark", isMain: false) }.buttonStyle(.plain).accessibilityLabel("Cancel")
+                } else {
+                    TextField("Ask your Mac", text: $draft, prompt: Text("Ask your Mac").foregroundStyle(Ink.deep.opacity(0.62)), axis: .vertical).textFieldStyle(.plain).font(.fig(21, bold: false)).foregroundStyle(Ink.deep).tint(Ink.deep).environment(\.colorScheme, .light).lineLimit(1...4).focused($isTyping).submitLabel(.send).padding(.leading, 18)
+                        // A field that grows adds a line on return. Here return sends.
+                        .onChange(of: draft) { if draft.hasSuffix("\n") { ask(draft) } }.onSubmit { ask(draft) }
                 }
-                Group {
-                    if ear.isOn {
-                        HStack(spacing: 10) {
-                            Bloom(.listening, level: ear.level, at: at).frame(width: 30, height: 30)
-                            Text(ear.words.isEmpty ? "Listening" : ear.words.newest).font(.fig(18, bold: false)).foregroundStyle(Ink.deep).lineLimit(1).truncationMode(.head)
-                            Spacer(minLength: 0)
-                            Button { ear.cancel() } label: { Label("Cancel", systemImage: "xmark").labelStyle(.iconOnly).font(.system(size: 15, weight: .bold)).foregroundStyle(Ink.deep).frame(width: 34, height: 34).contentShape(Circle()) }.buttonStyle(.plain)
-                        }
-                    } else {
-                        TextField("Ask your Mac", text: $draft, prompt: Text(link.state.turns.isEmpty ? "Ask your Mac" : "Ask").foregroundStyle(Ink.deep.opacity(0.62)), axis: .vertical).textFieldStyle(.plain).font(.fig(18, bold: false)).tint(Ink.deep).environment(\.colorScheme, .light).lineLimit(1...5).focused($isTyping).submitLabel(.send)
-                            // A field that grows adds a line on return. Here return sends.
-                            .onChange(of: draft) { if draft.hasSuffix("\n") { ask(draft) } }.onSubmit { ask(draft) }
-                    }
-                }
-                .foregroundStyle(Ink.deep).padding(.horizontal, 20).padding(.vertical, 8).frame(minHeight: 52).background(.white, in: .rect(cornerRadius: 26, style: .continuous))
-                if draft.trimmingCharacters(in: .whitespaces).isEmpty || ear.isOn { talk } else {
-                    Button { ask(draft) } label: { Label("Send", systemImage: "arrow.up") }.buttonStyle(Dot(52, on: true))
-                }
+                if !draft.trimmingCharacters(in: .whitespaces).isEmpty, !ear.isOn {
+                    Button { ask(draft) } label: { sign("arrow.up") }.buttonStyle(.plain).accessibilityLabel("Send")
+                } else if let working, !ear.isOn {
+                    Button { link.send(.stop(working.id)) } label: { sign("stop.fill") }.buttonStyle(.plain).accessibilityLabel("Stop")
+                } else { talk }
             }
+            .padding(8).frame(minHeight: 72).background(.white, in: .rect(cornerRadius: 36, style: .continuous)).shadow(color: Ink.deep.opacity(0.2), radius: 20, y: 10)
         }
         .padding(.horizontal, 14).padding(.vertical, 10).disabled(link.status != .on).opacity(link.status == .on ? 1 : 0.5)
     }
+    private func sign(_ symbol: String, isMain: Bool = true) -> some View { Image(systemName: symbol).font(.system(size: 23, weight: .semibold)).foregroundStyle(isMain ? .white : Ink.deep).frame(width: 56, height: 56).background(isMain ? Ink.deep : Ink.deep.opacity(0.1), in: Circle()).contentShape(Circle()) }
+    private func petals(_ mood: Bloom.Mood, _ size: CGFloat) -> some View {
+        Button { isTyping = false; if ear.isOn { heard() } else { Task { await ear.start() } } } label: { Bloom(mood, level: ear.level, at: at).frame(maxWidth: size, maxHeight: size).contentShape(Rectangle()) }
+            .buttonStyle(Petals()).disabled(link.status != .on).accessibilityLabel(ear.isOn ? "Send" : "Talk")
+    }
     /// Hold it and let go, or tap once to start and once to send.
     private var talk: some View {
-        Image(systemName: ear.isOn ? "arrow.up" : "mic.fill").font(.system(size: 19, weight: .semibold)).foregroundStyle(Ink.deep).frame(width: 52, height: 52).background(.white, in: Circle())
+        sign(ear.isOn ? "arrow.up" : "mic.fill")
             .scaleEffect(pressed == nil ? 1 : 1.12).animation(.spring(response: 0.25, dampingFraction: 0.7), value: pressed)
             .gesture(DragGesture(minimumDistance: 0).onChanged { _ in
                 guard pressed == nil else { return }
@@ -203,28 +221,28 @@ public struct AskPage: View {
     }
 }
 
+private struct Petals: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label.scaleEffect(configuration.isPressed ? 0.95 : 1).animation(.spring(response: 0.25, dampingFraction: 0.8), value: configuration.isPressed) }
+}
+
 /// One job: working, or what came of it.
-struct TurnPage: View {
-    let turn: Turn, at: Double?, tidy: (Tidy) -> Void
+struct TurnPage<Picture: View>: View {
+    let turn: Turn, tidy: (Tidy) -> Void
+    @ViewBuilder let picture: Picture
     @State private var isReading = false
     var body: some View {
-        VStack(spacing: 18) {
-            if turn.state == .working {
-                Bloom(.thinking, at: at).frame(width: 250, height: 250)
-                Trail(turn.trail, size: 20).padding(.top, 10)
-                Text(turn.step ?? "Thinking").font(.fig(28)).minimumScaleFactor(0.6).lineLimit(1).contentTransition(.opacity)
-            } else {
-                Image(systemName: turn.state == .stopped ? "stop.circle.fill" : turn.state == .failed ? "exclamationmark.circle.fill" : turn.files.isEmpty ? "checkmark.circle.fill" : "doc.fill")
-                    .font(.system(size: 76, weight: .medium)).foregroundStyle(turn.state == .done ? Ink.good : turn.state == .failed ? Ink.ask : Ink.soft)
-                Text(turn.headline).font(.fig(36)).tracking(-0.8).multilineTextAlignment(.center).minimumScaleFactor(0.6).lineLimit(2)
-                if let mess = turn.mess { TidyRow(mess, tall: 46, act: tidy) }
-                if let more = turn.more {
-                    Button { isReading.toggle() } label: { Label("Read it all", systemImage: "ellipsis") }.buttonStyle(Dot(44, on: isReading))
-                    if isReading { ScrollView { Text(more.rich).font(.system(size: 17)).foregroundStyle(Ink.soft).tint(Ink.words).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }.scrollBounceBehavior(.basedOnSize).fixedSize(horizontal: false, vertical: true).frame(maxHeight: 300).transition(.opacity) }
+        VStack(spacing: 20) {
+            picture
+            Text(turn.state == .working ? turn.step ?? "Thinking" : turn.headline).font(.fig(56)).tracking(-2.2).multilineTextAlignment(.center).minimumScaleFactor(0.5).lineLimit(3).contentTransition(.opacity)
+            if turn.state != .working, turn.mess != nil || turn.more != nil {
+                HStack(spacing: 10) {
+                    if let mess = turn.mess { TidyRow(mess, tall: 58, act: tidy) }
+                    if turn.more != nil { Button { isReading.toggle() } label: { Label("Read it all", systemImage: "ellipsis") }.buttonStyle(Dot(58, on: isReading)) }
                 }
+                if isReading, let more = turn.more { ScrollView { Text(more.rich).font(.system(size: 18)).tint(Ink.words).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }.scrollBounceBehavior(.basedOnSize).fixedSize(horizontal: false, vertical: true).frame(maxHeight: 220).transition(.opacity) }
             }
         }
-        .padding(.horizontal, 28).frame(maxHeight: .infinity).accessibilityHint(turn.ask)
+        .padding(.horizontal, 18).frame(maxHeight: .infinity).accessibilityHint(turn.ask)
         .animation(.spring(response: 0.4, dampingFraction: 1), value: turn).animation(.spring(response: 0.36, dampingFraction: 1), value: isReading)
     }
 }
@@ -281,7 +299,7 @@ public struct TrackpadPage: View {
         VStack(spacing: 12) {
             if link.status == .on, !link.state.canTouch { Missing(symbol: "cursorarrow.click", words: "Allow on your Mac") } else {
                 PadView { touch in if case .click = touch { clicks += 1 }; link.send(.touch(touch)) }
-                    .background(Ink.wash, in: .rect(cornerRadius: 34, style: .continuous))
+                    .background(Ink.shade, in: .rect(cornerRadius: 34, style: .continuous))
                     .sensoryFeedback(.impact(weight: .light), trigger: clicks).accessibilityLabel("Trackpad")
                 ScrollView(.horizontal) {
                     HStack(spacing: 7) {

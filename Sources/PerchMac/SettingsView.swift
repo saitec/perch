@@ -63,7 +63,7 @@ public struct HelloPage: View {
             HStack(spacing: 8) { ForEach(["⌃", "⌥", "space"], id: \.self) { key in Text(key).font(.fig(15)).padding(.horizontal, key == "space" ? 34 : 13).frame(height: 38).background(Ink.wash, in: .rect(cornerRadius: 9, style: .continuous)) } }
                 .padding(.top, 30).accessibilityElement().accessibilityLabel("Hold Control, Option and Space, and say it")
         }
-        .foregroundStyle(Ink.words).frame(maxWidth: .infinity, maxHeight: .infinity).background { Sky() }.environment(\.colorScheme, .dark)
+        .foregroundStyle(Ink.words).frame(maxWidth: .infinity, maxHeight: .infinity).background { Sky(at: 2.4) }.environment(\.isOnSky, true).environment(\.colorScheme, .dark)
         // macOS doesn't tell when a switch is flipped, so look while the page is open.
         .task { while !Task.isCancelled { passes = Passes(); try? await Task.sleep(for: .seconds(1)) } }
     }
@@ -105,7 +105,7 @@ public struct PhonesPage: View {
             }
             if let trouble = phones.trouble { Text(trouble).foregroundStyle(Ink.bad) }
         }
-        .font(.fig(15)).foregroundStyle(Ink.words).frame(maxWidth: .infinity, maxHeight: .infinity).background { Sky() }.environment(\.colorScheme, .dark)
+        .font(.fig(15)).foregroundStyle(Ink.words).frame(maxWidth: .infinity, maxHeight: .infinity).background { Sky(at: 2.4) }.environment(\.isOnSky, true).environment(\.colorScheme, .dark)
     }
     private func icon(_ name: String, _ symbol: String, _ action: @escaping () -> Void) -> some View { Button(action: action) { Label(name, systemImage: symbol) }.buttonStyle(Dot(34)).help(name).accessibilityLabel(name) }
     static func code(_ text: String) -> NSImage? {

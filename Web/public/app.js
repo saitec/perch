@@ -5,10 +5,11 @@
 
 import { Link, invite } from './line.js'
 import { grow } from './bloom.js'
+import { sky } from './sky.js'
 
 const $ = id => document.getElementById(id)
 const link = new Link(draw)
-let offered = null, shown = null, isReading = false, trouble = null, hearing = null
+let offered = null, shown = null, isReading = false, trouble = null, hearing = null, heard = ''
 
 // Words
 
@@ -66,7 +67,7 @@ function draw() {
     if (more) { const one = pill('', 'more', () => { isReading = !isReading; draw() }, 'dot'); one.setAttribute('aria-label', 'Read it all'); one.setAttribute('aria-expanded', isReading); chips.push(one); whole = isReading ? more : '' }
   }
   if (trouble) say = trouble
-  if (hearing) [mood, say] = ['idle', '']
+  if (hearing) [mood, say, chips, whole] = ['hearing', pieces(heard).slice(-4).join(' ') || 'Listening', [], '']
 
   document.body.dataset.mood = mood
   document.body.toggleAttribute('data-hearing', !!hearing)
@@ -81,11 +82,13 @@ function draw() {
   $('where').hidden = on
   $('ask').hidden = status === 'none' || !!offered
   $('peek').hidden = !on || !state.canSee
-  $('leave').hidden = status === 'none' || !!offered
-  $('stop').hidden = turn?.state !== 'working'
-  const typed = !!$('words').value.trim()
-  $('send').hidden = !typed
-  $('talk').hidden = typed || !Ear
+  $('leave').hidden = status === 'none' || !!offered || !$('peek').hidden
+  // One button at the end of the bar: send what's typed, stop the job, or talk.
+  const typed = !!$('words').value.trim(), stops = !typed && !hearing && turn?.state === 'working'
+  $('stop').hidden = !stops
+  $('send').hidden = !typed && !hearing
+  $('talk').hidden = typed || hearing || stops || !Ear
+  $('petals').disabled = !Ear || !on || !!card || !!offered
   $('dots').replaceChildren(...(on && !card && turns.length > 1 ? turns.slice(-6) : []).map(one => {
     const dot = document.createElement('button')
     dot.setAttribute('aria-label', one.ask.slice(0, 60))
@@ -115,23 +118,22 @@ function ask(words) {
   words = words.trim()
   if (words && link.status === 'on') link.send({ ask: { _0: words } })
 }
-$('ask').onsubmit = event => { event.preventDefault(); ask($('words').value); $('words').value = ''; $('words').blur(); draw() }
+$('ask').onsubmit = event => { event.preventDefault(); if (hearing) return hearing.stop(); ask($('words').value); $('words').value = ''; $('words').blur(); draw() }
 $('words').oninput = draw
 $('stop').onclick = () => link.send({ stop: { _0: shown } })
-$('leave').onclick = () => { if (confirm('Disconnect this browser?')) link.forget() }
+$('leave').onclick = $('quit').onclick = () => { if (confirm('Disconnect this browser?')) { $('glass').close(); link.forget() } }
 
 const Ear = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition
-$('talk').onclick = () => {
+$('talk').onclick = $('petals').onclick = () => {
   if (hearing) return hearing.stop()
   const ear = new Ear()
   ear.lang = navigator.language
   ear.interimResults = true
-  let words = ''
-  ear.onresult = event => { words = [...event.results].map(one => one[0].transcript).join(''); $('words').placeholder = pieces(words).slice(-4).join(' ') }
+  let words = heard = ''
+  ear.onresult = event => { words = heard = [...event.results].map(one => one[0].transcript).join(''); draw() }
   ear.onerror = event => { if (event.error === 'not-allowed') link.trouble('Allow the microphone') }
-  ear.onend = () => { hearing = null; $('words').placeholder = 'Ask your Mac'; ask(words); draw() }
+  ear.onend = () => { hearing = null; ask(words); draw() }
   hearing = ear
-  $('words').placeholder = 'Listening'
   try { ear.start() } catch { hearing = null }
   draw()
 }
@@ -167,4 +169,6 @@ arrive()
 link.start()
 draw()
 
-grow($('bloom'), () => { const mood = document.body.dataset.mood; return { loud: hearing ? .8 : 0, works: mood === 'working', asks: mood === 'asking' } })
+const mood = () => { const now = document.body.dataset.mood; return { loud: hearing ? .8 : 0, works: now === 'working', asks: now === 'asking' } }
+grow($('bloom'), mood)
+sky($('sky'), mood)
