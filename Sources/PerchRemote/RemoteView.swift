@@ -109,7 +109,7 @@ public struct WelcomePage: View {
             #if os(iOS)
                 Button { isScanning = true } label: { Text("Scan the code").frame(maxWidth: .infinity) }.buttonStyle(Pill(main: true, tall: 52))
             #endif
-            PasteButton(payloadType: String.self) { words in Task { @MainActor in take(words.first ?? "") } }.buttonBorderShape(.capsule).tint(Ink.solid.opacity(0.12)).foregroundStyle(Ink.words).padding(.top, 14)
+            PasteButton(payloadType: String.self) { words in Task { @MainActor in take(words.first ?? "") } }.buttonBorderShape(.capsule).tint(Color(white: 0.38)).padding(.top, 14)
         }
         .padding(.horizontal, 28).padding(.bottom, 24).frame(maxWidth: .infinity, maxHeight: .infinity).background(Ink.paper).foregroundStyle(Ink.words)
         #if os(iOS)

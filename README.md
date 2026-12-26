@@ -10,6 +10,10 @@ Or say it from your iPhone.
 
 ![The island, open](docs/pictures/island-home.png)
 
+| | | |
+|---|---|---|
+| ![Hello](docs/pictures/phone-hello.png) | ![A yes or a no](docs/pictures/phone-asking.png) | ![Controls](docs/pictures/phone-controls.png) |
+
 ## Get it
 
 **Mac** (macOS 26)
@@ -17,6 +21,8 @@ Or say it from your iPhone.
 1. Open `Perch.dmg` from [Releases](https://github.com/saitec/perch/releases/latest) and drag him home.
 2. Blocked? System Settings, Privacy & Security, Open Anyway.
 3. Press Allow three times in Perch's Settings.
+
+![The installer](docs/pictures/installer.png)
 
 **iPhone** (iOS 26)
 

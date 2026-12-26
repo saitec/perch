@@ -54,6 +54,9 @@ jobs:
           shot asking -demo YES -page ask -card YES
           shot controls -demo YES -page controls
           shot trackpad -demo YES -page trackpad
+          xcrun simctl ui "$id" appearance dark
+          shot night-hello
+          shot night -demo YES -page controls
       - name: Build for a real iPhone, not signed
         run: |
           set -euo pipefail
