@@ -98,6 +98,37 @@ struct Desk<Content: View>: View {
     notch("ready", brain { $0.turns = [ready]; $0.shown = ready.id }, open: true, settle: 5)
     notch("tidied", brain { $0.turns = [tidied]; $0.shown = tidied.id }, open: true, settle: 5)
 }
+/// What the notch costs while it's on screen: thousandths of a second of work, every second.
+@MainActor func speed() {
+    func spent() -> Double {
+        var use = rusage()
+        getrusage(RUSAGE_SELF, &use)
+        return [use.ru_utime, use.ru_stime].reduce(0) { $0 + Double($1.tv_sec) * 1000 + Double($1.tv_usec) / 1000 }
+    }
+    func cost(_ name: String, _ brain: Brain, open: Bool = true, light: Bool = false) {
+        let island = Island(brain: brain)
+        (island.crown, island.isHeld) = (Crown(hasNotch: true, size: CGSize(width: 185, height: 32), drop: 0, middle: 0), open)
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: light ? 1280 : 680, height: light ? 800 : 620), styleMask: .borderless, backing: .buffered, defer: false)
+        (window.isReleasedWhenClosed, window.backgroundColor, window.isOpaque, window.level) = (false, .clear, false, .statusBar)
+        window.contentView = NSHostingView(rootView: light ? AnyView(SkyView(island: island)) : AnyView(IslandView(island: island)))
+        window.orderFrontRegardless()
+        RunLoop.main.run(until: .now + 2.5)
+        let runs = (0..<3).map { _ in
+            let before = spent()
+            RunLoop.main.run(until: .now + 2)
+            return (spent() - before) / 2
+        }.sorted()
+        print("speed", name, String(format: "%.1f", runs[1]), "ms a second, between", runs.map { String(format: "%.1f", $0) }.joined(separator: " "))
+        window.close()
+    }
+    let work = brain { $0.turns = [busy]; $0.shown = busy.id }
+    cost("closed", brain(), open: false)
+    cost("open", brain())
+    cost("working, closed", work, open: false)
+    cost("working, open", work)
+    cost("asking", brain { $0.cards = [card] })
+    cost("light", brain { $0.turns = [busy]; $0.cards = [card] }, light: true)
+}
 @MainActor func brain(_ edit: (Brain) -> Void = { _ in }) -> Brain {
     let brain = Brain()
     brain.state = sample
@@ -124,6 +155,7 @@ MainActor.assumeIsolated {
     for font in ["Figtree-SemiBold", "Figtree-Medium"] { CTFontManagerRegisterFontsForURL(URL(filePath: "Phone/App/Fonts/\(font).ttf") as CFURL, .process, nil) }
     if let icon = NSImage(contentsOfFile: "docs/pictures/icon.png") { NSApplication.shared.applicationIconImage = icon }
     let arguments = CommandLine.arguments, folder = URL(filePath: arguments.count > 1 ? arguments[1] : "docs/pictures")
+    if arguments.last == "speed" { speed(); exit(0) }
     if arguments.last == "film" { film(into: folder); exit(0) }
     let phone = CGSize(width: 393, height: 760)
     let screen = CGSize(width: 1280, height: 800), low = CGSize(width: 760, height: 200)
