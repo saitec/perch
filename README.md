@@ -2,21 +2,27 @@
 
 <img src="docs/pictures/icon.png" width="180" align="right" alt="The bird">
 
-Hold **⌃⌥Space**, say it, let go. The notch glows, and your Mac finishes the job by itself.
+Hold **⌃⌥Space**, say it, let go.
 
 > "Turn today's screenshots into one PDF."
 
-![The notch, glowing](docs/pictures/island-glow.png)
+Light runs out of the notch, around your whole screen.
 
-Keep working. He works behind your windows, several jobs at once, and comes back with the result.
+![Light runs out of the notch](docs/pictures/mac-dispatch.png)
 
-![A result](docs/pictures/island-answer.png)
+It glows while he works, behind your windows. Then the light flows back, with the result.
+
+![The result](docs/pictures/mac-done.png)
+
+Orange means he needs a yes.
+
+![Asking for a yes](docs/pictures/mac-asking.png)
 
 Or say it from your iPhone.
 
 | | | |
 |---|---|---|
-| ![Hello](docs/pictures/phone-hello.png) | ![A yes or a no](docs/pictures/phone-asking.png) | ![Controls](docs/pictures/phone-controls.png) |
+| ![Hello](docs/pictures/phone-hello.png) | ![Working](docs/pictures/phone-ask.png) | ![A yes or a no](docs/pictures/phone-asking.png) |
 
 ## Get it
 
@@ -24,14 +30,14 @@ Or say it from your iPhone.
 
 1. Open `Perch.dmg` from [Releases](https://github.com/saitec/perch/releases/latest) and drag him home.
 2. Blocked? System Settings, Privacy & Security, Open Anyway.
-3. Press Allow three times in Perch's Settings.
+3. Tap the round buttons until each has a tick.
 
 ![The installer](docs/pictures/installer.png)
 
 **iPhone** (iOS 26)
 
 1. Open `Phone/Perch.xcodeproj` in Xcode, pick your team, press Run. No Xcode? Sideload `Perch-iPhone.ipa` from Releases.
-2. On the Mac: Settings, Phones, Add a phone. Scan the code.
+2. On the Mac: the phone in the notch, then Add a phone. Scan the code.
 
 Away from home, put [Tailscale](https://tailscale.com) on both.
 
@@ -43,10 +49,6 @@ Away from home, put [Tailscale](https://tailscale.com) on both.
 | **Asks first** | Before he sends, buys or deletes, or leaves the sandbox |
 | **Right away, no AI** | Apps, windows, volume, brightness, dark mode, music, timers, sums, lock, sleep, screenshots |
 | **From your phone** | Ask, controls, trackpad, your Mac's screen, yes or no |
-
-| | |
-|---|---|
-| ![Two jobs at once](docs/pictures/island-working.png) | ![Asking for a yes](docs/pictures/island-asking.png) |
 
 No account, no server, encrypted. An added phone is a key to your Mac, so keep it locked. [How it works](SECURITY.md)
 
