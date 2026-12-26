@@ -62,7 +62,7 @@ It lands on your own free Cloudflare account. Copy its address. In Perch: Settin
 
 On the Mac, press **Add a phone** and scan the code. Done. Your Mac tells you who came in.
 
-![The code, on the Mac](docs/pictures/settings-code.png)
+<img src="docs/pictures/settings-code.png" width="300" alt="The code, on the Mac">
 
 Prefer an iPhone app, with a trackpad and controls? Open `Phone/Perch.xcodeproj` in Xcode, pick your team, press Run. It scans the same code. Stuck? [Troubleshooting](docs/troubleshooting.md)
 
@@ -83,7 +83,7 @@ Prefer an iPhone app, with a trackpad and controls? Open `Phone/Perch.xcodeproj`
 | Say | What happens |
 |---|---|
 | "Compare the three hotels in my email" | A job. You get a page with the three side by side |
-| "Rename the photos on my desktop by date" | A job. Undo is one touch away |
+| "Rename the photos on my desktop by date" | A job. Your desktop is outside its folder, so it shows you the command and waits for a yes |
 | "Put Safari left and Notes right" | At once |
 | "Mute, and turn on dark mode" | At once, both |
 | "What's 20% of 50?" | At once: 10 |

@@ -77,7 +77,8 @@ if (process.argv[2] === 'phone') {
     const frames = ['-framerate', FPS, '-start_number', '1', '-i', `${out}%04d.jpg`]
     run(...frames, '-c:v', 'libx264', '-crf', '20', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `${root}docs/film/perch.mp4`)
     run(...frames, '-c:v', 'libvpx-vp9', '-crf', '33', '-b:v', '0', '-row-mt', '1', '-cpu-used', '3', '-pix_fmt', 'yuv420p', `${root}docs/film/perch.webm`)
-    run(...frames, '-vf', 'fps=15,scale=960:-1:flags=lanczos', '-c:v', 'libwebp_anim', '-quality', '62', '-loop', '0', `${root}docs/film/perch.webp`)
+    // Whole frames: libwebp_anim patches the last one, and that shows on a soft sky.
+    run(...frames, '-vf', 'fps=15,scale=960:-1:flags=lanczos', '-c:v', 'libwebp', '-quality', '62', '-loop', '0', `${root}docs/film/perch.webp`)
     run('-i', `${out}${number(Math.round((T.asks + 1.2) * FPS), 4)}.jpg`, '-q:v', '3', `${root}docs/film/poster.jpg`)
   }
 }
