@@ -68,7 +68,7 @@ page() { limit 20 osascript -e "tell application \"System Events\" to tell proce
 sudo xattr -dr com.apple.quarantine "/Applications/Google Chrome.app"
 for browser in "Safari" "Google Chrome"; do
   [[ "$browser" == Safari ]] && limit 20 open -a Safari /tmp/page.html || limit 20 open -na "Google Chrome" --args --no-first-run --no-default-browser-check /tmp/page.html
-  sleep 8; events 'set frontmost of process "Finder" to true'; sleep 1
+  sleep 20; events 'set frontmost of process "Finder" to true'; sleep 1
   limit 60 "$perch" "please write in $browser: Hello page" || true
   prove "a job writes in $browser behind others" page "$browser"
   still || echo "  but $(front) came forward"
@@ -91,9 +91,9 @@ on run argv
     set things to entire contents of pane
     repeat with i from 1 to count of things
       set thing to item i of things
-      set {kind, called, told} to {"", "", ""}
+      set {what, called, told} to {"", "", ""}
       try
-        set kind to role of thing
+        set what to role of thing
       end try
       try
         set called to name of thing as text
@@ -101,11 +101,11 @@ on run argv
       try
         set told to description of thing as text
       end try
-      if (called is wanted or told is wanted) and kind is in {"AXButton", "AXRadioButton"} then
+      if (called is wanted or told is wanted) and what is in {"AXButton", "AXRadioButton"} then
         click thing
         return "pressed " & wanted
       end if
-      set seen to seen & kind & " " & called & " / " & told & linefeed
+      set seen to seen & what & " " & called & " / " & told & linefeed
     end repeat
     error "no " & wanted & " among " & (count of things) & ":" & linefeed & seen
   end tell

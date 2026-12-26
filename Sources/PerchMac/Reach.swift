@@ -46,6 +46,42 @@ package enum Reach {
         return found.sorted { ($0.1 ? 1 : 0, $0.2) > ($1.1 ? 1 : 0, $1.2) }.map(\.0)
     }
 
+    // MARK: Opening up browsers
+
+    /// Browsers and Electron apps keep quiet about what's inside until somebody asks. Until they talk,
+    /// nobody can tell a Send button from a picture, so `danger` treats every spot in them as one.
+    private static var opened: [pid_t: Bool] = [:], blind: Set<pid_t> = []
+    static func open(_ app: NSRunningApplication?, _ window: CGRect? = nil) async {
+        guard let app, isBrowser(app) else { return }
+        let pid = app.processIdentifier, root = AXUIElementCreateApplication(pid), key = "AXEnhancedUserInterface"
+        AXUIElementSetMessagingTimeout(root, 1)
+        AXUIElementSetAttributeValue(root, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+        if opened[pid] == nil { opened[pid] = value(root, key) as? Bool ?? false; AXUIElementSetAttributeValue(root, key as CFString, kCFBooleanTrue) }
+        let frame = window ?? element(root, kAXFocusedWindowAttribute).flatMap(box)
+        blind.insert(pid)
+        for _ in 0..<30 {
+            var found: AXUIElement?
+            if let frame, AXUIElementCopyElementAtPosition(root, Float(frame.midX), Float(frame.midY), &found) == .success, isWeb(found) { blind.remove(pid); return }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+    }
+    /// Talking makes them slower, so they can stop once no job runs.
+    static func rest() {
+        for (pid, was) in opened where !was { AXUIElementSetAttributeValue(AXUIElementCreateApplication(pid), "AXEnhancedUserInterface" as CFString, kCFBooleanFalse) }
+        (opened, blind) = ([:], [])
+    }
+    /// Chrome, everything made from it, and Electron: they all carry the same little helper.
+    private static func isBrowser(_ app: NSRunningApplication) -> Bool {
+        guard let folder = app.bundleURL?.appending(path: "Contents/Frameworks"), let inside = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return false }
+        return inside.contains { $0.hasSuffix(" Framework.framework") && FileManager.default.fileExists(atPath: folder.appending(path: "\($0)/Helpers/chrome_crashpad_handler").path) }
+    }
+    private static func box(_ element: AXUIElement) -> CGRect? {
+        var place = CGPoint.zero, size = CGSize.zero
+        guard let at = value(element, kAXPositionAttribute), let big = value(element, kAXSizeAttribute), CFGetTypeID(at) == AXValueGetTypeID(), CFGetTypeID(big) == AXValueGetTypeID(),
+              AXValueGetValue(at as! AXValue, .cgPoint, &place), AXValueGetValue(big as! AXValue, .cgSize, &size) else { return nil }
+        return CGRect(origin: place, size: size)
+    }
+
     // MARK: What's there
 
     private static func value(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
@@ -58,8 +94,6 @@ package enum Reach {
     private static func thing(at spot: CGPoint, _ target: Target?) -> AXUIElement? {
         let root = target.map { AXUIElementCreateApplication($0.pid) } ?? AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(root, 1)
-        // Electron apps keep quiet about what's inside until somebody asks.
-        if target != nil { AXUIElementSetAttributeValue(root, "AXManualAccessibility" as CFString, kCFBooleanTrue) }
         var found: AXUIElement?
         return AXUIElementCopyElementAtPosition(root, Float(spot.x), Float(spot.y), &found) == .success ? found : nil
     }
@@ -79,6 +113,7 @@ package enum Reach {
 
     /// The words on a button that sends, buys or deletes, or nil when pressing it is harmless.
     static func danger(at spot: CGPoint, _ target: Target?) -> String? {
+        if let pid = (target?.app ?? NSWorkspace.shared.frontmostApplication)?.processIdentifier, blind.contains(pid) { return "this" }
         var item = thing(at: spot, target)
         // A click often lands on the label inside the button.
         for _ in 0..<4 {
@@ -100,7 +135,7 @@ package enum Reach {
         let kind = app.bundleURL.flatMap { Bundle(url: $0)?.infoDictionary?["LSApplicationCategoryType"] as? String } ?? ""
         if kind.contains("social") || ["com.apple.MobileSMS", "com.tinyspeck.slackmacgap", "com.microsoft.teams2", "com.hnc.Discord"].contains(app.bundleIdentifier) { return true }
         let box = focused(target)
-        return box.map { role($0) == kAXTextAreaRole } == true && isWeb(box)
+        return blind.contains(app.processIdentifier) || box.map { role($0) == kAXTextAreaRole } == true && isWeb(box)
     }
 
     // MARK: Acting
@@ -139,7 +174,7 @@ package enum Reach {
         if let turn = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(clamping: Int(-down)), wheel2: 0, wheel3: 0) { deliver(turn, at: spot, target) }
     }
     static func type(_ text: String, _ target: Target) async throws {
-        let box = focused(target), web = isWeb(box)
+        let box = focused(target), web = isWeb(box) || blind.contains(target.pid)
         // Most Mac apps take the words in one piece, right where the cursor is.
         if let box, !web, [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role(box)) {
             let before = value(box, kAXValueAttribute) as? String
@@ -159,7 +194,7 @@ package enum Reach {
         }
     }
     static func press(_ name: String, with: [String] = [], _ target: Target) throws {
-        let (code, flags) = try Hands.key(name, with), web = !flags.contains(.maskCommand) && isWeb(focused(target))
+        let (code, flags) = try Hands.key(name, with), web = !flags.contains(.maskCommand) && (blind.contains(target.pid) || isWeb(focused(target)))
         for down in [true, false] {
             guard let event = CGEvent(keyboardEventSource: CGEventSource(stateID: .privateState), virtualKey: code, keyDown: down) else { continue }
             event.flags = flags

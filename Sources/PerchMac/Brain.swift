@@ -181,7 +181,7 @@ let files = state == .done ? job.map { Self.made(since: $0.began, namedIn: answe
     /// The Mac stays awake for as long as somebody is working. The screen may still go dark.
     private func rouse() {
         if isWorking, awake == nil { awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Perch is doing a job") }
-        if !isWorking, let going = awake { ProcessInfo.processInfo.endActivity(going); awake = nil }
+        if !isWorking, let going = awake { ProcessInfo.processInfo.endActivity(going); awake = nil; Reach.rest() }
     }
 
     private func hear(_ news: Claude.News, _ job: Job) {
@@ -289,8 +289,9 @@ let files = state == .done ? job.map { Self.made(since: $0.began, namedIn: answe
         case "windows": return (Hands.windows(), nil)
         case "look":
             let app = text("app"), picture: CGImage
-            if app.isEmpty { job.target = nil; picture = try await Eyes.look(width: 1400) } else {
+            if app.isEmpty { job.target = nil; await Reach.open(NSWorkspace.shared.frontmostApplication); picture = try await Eyes.look(width: 1400) } else {
                 let target = try await Reach.find(app, text("title"))
+                await Reach.open(target.app, target.frame)
                 (picture, job.target) = (try await Eyes.look(target, width: 1400), target)
             }
             job.view = CGSize(width: picture.width, height: picture.height)
