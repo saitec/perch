@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-//  The ideas, on the Mac and on the phone. Shelves slide across, sentences
+//  The ideas, on the Mac and on the phone. The shelves stay, sentences
 //  slide up, and the place you look at never moves. Nothing here moves unless
 //  you move it.
 
@@ -16,23 +16,23 @@ private struct Drift: ViewModifier {
     func body(content: Content) -> some View { content.opacity(dim).offset(x: x) }
 }
 
-/// The shelves, side by side. The one you're on has its middle at zero, so put zero where people look.
+/// The shelves, side by side. They stay where they are, so your eye learns them, and the light moves.
 public struct Rail: View {
     let spot: Browse, wide: CGFloat, go: (Int) -> Void
     @Environment(\.accessibilityReduceMotion) private var still
-    public init(_ spot: Browse, wide: CGFloat = 52, go: @escaping (Int) -> Void) { (self.spot, self.wide, self.go) = (spot, wide, go) }
+    public init(_ spot: Browse, wide: CGFloat = 44, go: @escaping (Int) -> Void) { (self.spot, self.wide, self.go) = (spot, wide, go) }
     public var body: some View {
         HStack(spacing: 0) {
             ForEach(Array(spot.shelves.enumerated()), id: \.element.name) { index, shelf in
                 let isOn = index == spot.shelf
                 Button { go(index - spot.shelf) } label: {
-                    Image(systemName: shelf.symbol).font(.system(size: wide * 0.35, weight: .semibold)).scaleEffect(isOn ? 1.2 : 0.86).animation(still ? nil : Step.scale, value: isOn)
-                        .opacity(isOn ? 1 : 0.5).shadow(color: .white.opacity(isOn ? 0.8 : 0), radius: 6).frame(width: wide, height: wide * 0.7).contentShape(Rectangle())
+                    Image(systemName: shelf.symbol).font(.system(size: wide * 0.4, weight: .semibold)).scaleEffect(isOn ? 1.15 : 0.86).animation(still ? nil : Step.scale, value: isOn)
+                        .opacity(isOn ? 1 : 0.62).shadow(color: .white.opacity(isOn ? 0.5 : 0), radius: 5).frame(width: wide, height: wide * 0.8).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).help(shelf.name).accessibilityLabel(shelf.name).accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }
-        .fixedSize().offset(x: -(CGFloat(spot.shelf) + 0.5) * wide).animation(still ? nil : Step.move, value: spot.shelf).frame(width: 0, alignment: .leading)
+        .fixedSize()
     }
 }
 
@@ -49,11 +49,11 @@ public struct Column: View {
                 Button { if away == 0 { pick?() } else { go(away) } } label: {
                     HStack(spacing: 0) {
                         Image(systemName: idea.symbol).font(.system(size: tall * 0.42, weight: .semibold)).frame(width: tall * 1.22)
-                        Text(idea.words).font(.fig(isCentred ? 22 : 16)).lineLimit(1).minimumScaleFactor(0.7).scaleEffect(away == 0 || isCentred ? 1 : 0.88, anchor: .leading).animation(still ? nil : Step.scale, value: away)
+                        Text(idea.words).font(.fig(isCentred ? 22 : 16)).lineLimit(1).minimumScaleFactor(0.7).scaleEffect(away == 0 || isCentred ? 1 : 0.94, anchor: .leading).animation(still ? nil : Step.scale, value: away)
                     }
                     .padding(.trailing, isCentred ? tall * 0.4 : 0).scaleEffect(away != 0 && isCentred ? 0.88 : 1).animation(still ? nil : Step.scale, value: away).frame(maxWidth: isCentred ? .infinity : nil).frame(height: tall).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).opacity(away == 0 ? 1 : away == 1 ? 0.7 : 0).allowsHitTesting(away == 1 || away == 0 && pick != nil).accessibilityHidden(away != 0)
+                .buttonStyle(.plain).opacity(away == 0 ? 1 : away == 1 ? 0.86 : 0).allowsHitTesting(away == 1 || away == 0 && pick != nil).accessibilityHidden(away != 0)
                 .accessibilityAdjustableAction { if $0 == .increment { go(1) } else if spot.idea > 0 { go(-1) } }
                 .offset(y: row)
             }

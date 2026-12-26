@@ -220,7 +220,7 @@ public struct AskPage: View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
             petals(.resting, 190)
-            Rail(spot, wide: 64) { look(across: $0) }.frame(maxWidth: .infinity).padding(.top, 30).padding(.bottom, 14)
+            Rail(spot, wide: 56) { look(across: $0) }.frame(maxWidth: .infinity).padding(.top, 30).padding(.bottom, 14)
             Column(spot, tall: 64, isCentred: true, pick: { if !hasSlid, Date.now.timeIntervalSince(slidAt) > 0.25 { ask(spot.picked.words) } }) { look(down: $0) }.frame(maxWidth: 420).background { Lens() }.padding(.horizontal, 20)
             Color.clear.frame(height: 76)
             Spacer(minLength: 0)

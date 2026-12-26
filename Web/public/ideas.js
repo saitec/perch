@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 //  What you could ask, for when nothing comes to mind. The same shelves as
-//  Ideas.swift, and check.js makes sure of it. Shelves slide across, sentences
-//  slide up through one place that never moves.
+//  Ideas.swift, and check.js makes sure of it. The shelves stay, sentences slide
+//  up through one place that never moves.
 
 const shelf = (name, icon, ...ideas) => ({ name, icon, ideas: ideas.map(([icon, words]) => ({ icon, words })) })
 export const all = [
@@ -75,7 +75,6 @@ export class Ideas {
     if (way) this.column.animate([{ opacity: .25, transform: `translateX(${matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : way * 20}px)` }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'cubic-bezier(0, .55, .45, 1)' })
   }
   place() {
-    this.rail.style.transform = `translateX(${-(this.shelf + .5) * 64}px)`;
     [...this.rail.children].forEach((one, at) => one.setAttribute('aria-current', at === this.shelf));
     [...this.column.children].forEach((one, at) => {
       const away = at - this.idea

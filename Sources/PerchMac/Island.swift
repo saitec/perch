@@ -37,6 +37,8 @@ public final class Island {
     public var draft = "" { didSet { if !draft.isEmpty, spot != nil { spot = nil } } }
     /// Where you are in the ideas. Nil while the field is plain.
     public private(set) var spot: Browse?
+    /// Nobody ever asked anything here, so the empty field shows an example.
+    public private(set) var isNew = !UserDefaults.standard.bool(forKey: "asked")
     /// The words are on their way from your mouth, not from your fingers.
     public private(set) var isHearing = false
     /// All of the answer is open.
@@ -55,6 +57,7 @@ public final class Island {
     @ObservationIgnored private var pressed: Date?
     @ObservationIgnored private var watch: [Any] = []
     @ObservationIgnored private var slid = CGSize.zero
+    @ObservationIgnored private var offered: Date?
 
     public init(brain: Brain, ear: Ear? = nil) { (self.brain, self.ear) = (brain, ear ?? Ear()); isHearing = ear?.isOn == true }
 
@@ -265,6 +268,10 @@ public final class Island {
         }
     }
     public func send() {
+        // Nothing written? Then here's what you could say.
+        if draft.isEmpty, spot == nil { offered = .now; look(down: 1); return type() }
+        // Return twice in a hurry isn't a yes to the first idea.
+        if draft.isEmpty, let offered, Date.now.timeIntervalSince(offered) < 0.6 { return }
         let words = draft.isEmpty ? idea?.words ?? "" : draft
         (draft, spot) = ("", nil)
         ask(words)
@@ -272,6 +279,7 @@ public final class Island {
     private func ask(_ words: String) {
         let following = isAdding ? brain.current?.id : nil
         (isAdding, isReading) = (false, false)
+        if isNew { isNew = false; UserDefaults.standard.set(true, forKey: "asked") }
         brain.ask(words, following: following)
         sent()
     }

@@ -96,7 +96,7 @@ public struct PhonesPage: View {
                 icon("Cancel", "xmark") { phones.withdraw() }
             } else if let typed = charm {
                 TextField("", text: Binding { typed } set: { type($0) }, prompt: Text("Its code").foregroundStyle(Ink.faint))
-                    .textFieldStyle(.plain).multilineTextAlignment(.center).font(.system(size: 34, weight: .bold, design: .monospaced)).autocorrectionDisabled().focused($isTyping).onAppear { isTyping = true }
+                    .textFieldStyle(.plain).multilineTextAlignment(.center).font(.system(size: 34, weight: .bold, design: .monospaced)).autocorrectionDisabled().focused($isTyping).onAppear { isTyping = typed.isEmpty }
                     .frame(width: 360).padding(.vertical, 14).background(.white.opacity(0.14), in: .rect(cornerRadius: 24, style: .continuous)).accessibilityLabel("The code your Charm shows")
                 HStack(spacing: 12) {
                     icon("Show the page to give your Muse", "doc") { if let page = phones.page() { NSWorkspace.shared.activateFileViewerSelecting([page]) } else { visit(Self.guide) } }

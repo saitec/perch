@@ -134,7 +134,7 @@ inside() { limit 30 osascript -e "tell application \"System Events\" to tell pro
   click at {x + $1, y + $2}
 end tell"; }
 open /Applications/Perch.app; sleep 2; screencapture -x together/mac-settings.png
-press Phones || true; sleep 1; inside 230 335; sleep 2; screencapture -x together/mac-code.png; inside 207 430; sleep 1
+press Phones || true; sleep 1; inside 230 309; sleep 2; screencapture -x together/mac-code.png; inside 207 430; sleep 1
 code=$(pbpaste); printf '' | pbcopy
 [[ "$code" == "$site/#"* ]] || { echo "✗ a code to scan"; screencapture -x together/mac.png; exit 1; }
 

@@ -2,7 +2,7 @@
 
 Say it. Hold to go. A cross drops it.
 
-<img src="pictures/charm.png" alt="Perch on a Charm: ready, what you said, working, a question, holding for yes, done">
+<img src="pictures/charm.png" alt="Perch on a Charm: ready, what you said, working, a question, gray spreading while you hold, done">
 
 **[Try it now](https://saitec.github.io/perch/charm/)**, in any browser, with a pretend Mac.
 
@@ -32,7 +32,7 @@ The signs work once, and change every ten minutes. There's nothing to type on th
 | | |
 |---|---|
 | **Talk** | Your words appear. Nothing has happened yet |
-| **Hold the button** | They go to your Mac. Later the same button says yes, a little slower. A bump against your bag can't |
+| **Hold the button** | Gray spreads from the button. When it has the whole screen, they go to your Mac. Later the same button says yes, a little slower. A bump against your bag can't |
 | **Tap the cross** | Drops your words, stops a job, says no, puts a result away |
 
 A tap on the words shows all of it: the whole command, the whole answer. The command also unfolds by itself while you hold for a yes.

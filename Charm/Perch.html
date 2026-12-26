@@ -31,6 +31,12 @@ button { font: inherit; color: inherit; border: 0; padding: 0; background: none;
 [data-mood=asking] .edge { opacity: 1; box-shadow: inset 0 0 16px 3px #fffc, inset 0 0 70px 12px #ffd2a890 }
 @keyframes breathe { 50% { opacity: .5 } }
 
+/* While you hold, gray grows out of the button until it has the whole screen. Then the next sky comes through. Let go, and it's gone. */
+#wash { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 282px 394px, #6d7280, #2b2e37 46%, #07080b); clip-path: circle(0 at 282px 394px); transition: clip-path .3s var(--ease) }
+#wash.grows { clip-path: circle(calc(var(--full, 1) * 500px) at 282px 394px); transition: clip-path var(--hold) linear }
+#wash.clears { clip-path: none; animation: clear .9s var(--ease) forwards; transition: none }
+@keyframes clear { to { opacity: 0 } }
+
 #petals { position: absolute; left: 126px; top: 46px; width: 228px; height: 228px; border-radius: 50%; transition: transform .5s var(--ease), opacity .2s }
 #petals:not(:disabled):active { transform: scale(.94) }
 #bloom { width: 100%; height: 100%; pointer-events: none }
@@ -52,20 +58,16 @@ button { font: inherit; color: inherit; border: 0; padding: 0; background: none;
 #no { width: 68px; height: 68px; border-radius: 50%; background: #04104f3d; transition: transform .16s var(--ease) }
 #no:active { transform: scale(.9) }
 #no svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round }
-#yes { position: relative; width: 212px; height: 84px; border-radius: 42px; overflow: hidden; background: #fff; color: var(--ink); font-size: 34px; transition: transform .3s var(--ease) }
-#yes span { position: relative }
-/* It fills up while you hold it. */
-#yes::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #7deaff, #6fb6ff); transform: scaleX(0); transform-origin: left; transition: transform .25s var(--ease) }
-[data-mood=asking] #yes::before { background: linear-gradient(90deg, #ffe0a0, #ff9f86) }
+#yes { width: 212px; height: 84px; border-radius: 42px; background: #fff; color: var(--ink); font-size: 34px; transition: transform .3s var(--ease) }
 #yes.held { transform: scale(1.06) }
-#yes.held::before { transform: scaleX(var(--full, 1)); transition: transform var(--hold) linear }
-@media (prefers-reduced-motion: reduce) { *, .edge { animation: none !important } #petals, #say { transition: none } }
+@media (prefers-reduced-motion: reduce) { *, .edge { animation: none !important } #wash.clears { opacity: 0 } #petals, #say { transition: none } }
 </style>
 </head>
 <body>
 <main id="stage" data-mood="idle">
   <canvas id="sky"></canvas>
   <div class="edge"></div>
+  <div id="wash"></div>
   <button id="petals" aria-label="Talk"><canvas id="bloom" width="464" height="464"></canvas></button>
   <button id="say" aria-live="polite"></button>
   <p id="whole" hidden></p>
@@ -605,10 +607,11 @@ function press(event) {
   // The whole command unfolds as you reach for the answer.
   if (now.slow) { reads = true; draw() }
   const time = now.slow ? READ : HOLD, does = now.yes
-  $('yes').style.setProperty('--hold', `${time}ms`)
+  $('wash').style.setProperty('--hold', `${time}ms`)
+  $('wash').className = 'grows'
   $('yes').classList.add('held')
   feel(10)
-  full = { at: event.timeStamp + time, go() { release(); reads = false; feel(20, 50, 30); does?.(); draw() } }
+  full = { at: event.timeStamp + time, go() { release(); $('wash').className = 'clears'; reads = false; feel(20, 50, 30); does?.(); draw() } }
   filling = setTimeout(full.go, time)
 }
 /** A busy page hears the finger leave before its own clock rings. What counts is how long the finger was there. */
@@ -618,6 +621,7 @@ function release(event) {
   filling = 0
   full = null
   $('yes').classList.remove('held')
+  if ($('wash').className === 'grows') $('wash').className = ''
   if (event?.type === 'pointerup' && done && event.timeStamp >= done.at) done.go()
 }
 $('yes').onpointerdown = press

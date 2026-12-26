@@ -67,10 +67,11 @@ function press(event) {
   // The whole command unfolds as you reach for the answer.
   if (now.slow) { reads = true; draw() }
   const time = now.slow ? READ : HOLD, does = now.yes
-  $('yes').style.setProperty('--hold', `${time}ms`)
+  $('wash').style.setProperty('--hold', `${time}ms`)
+  $('wash').className = 'grows'
   $('yes').classList.add('held')
   feel(10)
-  full = { at: event.timeStamp + time, go() { release(); reads = false; feel(20, 50, 30); does?.(); draw() } }
+  full = { at: event.timeStamp + time, go() { release(); $('wash').className = 'clears'; reads = false; feel(20, 50, 30); does?.(); draw() } }
   filling = setTimeout(full.go, time)
 }
 /** A busy page hears the finger leave before its own clock rings. What counts is how long the finger was there. */
@@ -80,6 +81,7 @@ function release(event) {
   filling = 0
   full = null
   $('yes').classList.remove('held')
+  if ($('wash').className === 'grows') $('wash').className = ''
   if (event?.type === 'pointerup' && done && event.timeStamp >= done.at) done.go()
 }
 $('yes').onpointerdown = press

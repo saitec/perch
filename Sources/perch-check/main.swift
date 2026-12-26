@@ -70,6 +70,11 @@ check("back past the first one is out", !browse.look(across: -1) && !browse.look
     check("a closed island has no ideas", !island.look(down: 1) && island.spot == nil)
     island.isHeld = true
     check("back does nothing in a plain field", !island.look(across: -1) && !island.look(down: -1) && island.spot == nil)
+    island.send()
+    check("Return on nothing opens the ideas, and asks nothing", island.idea?.words == "Tidy my desktop" && brain.turns.isEmpty)
+    island.send()
+    check("and a hasty second one sends nothing", island.idea?.words == "Tidy my desktop" && brain.turns.isEmpty)
+    island.look(down: -1)
     check("down opens the ideas", island.look(down: 1) && island.idea?.words == "Tidy my desktop")
     island.look(down: 1)
     check("down goes on", island.idea?.words == "Screenshots to PDF")

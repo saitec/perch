@@ -65,6 +65,7 @@ try {
   sure(await mood('said'), 'A bump against the bag sends nothing')
   await at(); await page.mouse.down(); await wait(250)
   await page.mouse.move(20, 200); await wait(700); await page.mouse.up()
+  sure(await page.locator('#wash').evaluate(one => getComputedStyle(one).clipPath.startsWith('circle(0px')), 'And the gray goes back')
   sure(await mood('said'), 'Nor does a finger that slides off')
   await hold(850)
   await until(() => mood('working'), 'Holding it does')
@@ -83,9 +84,9 @@ try {
   await wait(800)
   sure(await mood('asking'), 'Let go early and nothing happens')
   // Halfway, without racing the clock.
-  await page.evaluate(() => { document.getElementById('say').click(); const one = document.getElementById('yes'); one.style.setProperty('--hold', '0s'); one.classList.add('held'); one.style.setProperty('--full', .6) })
+  await page.evaluate(() => { document.getElementById('say').click(); const one = document.getElementById('wash'); one.style.setProperty('--hold', '0s'); one.style.setProperty('--full', .6); one.className = 'grows' })
   await shot('reaching', 'Halfway to a yes')
-  await page.evaluate(() => { document.getElementById('yes').classList.remove('held'); document.getElementById('yes').style.removeProperty('--full') })
+  await page.evaluate(() => { document.getElementById('wash').className = ''; document.getElementById('wash').style.removeProperty('--full') })
   await wait(300)
   await hold()
   await until(() => mood('done'), 'Hold it, and it goes on')
@@ -113,8 +114,8 @@ try {
   // All of them, in something like a Charm: 36 mm of screen in 54 mm of case.
   const sheet = await (await browser.newContext({ viewport: { width: 1600, height: 830 } })).newPage()
   const all = ['ready', 'said', 'working', 'asking', 'reaching', 'done'].map(name => `<i><img src="data:image/png;base64,${readFileSync(`${shots}${name}.png`, 'base64')}"></i>`).join('')
-  await sheet.setContent(`<style>body { margin: 0; height: 830px; display: grid; grid-template-columns: repeat(3, 340px); gap: 40px 110px; place-content: center; background: #eaf3ff }
-    i { width: 340px; height: 340px; padding: 39px; border-radius: 116px; background: linear-gradient(160deg, #33363f, #0b0c10 45%); box-shadow: inset 0 0 0 2px #ffffff26, 0 22px 34px #04104f40; box-sizing: border-box; position: relative }
+  await sheet.setContent(`<style>body { margin: 0; height: 830px; display: grid; grid-template-columns: repeat(3, 340px); gap: 40px 110px; place-content: center; background: #faf9f6 }
+    i { width: 340px; height: 340px; padding: 39px; border-radius: 116px; background: linear-gradient(160deg, #33363f, #0b0c10 45%); box-shadow: inset 0 0 0 2px #ffffff26, 0 14px 26px #0000001f; box-sizing: border-box; position: relative }
     i::after { content: ''; position: absolute; left: 50%; top: 47px; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%; background: radial-gradient(circle, #2b3a66 20%, #0a0b0f 50%); box-shadow: 0 0 0 3px #000 } img { width: 100%; border-radius: 30%; display: block }</style>${all}`)
   await sheet.waitForFunction(() => [...document.images].every(one => one.complete))
   await sheet.screenshot({ path: `${shots}charm.png` })
