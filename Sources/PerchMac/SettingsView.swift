@@ -83,7 +83,8 @@ private struct Passes {
 
 public struct PhonesPage: View {
     @State private var phones: Phones
-    @State private var isAsking = false, wasWrong = false
+    @State private var isAsking = false
+    @State private var wasWrong = false
     public init(_ phones: Phones? = nil) { _phones = State(initialValue: phones ?? .shared) }
     public var body: some View {
         VStack(spacing: 18) {
