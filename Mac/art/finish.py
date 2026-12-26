@@ -6,7 +6,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 icon, window, repo = map(Path, sys.argv[1:4]); art = repo / "Mac/art"; art.mkdir(parents=True, exist_ok=True)
-fonts = repo / "Sources/PerchUI/Fonts"; INK = "#0b0b0d"
+fonts = repo / "Phone/App/Fonts"; INK = "#0b0b0d"
 
 # iPhone: the whole square, iOS rounds it.
 flat = Image.open(icon).convert("RGB"); folder = repo / "Phone/App/Assets.xcassets/AppIcon.appiconset"; folder.mkdir(parents=True, exist_ok=True)

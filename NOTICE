@@ -1,0 +1,22 @@
+Perch
+Copyright (C) 2026 the Perch contributors
+
+Perch is free software under the GNU General Public License, version 3 or
+(at your option) any later version. See LICENSE.
+
+Based on Openbar, https://github.com/wrr-studio/Openbar
+at commit 76b05c116ba2a6831b7b24e0c879d5b6d3a97da4, GPL-3.0-or-later
+Copyright (C) 2026 Vorssaint
+Copyright (C) 2026 MF DEV, Adrian and the Openbar contributors
+Changed for Perch in December 2026: Sources/PerchMac/Door.swift and
+Sources/PerchMac/Sessions.swift come from its Claude Code hook code.
+Perch is not Openbar, and Openbar's authors don't endorse it.
+
+The way you talk to it follows Atticus, https://github.com/saarthurr/atticus-mac
+at commit 453974b175d87abe0fe107d94d69f6dabd5ed878, MIT License
+Copyright (c) 2026 SaarthurR
+The look was redrawn in SwiftUI. No Atticus code is included.
+
+Fonts, both under the SIL Open Font License 1.1, texts in Phone/App/Fonts:
+Pacifico, Copyright 2018 The Pacifico Project Authors
+Space Grotesk, Copyright 2020 The Space Grotesk Project Authors

@@ -1,0 +1,81 @@
+name: Build
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./build.sh check
+      - run: ./build.sh dmg
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+      - run: ./build.sh pictures build/pictures
+      - name: Open the installer the way a person would
+        run: |
+          set -euo pipefail
+          hdiutil attach build/Perch.dmg -nobrowse
+          ls -la /Volumes/Perch; codesign --verify --strict /Volumes/Perch/Perch.app; test "$(readlink /Volumes/Perch/Applications)" = /Applications
+          open /Volumes/Perch; sleep 6; screencapture -x build/pictures/installer.png || true
+      - uses: actions/upload-artifact@v4
+        with: { name: Perch-Mac, path: build/Perch.dmg, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        with: { name: pictures, path: build/pictures }
+
+  phone:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for the simulator and take pictures
+        run: |
+          set -euo pipefail
+          xcodebuild -project Phone/Perch.xcodeproj -scheme Perch -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO -quiet build
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-26") or contains("iOS-27")) | .value[] | select(.name | test("^iPhone [0-9]+ Pro$"))] | last | .udid')
+          xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id" -b
+          xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100
+          xcrun simctl install "$id" build/sim/Build/Products/Debug-iphonesimulator/Perch.app
+          mkdir -p shots
+          shot() { name=$1; shift; xcrun simctl launch --terminate-running-process "$id" studio.perch.phone "$@"; sleep 6; xcrun simctl io "$id" screenshot "shots/$name.png"; }
+          shot hello
+          shot ask -demo YES -page ask
+          shot asking -demo YES -page ask -card YES
+          shot controls -demo YES -page controls
+          shot trackpad -demo YES -page trackpad
+      - name: Build for a real iPhone, not signed
+        run: |
+          set -euo pipefail
+          xcodebuild -project Phone/Perch.xcodeproj -scheme Perch -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/phone CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} -quiet build
+          mkdir Payload
+          cp -R build/phone/Build/Products/Release-iphoneos/Perch.app Payload/
+          zip -qry Perch-iPhone.ipa Payload
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: Perch-iPhone, path: "Perch-iPhone.ipa\nshots" }
+
+  release:
+    # Every push to main that passes becomes the newest download.
+    if: github.event_name == 'push'
+    needs: [mac, phone]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { merge-multiple: true }
+      - run: gh release create "v1.0.${{ github.run_number }}" Perch.dmg Perch-iPhone.ipa --target "$GITHUB_SHA" --title "Perch 1.0.${{ github.run_number }}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
