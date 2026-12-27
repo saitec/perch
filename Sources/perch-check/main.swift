@@ -200,6 +200,11 @@ do {
         ear.said(card.id)
         check("“\(detail.prefix(12))” needs eyes", ear.heard("yes") == [.say("Look at your phone for this one.")] && ear.heard("no").first == .reply(card.id, .no))
     }
+    var swipes = Whisper(.google)
+    state.cards = [push]
+    check("Google's are told to swipe", swipes.follow(state) == [.say("Send it? To Ada, in Mail. Swipe forward, then say yes or no.", asks: push.id)] && swipes.heard("okay") == [.say("Swipe forward, then only yes or no.")])
+    state.cards = [Card(title: "Run it?", detail: "rm -rf ~/old", from: "Claude")]
+    check("and never to tap twice", swipes.follow(state).allSatisfy { if case .say(let words, _) = $0 { !words.lowercased().contains("tap") && words.contains("swipe forward, and say no") } else { true } })
     var gone = Whisper()
     _ = gone.follow(state)
     state.cards = []

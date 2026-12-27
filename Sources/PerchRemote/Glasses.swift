@@ -2,7 +2,7 @@
 //
 //  Talk to your Mac through glasses, while the phone stays in your pocket.
 //  To the phone they're a headset: two taps on the frame mean "next song", and
-//  that's how you start talking. Your voice becomes words on the phone, the
+//  that's how you start talking (on Google's it's a swipe forward). Your voice becomes words on the phone, the
 //  words go to the Mac, and the answer is said in your ear. Whisper decides what.
 
 import AVFoundation
@@ -20,6 +20,8 @@ public final class Glasses {
     public private(set) var name: String?
     public private(set) var isSpeaking = false
     public private(set) var trouble: String?
+    /// Remembered, so the automation in Shortcuts knows it too.
+    public private(set) var frame = Frame(rawValue: UserDefaults.standard.string(forKey: "frame") ?? "") ?? .meta
     let ear = Ear()
     @ObservationIgnored private let link: Link
     @ObservationIgnored private let voice = Voice()
@@ -30,20 +32,24 @@ public final class Glasses {
     @ObservationIgnored private var note: AVAudioPlayer?
     @ObservationIgnored private var isDone = false
     @ObservationIgnored private var taps: [Any] = []
+    #if os(iOS)
+        @ObservationIgnored private var call: Call?
+    #endif
 
     public init(link: Link) { self.link = link }
     /// For pictures: looks like these are on.
-    public init(link: Link, showing name: String) { (self.link, self.name, isOn) = (link, name, true) }
+    public init(link: Link, showing name: String, frame: Frame = .meta) { (self.link, self.name, isOn, self.frame) = (link, name, true, frame) }
 
     /// `asking` is only off in the simulator, where nobody can allow the microphone.
-    public func start(asking: Bool = true) async {
+    public func start(_ frame: Frame? = nil, asking: Bool = true) async {
         guard !isOn else { return }
+        if let frame { self.frame = frame; UserDefaults.standard.set(frame.rawValue, forKey: "frame") }
         trouble = nil
         guard link.home != nil else { return trouble = "Scan your Mac first" }
         if asking { guard await Ear.ask() else { return trouble = "Allow the microphone" } }
         // They may have pressed twice while iOS was asking.
         guard !isOn else { return }
-        (whisper, isOn) = (Whisper(), true)
+        (whisper, isOn) = (Whisper(self.frame), true)
         do { try open() } catch { stop(); return trouble = "The sound didn't start" }
         link.start()
         following = Task { [weak self] in
@@ -111,6 +117,8 @@ public final class Glasses {
         isDone = false
         await turn(toEar: true)
         await ear.start()
+        // Refused in your pocket, so ask again as a call.
+        if ear.isRefused, await ring() { await ear.start() }
         if let problem = ear.trouble { await turn(toEar: false); trouble = problem; return say("I can't hear you. Look at your phone.", nil) }
         // Done when you've been quiet for a moment, or when you say so with a tap.
         var before = "", quiet = 0
@@ -139,14 +147,14 @@ public final class Glasses {
             hum?.numberOfLoops = -1
             hum?.play()
             note = try AVAudioPlayer(data: Tone.wave(seconds: 0.14, loud: 0.3))
-            MPNowPlayingInfoCenter.default().nowPlayingInfo = [MPMediaItemPropertyTitle: "Perch", MPMediaItemPropertyArtist: "Tap twice, talk", MPNowPlayingInfoPropertyIsLiveStream: true, MPNowPlayingInfoPropertyPlaybackRate: 1.0]
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = [MPMediaItemPropertyTitle: "Perch", MPMediaItemPropertyArtist: "\(frame.skip), talk", MPNowPlayingInfoPropertyIsLiveStream: true, MPNowPlayingInfoPropertyPlaybackRate: 1.0]
             let center = MPRemoteCommandCenter.shared()
             tap(center.nextTrackCommand) { $0.twice() }
             tap(center.previousTrackCommand) { $0.thrice() }
             for command in [center.togglePlayPauseCommand, center.playCommand, center.pauseCommand] { tap(command) { $0.once() } }
             look(at: AVAudioSession.routeChangeNotification) { $0.look() }
-            // After a phone call.
-            look(at: AVAudioSession.interruptionNotification) { me in if me.isOn, !me.ear.isOn { try? me.session.setActive(true); me.hum?.play() } }
+            // After a phone call, but not after our own.
+            look(at: AVAudioSession.interruptionNotification) { me in if me.isOn, me.hearing == nil { try? me.session.setActive(true); me.hum?.play() } }
             look()
         }
         private func tap(_ command: MPRemoteCommand, _ does: @escaping @MainActor @Sendable (Glasses) -> Void) {
@@ -160,6 +168,7 @@ public final class Glasses {
             for one in taps { if let (command, target) = one as? (MPRemoteCommand, Any) { command.removeTarget(target) } else { NotificationCenter.default.removeObserver(one) } }
             taps = []
             hum?.stop()
+            if let call { self.call = nil; Task { await call.end(); call.close() } }
             (hum, note, name) = (nil, nil, nil)
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
             ear.isGuest = false
@@ -184,18 +193,40 @@ public final class Glasses {
                     for _ in 0..<25 where session.currentRoute.inputs.first?.portType != .bluetoothHFP { try? await Task.sleep(for: .milliseconds(80)) }
                 }
             } else {
-                try? session.setCategory(.playback)
-                try? session.setActive(true)
-                hum?.play()
-                // They need a moment to change back, and nothing is said until they have.
-                for _ in 0..<25 { look(); if name != nil { break }; try? await Task.sleep(for: .milliseconds(80)) }
+                await call?.end()
+                guard isOn else { return }
+                // They need a moment to change back, and nothing is said until they have. After a call iOS may need asking twice.
+                for _ in 0..<40 {
+                    if hum?.isPlaying != true { try? session.setCategory(.playback); try? session.setActive(true); hum?.play() }
+                    look()
+                    if name != nil, hum?.isPlaying == true { break }
+                    try? await Task.sleep(for: .milliseconds(80))
+                }
             }
+        }
+        private func ring() async -> Bool {
+            let line = call ?? Call()
+            line.hungUp = { [weak self] in self?.finish() }
+            call = line
+            // Until it answers, the silence keeps this awake.
+            try? session.setCategory(.playback)
+            hum?.play()
+            guard await line.begin() else { return false }
+            hum?.pause()
+            return isOn
+        }
+        /// `-ring YES` in the simulator: does iOS let it through?
+        public func tryRing() async -> Bool {
+            let isThrough = await ring()
+            await turn(toEar: false)
+            return isThrough && isOn && hum?.isPlaying == true
         }
     #else
         // The Mac only builds this, for the checks and the pictures.
         private func open() throws {}
         private func close() { name = nil }
         private func turn(toEar: Bool) async {}
+        private func ring() async -> Bool { false }
     #endif
 }
 
@@ -239,7 +270,7 @@ enum Tone {
 public struct GlassesPage: View {
     let glasses: Glasses, at: Double?
     public init(glasses: Glasses, at: Double? = nil) { (self.glasses, self.at) = (glasses, at) }
-    private var title: String { glasses.ear.isOn ? glasses.ear.words.isEmpty ? "Listening" : glasses.ear.words.newest : glasses.isSpeaking ? "Speaking" : !glasses.isOn ? "Glasses" : glasses.name == nil ? "Put them on" : "Ready" }
+    private var title: String { glasses.ear.isOn ? glasses.ear.words.isEmpty ? "Listening" : glasses.ear.words.newest : glasses.isSpeaking ? "Speaking" : !glasses.isOn ? "Which glasses?" : glasses.name == nil ? "Put them on" : "Ready" }
     public var body: some View {
         VStack(spacing: 18) {
             Spacer(minLength: 0)
@@ -248,13 +279,16 @@ public struct GlassesPage: View {
             if let trouble = glasses.trouble { Text(trouble).font(.system(size: 17)).multilineTextAlignment(.center) } else {
                 HStack(spacing: 10) {
                     Image(systemName: "eyeglasses")
-                    Text(glasses.isOn ? glasses.name ?? "Not connected" : "Tap twice, talk").lineLimit(1)
+                    Text(!glasses.isOn ? "In your ear" : glasses.name == nil ? "Not connected" : "\(glasses.frame.skip), talk").lineLimit(1)
                     if glasses.isOn { Circle().fill(glasses.name == nil ? Ink.ask : Ink.good).frame(width: 10, height: 10) }
                 }
                 .font(.fig(20)).padding(.horizontal, 22).frame(height: 56).background(Ink.shade, in: Capsule()).accessibilityElement(children: .combine)
             }
             Spacer(minLength: 0)
-            Button { if glasses.isOn { glasses.stop() } else { Task { await glasses.start() } } } label: { Text(glasses.isOn ? "Stop" : "Start").frame(maxWidth: .infinity) }.buttonStyle(Pill(main: !glasses.isOn, tall: 64))
+            // Pressing whose they are starts it.
+            if glasses.isOn { Button { glasses.stop() } label: { Text("Stop").frame(maxWidth: .infinity) }.buttonStyle(Pill(tall: 64)) } else {
+                HStack(spacing: 12) { ForEach(Frame.allCases, id: \.self) { one in Button { Task { await glasses.start(one) } } label: { Text(one.rawValue).frame(width: 110) }.buttonStyle(Pill(main: true, tall: 64)).accessibilityHint("\(one.skip), talk") } }
+            }
         }
         .padding(.horizontal, 24).padding(.bottom, 6).frame(maxWidth: .infinity, maxHeight: .infinity).animation(.spring(response: 0.36, dampingFraction: 1), value: title)
         .sensoryFeedback(.success, trigger: glasses.name) { $1 != nil }

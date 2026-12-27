@@ -16,7 +16,7 @@
 	<key>NSMicrophoneUsageDescription</key><string>To hear what your Mac should do.</string>
 	<key>NSSpeechRecognitionUsageDescription</key><string>Your words turn into text on this iPhone. Your voice never leaves it.</string>
 	<key>UIAppFonts</key><array><string>Figtree-SemiBold.ttf</string><string>Figtree-Medium.ttf</string></array>
-	<key>UIBackgroundModes</key><array><string>audio</string></array>
+	<key>UIBackgroundModes</key><array><string>audio</string><string>voip</string></array>
 	<key>UILaunchScreen</key><dict/>
 </dict>
 </plist>

@@ -23,7 +23,7 @@ For whole jobs, install [Claude Code](https://claude.com/claude-code) and sign i
 In Perch: Settings, Devices. It lists what you can connect.
 
 - **Phone**, or any laptop: below.
-- **Glasses**: [on the lens, or in your ear](glasses.md).
+- **Glasses**: [in your ear, or on the lens](glasses.md). Ray-Ban Meta, Oakley Meta, Google.
 - **Charm**: [your Mac on a Muse Charm](muse-charm.md).
 
 ## Any phone or laptop

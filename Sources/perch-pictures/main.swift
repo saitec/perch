@@ -202,6 +202,7 @@ MainActor.assumeIsolated {
     draw("phone-controls", phone, into: folder, page(sample) { AnyView(ControlsPage(link: $0)) })
     draw("phone-trackpad", phone, into: folder, page(sample) { AnyView(TrackpadPage(link: $0)) })
     draw("phone-glasses", phone, into: folder, page(sample) { AnyView(GlassesPage(glasses: Glasses(link: $0, showing: "Ray-Ban Meta"), at: 2.4)) })
+    draw("phone-which", phone, into: folder, page(sample) { AnyView(GlassesPage(glasses: Glasses(link: $0), at: 2.4)) })
     draw("settings", CGSize(width: 460, height: 480), light: true, into: folder, HelloPage())
     let phones = Phones(brain: brain(), file: URL.temporaryDirectory.appending(path: "perch-pictures/phones.json"), door: 0, site: "https://perch.perch-link.workers.dev")
     draw("settings-phones", CGSize(width: 460, height: 480), light: true, into: folder, PhonesPage(phones))
@@ -209,6 +210,7 @@ MainActor.assumeIsolated {
     draw("settings-code", CGSize(width: 460, height: 480), light: true, into: folder, PhonesPage(phones))
     phones.withdraw()
     draw("settings-charm", CGSize(width: 460, height: 480), light: true, into: folder, PhonesPage(phones, adding: .charm, typed: "7K3A X9T"))
-    draw("settings-glasses", CGSize(width: 460, height: 480), light: true, into: folder, PhonesPage(phones, adding: .glasses, typed: "7K3A X9T"))
+    draw("settings-glasses", CGSize(width: 460, height: 480), light: true, into: folder, PhonesPage(phones, adding: .glasses))
+    draw("settings-lens", CGSize(width: 460, height: 480), light: true, into: folder, PhonesPage(phones, adding: .glasses, onLens: true, typed: "7K3A X9T"))
     exit(0)
 }

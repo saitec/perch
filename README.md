@@ -61,7 +61,7 @@ On the Mac: Settings, Devices. Pick one.
 | | |
 |---|---|
 | **Phone**, or any laptop | Scan the code. Done |
-| **Glasses** | Look at the code, type what the lens shows. No screen in yours? They talk to you instead. [How](docs/glasses.md) |
+| **Glasses** | Ray-Ban Meta, Oakley Meta, Google: press the glasses in the iPhone app. A screen in yours? Look at the code. [How](docs/glasses.md) |
 | **Charm** | Give its page to your Muse, type what it shows. [How](docs/muse-charm.md) |
 
 <img src="docs/pictures/settings-phones.png" width="300" alt="Phone, glasses and Charm, on the Mac">
@@ -84,7 +84,7 @@ Prefer an iPhone app, with a trackpad and controls? Open `Phone/Perch.xcodeproj`
 | **Listens** | While it works. "Make it blue" reaches the job that's running |
 | **Cleans up** | Close the windows, delete the files, or undo |
 | **From any browser** | Ask, talk, say yes or no, see and click your Mac's screen |
-| **From your glasses** | Say it, and keep walking. On the lens, or in your ear. [How to get it](docs/glasses.md) |
+| **From your glasses** | Say it, and keep walking. In your ear, or on the lens. [How to get it](docs/glasses.md) |
 | **From a Muse Charm** | Say it, hold to go. [How to get it](docs/muse-charm.md) |
 | **From the iPhone app** | All of that, plus controls, a trackpad and "Ask my Mac" for Siri |
 
@@ -112,7 +112,7 @@ A sentence is understood completely or not at all. Half understood goes to Claud
 
 [![Perch on the lens of a pair of glasses](docs/pictures/glasses.png)](docs/glasses.md)
 
-Light on the lens, and the street stays clear. Without a screen, two taps on the frame and it's in your ear. [Try the lens](https://saitec.github.io/perch/try/glasses/) · [Put it on yours](docs/glasses.md)
+Most have no screen, so it talks: tap the frame twice, say it, and the answer is in your ear. On Google's, swipe forward. With a screen, it's light on the lens. [Try the lens](https://saitec.github.io/perch/try/glasses/) · [Put it on yours](docs/glasses.md)
 
 ## From a Muse Charm
 

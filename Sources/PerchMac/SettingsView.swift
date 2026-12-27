@@ -88,13 +88,25 @@ public struct PhonesPage: View {
     /// What's being added by its own code, and what's typed of that so far.
     @State private var adding: Kind?
     @State private var typed: String
+    /// Most glasses have no screen. Those that do get a page of their own.
+    @State private var onLens: Bool
     @FocusState private var isTyping: Bool
-    public init(_ phones: Phones? = nil, adding: Kind? = nil, typed: String = "") { (_phones, _adding, _typed) = (State(initialValue: phones ?? .shared), State(initialValue: adding), State(initialValue: typed)) }
+    public init(_ phones: Phones? = nil, adding: Kind? = nil, onLens: Bool = false, typed: String = "") { (_phones, _adding, _onLens, _typed) = (State(initialValue: phones ?? .shared), State(initialValue: adding), State(initialValue: onLens), State(initialValue: typed)) }
     public var body: some View {
         VStack(spacing: 18) {
             if phones.isExpecting {
                 Text("Looking for it")
                 icon("Cancel", "xmark") { phones.withdraw() }
+            } else if adding == .glasses, !onLens {
+                HStack(spacing: 20) { Image(systemName: "iphone"); Image(systemName: "arrow.right").font(.system(size: 22)).foregroundStyle(Ink.soft); Image(systemName: "eyeglasses") }.font(.system(size: 60, weight: .regular)).frame(height: 84).accessibilityHidden(true)
+                Text("In your ear").font(.fig(30)).tracking(-0.8)
+                Text("Open Perch on your iPhone, press the glasses.").foregroundStyle(Ink.soft)
+                HStack(spacing: 12) {
+                    icon("Connect your iPhone", "qrcode") { adding = nil; phones.offer() }
+                    icon("How it works", "questionmark") { visit(Self.guides[.glasses]!) }
+                    icon("Cancel", "xmark") { adding = nil }
+                }
+                if phones.site != nil { Button("Screen in yours?") { (typed, onLens) = ("", true) }.buttonStyle(Pill(tall: 32)) }
             } else if let adding {
                 // Glasses look at the square, then show a code. A Charm gets its page from its Muse, then shows one too.
                 if adding == .glasses, let lens = phones.lens { square(lens, 190, "Look at this with your glasses") }
@@ -106,8 +118,8 @@ public struct PhonesPage: View {
                         icon("Show the page to give your Muse", "doc") { if let page = phones.page() { NSWorkspace.shared.activateFileViewerSelecting([page]) } else { visit(Self.guides[.charm]!) } }
                         icon("Copy what to tell Muse", "text.bubble") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(Self.request, forType: .string) }
                     }
-                    icon(adding == .glasses ? "No screen in yours?" : "How it works", "questionmark") { visit(Self.guides[adding]!) }
-                    icon("Cancel", "xmark") { self.adding = nil }
+                    icon("How it works", "questionmark") { visit(Self.guides[adding]!) }
+                    icon("Cancel", "xmark") { (self.adding, onLens) = (nil, false) }
                 }
             } else if let invite = phones.invite {
                 square(invite.link.absoluteString, 240, "Code to scan with your phone")
@@ -146,7 +158,7 @@ public struct PhonesPage: View {
     }
     private static func symbol(_ kind: Kind) -> String { switch kind { case .phone: "iphone"; case .glasses: "eyeglasses"; case .charm: "sparkles.square.filled.on.square" } }
     private func add(_ kind: Kind) {
-        if kind == .phone { phones.offer() } else if phones.site == nil { visit(Self.guides[kind]!) } else { (typed, adding) = ("", kind) }
+        if kind == .phone { phones.offer() } else if phones.site == nil, kind == .charm { visit(Self.guides[kind]!) } else { (typed, adding, onLens) = ("", kind, false) }
     }
     private func square(_ words: String, _ size: CGFloat, _ label: String) -> some View {
         Self.code(words).map { Image(nsImage: $0).interpolation(.none).resizable().frame(width: size, height: size).padding(16).background(.white, in: .rect(cornerRadius: 24, style: .continuous)).accessibilityLabel(label) }
@@ -157,7 +169,7 @@ public struct PhonesPage: View {
     private func type(_ words: String, _ kind: Kind) {
         let signs = String(words.uppercased().filter(Invite.signs.contains).prefix(12))
         typed = stride(from: 0, to: signs.count, by: 4).map { String(signs.dropFirst($0).prefix(4)) }.joined(separator: " ")
-        if let code = Invite.code(signs) { adding = nil; phones.offer(kind, code: code) }
+        if let code = Invite.code(signs) { (adding, onLens) = (nil, false); phones.offer(kind, code: code) }
     }
     private func visit(_ page: String) { NSWorkspace.shared.open(URL(string: page)!) }
     /// The way in from anywhere: your own web app.

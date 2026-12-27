@@ -39,7 +39,7 @@ From a browser as big and as round as a Charm. [More about it](muse-charm.md)
 | | | |
 |---|---|---|
 | ![Hello](pictures/phone-hello.png) | ![Ask](pictures/phone-ask.png) | ![Talk](pictures/phone-talk.png) |
-| ![Ideas](pictures/phone-ideas.png) | ![Glasses](pictures/phone-glasses.png) | |
+| ![Ideas](pictures/phone-ideas.png) | ![Glasses](pictures/phone-glasses.png) | ![Which glasses](pictures/phone-which.png) |
 | ![A yes or a no](pictures/phone-asking.png) | ![Controls](pictures/phone-controls.png) | ![Trackpad](pictures/phone-trackpad.png) |
 
 ## Settings
@@ -48,6 +48,7 @@ From a browser as big and as round as a Charm. [More about it](muse-charm.md)
 |---|---|
 | ![Phone, glasses, Charm](pictures/settings-phones.png) | ![A phone](pictures/settings-code.png) |
 | ![Glasses](pictures/settings-glasses.png) | ![A Charm](pictures/settings-charm.png) |
+| ![Glasses with a screen](pictures/settings-lens.png) | |
 
 ![The installer](pictures/installer.png)
 
