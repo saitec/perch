@@ -17,6 +17,8 @@ public final class Ear {
     @ObservationIgnored private var request: SFSpeechAudioBufferRecognitionRequest?
     @ObservationIgnored private var task: SFSpeechRecognitionTask?
     @ObservationIgnored private var isFinal = false
+    /// Somebody else looks after the sound (Glasses), so it leaves that alone.
+    @ObservationIgnored public var isGuest = false
     /// Goes up with every start and stop, so an answer that comes late finds nobody home.
     @ObservationIgnored private var round = 0
 
@@ -49,8 +51,10 @@ public final class Ear {
         let engine = AVAudioEngine()
         do {
             #if os(iOS)
-                try AVAudioSession.sharedInstance().setCategory(.record, mode: .measurement, options: .duckOthers)
-                try AVAudioSession.sharedInstance().setActive(true)
+                if !isGuest {
+                    try AVAudioSession.sharedInstance().setCategory(.record, mode: .measurement, options: .duckOthers)
+                    try AVAudioSession.sharedInstance().setActive(true)
+                }
             #endif
             let format = engine.inputNode.outputFormat(forBus: 0)
             guard format.sampleRate > 0, format.channelCount > 0 else { return fail("No microphone is connected.", mine) }
@@ -85,7 +89,7 @@ public final class Ear {
         engine?.stop()
         engine = nil
         #if os(iOS)
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            if !isGuest { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
         #endif
     }
     private func fail(_ words: String, _ mine: Int) {

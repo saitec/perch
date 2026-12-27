@@ -11,8 +11,14 @@ import UIKit
 @main
 struct PerchApp: App {
     @MainActor static let link = PerchRemote.Link.fromLaunch
+    @MainActor static let glasses: Glasses = {
+        #if DEBUG
+            if UserDefaults.standard.bool(forKey: "demo") { return Glasses(link: link, showing: "Ray-Ban Meta") }
+        #endif
+        return Glasses(link: link)
+    }()
     var body: some Scene {
-        WindowGroup { RemoteView(link: Self.link, first: UserDefaults.standard.string(forKey: "page") ?? "ask") }
+        WindowGroup { RemoteView(link: Self.link, glasses: Self.glasses, first: UserDefaults.standard.string(forKey: "page") ?? "ask") }
     }
 }
 
@@ -41,8 +47,20 @@ struct AskMac: AppIntent {
         return .result(value: answer, dialog: "\(answer)")
     }
 }
+/// For an automation in Shortcuts: when your glasses connect, Perch is there, even if you had closed it.
+struct UseGlasses: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Use my glasses"
+    static let description = IntentDescription("Lets you talk to your Mac through your glasses, with the phone in your pocket.")
+    @MainActor func perform() async throws -> some IntentResult {
+        await PerchApp.glasses.start()
+        return .result()
+    }
+}
 struct Shortcuts: AppShortcutsProvider {
-    static var appShortcuts: [AppShortcut] { AppShortcut(intent: AskMac(), phrases: ["Ask my Mac with \(.applicationName)", "\(.applicationName), ask my Mac"], shortTitle: "Ask my Mac", systemImageName: "macbook") }
+    @AppShortcutsBuilder static var appShortcuts: [AppShortcut] {
+        AppShortcut(intent: AskMac(), phrases: ["Ask my Mac with \(.applicationName)", "\(.applicationName), ask my Mac"], shortTitle: "Ask my Mac", systemImageName: "macbook")
+        AppShortcut(intent: UseGlasses(), phrases: ["Use my glasses with \(.applicationName)"], shortTitle: "Use my glasses", systemImageName: "eyeglasses")
+    }
 }
 
 #if DEBUG

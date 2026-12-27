@@ -12,14 +12,14 @@ public struct RemoteView: View {
     @State private var tab = Tab.ask
     @State private var offered: Invite?
     @Environment(\.scenePhase) private var phase
-    enum Tab: String, Hashable { case ask, controls, trackpad, screen }
-    private let spot: Browse?
+    enum Tab: String, Hashable { case ask, controls, trackpad, screen, glasses }
+    private let spot: Browse?, glasses: Glasses
     /// `first` is the page it opens on, for the pictures. "ideas" is the first page with the ideas open.
-    public init(link: Link, first: String = "ask") { (self.link, spot) = (link, first == "ideas" ? Browse(after: []) : nil); _tab = State(initialValue: Tab(rawValue: first) ?? .ask) }
+    public init(link: Link, glasses: Glasses, first: String = "ask") { (self.link, self.glasses, spot) = (link, glasses, first == "ideas" ? Browse(after: []) : nil); _tab = State(initialValue: Tab(rawValue: first) ?? .ask) }
 
     public var body: some View {
         asking.environment(\.isOnSky, true).tint(Color(hex: 0x1F63DC)).preferredColorScheme(.dark)
-            .onChange(of: phase, initial: true) { if phase == .active { link.start() } else if phase == .background { link.stop() } }
+            .onChange(of: phase, initial: true) { if phase == .active { link.start() } else if phase == .background, !glasses.isOn { link.stop() } }
             .sensoryFeedback(.success, trigger: link.status == .on) { _, isOn in isOn }
             .sensoryFeedback(.warning, trigger: link.state.cards.count) { old, new in old < new }
     }
@@ -43,9 +43,10 @@ public struct RemoteView: View {
                 case .screen: ScreenPage(link: link)
                 case .trackpad: TrackpadPage(link: link)
                 case .controls: ControlsPage(link: link)
+                case .glasses: GlassesPage(glasses: glasses)
                 }
                 if tab != .ask {
-                    HStack(spacing: 14) { place(.screen, "Screen", "macbook"); place(.trackpad, "Trackpad", "hand.point.up.left.fill"); place(.controls, "Controls", "slider.horizontal.3") }.padding(.vertical, 10)
+                    HStack(spacing: 14) { place(.screen, "Screen", "macbook"); place(.trackpad, "Trackpad", "hand.point.up.left.fill"); place(.controls, "Controls", "slider.horizontal.3"); place(.glasses, "Glasses", "eyeglasses") }.padding(.vertical, 10)
                 }
             }
         }
