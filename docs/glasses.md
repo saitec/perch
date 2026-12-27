@@ -4,7 +4,7 @@ Say it, and keep walking. Your Mac does it at home.
 
 Most glasses have no screen. They have a microphone and speakers, and that's enough: you talk, and your Mac answers in your ear.
 
-> **Nobody has worn this yet.** The way through your ears is built and its decisions are tested, but no real glasses have been on it. The lens page is tested in a window as big as the lens, with arrow keys and a press. If you have some, [tell us](https://github.com/saitec/perch/issues) what they do.
+> **Nobody has worn this yet.** The way through your ears is built and its decisions are tested, but no real glasses have been on it, and [the call](#in-your-ear) it may need while your phone is locked can only be tried on a real iPhone. The lens page is tested in a window as big as the lens, with arrow keys and a press. If you have some, [tell us](https://github.com/saitec/perch/issues) what they do.
 
 ## Which ones do you have?
 
