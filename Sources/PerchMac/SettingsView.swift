@@ -100,7 +100,7 @@ public struct PhonesPage: View {
             } else if adding == .glasses, !onLens {
                 HStack(spacing: 20) { Image(systemName: "iphone"); Image(systemName: "arrow.right").font(.system(size: 22)).foregroundStyle(Ink.soft); Image(systemName: "eyeglasses") }.font(.system(size: 60, weight: .regular)).frame(height: 84).accessibilityHidden(true)
                 Text("In your ear").font(.fig(30)).tracking(-0.8)
-                Text("Open Perch on your iPhone, press the glasses.").foregroundStyle(Ink.soft)
+                Text("Start it on iPhone").foregroundStyle(Ink.soft)
                 HStack(spacing: 12) {
                     icon("Connect your iPhone", "qrcode") { adding = nil; phones.offer() }
                     icon("How it works", "questionmark") { visit(Self.guides[.glasses]!) }
