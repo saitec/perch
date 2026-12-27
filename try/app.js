@@ -6,6 +6,7 @@
 import { Link, invite } from './line.js'
 import { grow } from './bloom.js'
 import { sky } from './sky.js'
+import { Ideas } from './ideas.js'
 
 const $ = id => document.getElementById(id)
 const link = new Link(draw)
@@ -36,6 +37,12 @@ function pill(words, name, act, kind = '') {
   one.append(words)
   if (typeof act === 'string') one.href = act; else one.onclick = act
   return one
+}
+const ideas = new Ideas($('ideas'), icon, words => { ideas.close(); ask(words); draw() }, () => { ideas.close(); draw() })
+function browse() {
+  if (ideas.isOpen) ideas.close()
+  else ideas.open((link.state.turns ?? []).map(one => one.ask).filter(isBrief))
+  draw()
 }
 let last = ''
 function draw() {
@@ -68,6 +75,9 @@ function draw() {
   }
   if (trouble) say = trouble
   if (hearing) [mood, say, chips, whole] = ['hearing', pieces(heard).slice(-4).join(' ') || 'Listening', [], '']
+  // The ideas are for a new task, so anything the Mac says goes before them.
+  if (ideas.isOpen && (!on || card || offered || trouble || hearing)) ideas.close()
+  if (ideas.isOpen) [mood, say, chips, whole] = ['ideas', '', [], '']
 
   document.body.dataset.mood = mood
   document.body.toggleAttribute('data-hearing', !!hearing)
@@ -84,17 +94,22 @@ function draw() {
   $('peek').hidden = !on || !state.canSee
   $('leave').hidden = status === 'none' || !!offered || !$('peek').hidden
   // One button at the end of the bar: send what's typed, stop the job, or talk.
-  const typed = !!$('words').value.trim(), stops = !typed && !hearing && turn?.state === 'working'
+  const typed = !!$('words').value.trim(), stops = !typed && !hearing && !ideas.isOpen && turn?.state === 'working'
+  $('ideas').hidden = !ideas.isOpen
+  $('more').hidden = typed || hearing || stops
+  $('more').setAttribute('aria-expanded', ideas.isOpen)
+  $('more').setAttribute('aria-label', ideas.isOpen ? 'Close ideas' : 'Ideas')
+  $('more').firstElementChild.firstElementChild.setAttribute('href', ideas.isOpen ? '#i-close' : '#i-ideas')
   $('stop').hidden = !stops
-  $('send').hidden = !typed && !hearing
-  $('talk').hidden = typed || hearing || stops || !Ear
+  $('send').hidden = !typed && !hearing && !ideas.isOpen
+  $('talk').hidden = typed || hearing || stops || ideas.isOpen || !Ear
   $('petals').disabled = !Ear || !on || !!card || !!offered
   $('dots').replaceChildren(...(on && !card && turns.length > 1 ? turns.slice(-6) : []).map(one => {
     const dot = document.createElement('button')
     dot.setAttribute('aria-label', one.ask.slice(0, 60))
     dot.setAttribute('aria-current', one.id === shown)
     if (one.state === 'working') dot.className = 'busy'
-    dot.onclick = () => { shown = one.id === shown ? null : one.id; isReading = false; draw() }
+    dot.onclick = () => { shown = one.id === shown && !ideas.isOpen ? null : one.id; isReading = false; ideas.close(); draw() }
     return dot
   }))
 }
@@ -103,7 +118,7 @@ const before = new Map()
 function follow() {
   for (const turn of link.state.turns ?? []) {
     const was = before.get(turn.id)
-    if (was === undefined ? turn.state === 'working' || before.size : was === 'working' && turn.state !== 'working') { shown = turn.id; isReading = false }
+    if (was === undefined ? turn.state === 'working' || before.size : was === 'working' && turn.state !== 'working') { shown = turn.id; isReading = false; ideas.close() }
     before.set(turn.id, turn.state)
   }
   if (link.state.turns?.length && !before.has(shown)) shown = null
@@ -118,8 +133,19 @@ function ask(words) {
   words = words.trim()
   if (words && link.status === 'on') link.send({ ask: { _0: words } })
 }
-$('ask').onsubmit = event => { event.preventDefault(); if (hearing) return hearing.stop(); ask($('words').value); $('words').value = ''; $('words').blur(); draw() }
-$('words').oninput = draw
+$('ask').onsubmit = event => { event.preventDefault(); if (hearing) return hearing.stop(); ask($('words').value || ideas.words); ideas.close(); $('words').value = ''; $('words').blur(); draw() }
+$('words').oninput = () => { if ($('words').value) ideas.close(); draw() }
+$('more').onclick = browse
+// Arrows and Escape, like in the notch. Not while they choose between characters in Japanese or Chinese.
+addEventListener('keydown', event => {
+  if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || $('words').value || $('glass').open) return
+  const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key]
+  if (ideas.isOpen && step) ideas.look(...step)
+  else if (ideas.isOpen && event.key === 'Escape') browse()
+  else if (event.key === 'ArrowDown' && !$('more').hidden && !$('ask').hidden && link.status === 'on' && !link.state.cards.length) browse()
+  else return
+  event.preventDefault()
+})
 $('stop').onclick = () => link.send({ stop: { _0: shown } })
 $('leave').onclick = $('quit').onclick = () => { if (confirm('Disconnect this browser?')) { $('glass').close(); link.forget() } }
 
