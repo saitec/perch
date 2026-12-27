@@ -16,7 +16,7 @@ struct PerchApp: App {
             // `-wear YES` starts the real thing, to see that it does.
             if UserDefaults.standard.bool(forKey: "wear") { let real = Glasses(link: link); Task {
                 await real.start(asking: false)
-                if UserDefaults.standard.bool(forKey: "ring") { let isThrough = await real.tryRing(); try? (isThrough ? "through" : "refused").write(to: URL.documentsDirectory.appending(path: "ring"), atomically: true, encoding: .utf8) }
+                if UserDefaults.standard.bool(forKey: "ring") { try? await real.tryRing().write(to: URL.documentsDirectory.appending(path: "ring"), atomically: true, encoding: .utf8) }
             }; return real }
             if UserDefaults.standard.bool(forKey: "demo") { return Glasses(link: link, showing: "Ray-Ban Meta") }
         #endif

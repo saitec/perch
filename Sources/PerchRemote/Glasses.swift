@@ -207,19 +207,19 @@ public final class Glasses {
         private func ring() async -> Bool {
             let line = call ?? Call()
             line.hungUp = { [weak self] in self?.finish() }
+            line.letGo = { [weak self] in self?.hum?.pause(); try? self?.session.setActive(false) }
             call = line
-            // Until it answers, the silence keeps this awake.
+            // Until iOS takes the call, the silence keeps this awake.
             try? session.setCategory(.playback)
             hum?.play()
-            guard await line.begin() else { return false }
-            hum?.pause()
-            return isOn
+            return await line.begin() && isOn
         }
         /// `-ring YES` in the simulator: does iOS let it through?
-        public func tryRing() async -> Bool {
+        public func tryRing() async -> String {
             let isThrough = await ring()
             await turn(toEar: false)
-            return isThrough && isOn && hum?.isPlaying == true
+            let isBack = isOn && hum?.isPlaying == true
+            return "\(isThrough && isBack ? "through" : "stuck"): \((call?.story ?? []).joined(separator: ", ")), \(isBack ? "back" : "silent")"
         }
     #else
         // The Mac only builds this, for the checks and the pictures.

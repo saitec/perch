@@ -41,7 +41,7 @@ A question is read to you, all of it. Then tap twice, or swipe, and say only **y
 
 **So it's always there.** In the Shortcuts app, make an automation: when your glasses connect over Bluetooth, run **Use my glasses**. Then Perch starts with them, even if you had closed it.
 
-**A call you didn't make?** iOS can refuse the microphone to an app in your pocket, but not to a call. If it does, Perch opens one named Perch for as long as you talk. It calls nobody, and it isn't in your list of calls.
+**A call you didn't make?** iOS can refuse the microphone to an app in your pocket, but not to a call. If it does, Perch opens one named Perch for as long as you talk. It calls nobody, a tap ends it, and it isn't in your list of calls.
 
 While it's on, two taps mean Perch and not the next song. Press **Stop**, or start your music again, and they're yours.
 

@@ -66,7 +66,7 @@ jobs:
           shot glasses-call -demo YES -page glasses -wear YES -ring YES
           sleep 6
           cat "$(xcrun simctl get_app_container "$id" studio.perch.phone data)/Documents/ring" | tee shots/ring.txt
-          grep -q through shots/ring.txt || { echo "iOS didn't let the call through."; exit 1; }
+          grep -q "^through" shots/ring.txt || { echo "iOS didn't let the call through."; exit 1; }
           # The sound, the taps and the silence have started, and it's still alive.
           xcrun simctl spawn "$id" launchctl list | grep "UIKitApplication:studio.perch.phone" || { echo "It ended when the glasses mode started."; exit 1; }
       - name: Build for a real iPhone, not signed
