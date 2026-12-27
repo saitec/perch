@@ -487,7 +487,10 @@ final class Box: @unchecked Sendable { var home: Home?; var works = true }
     let copy = Link(vault: Vault(load: { nil }, save: { _ in true }), name: "Over your shoulder")
     copy.isFar = true
     copy.pair(sight)
-    await until("that code opens nothing twice", 30) { copy.status == .refused }
+    // Long enough for a whole try. Being refused for good takes four of them.
+    var wasIn = false
+    for _ in 0..<80 { wasIn = wasIn || copy.status == .on; try? await Task.sleep(for: .milliseconds(100)) }
+    check("that code opens nothing twice", !wasIn && phones.all.count == 1)
     copy.stop()
     phones.withdraw()
     phones.stop()
