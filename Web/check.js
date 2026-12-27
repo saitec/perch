@@ -5,9 +5,12 @@
 
 import { spawn } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
+import { createServer, request } from 'node:http'
 import { createRequire } from 'node:module'
 import { webcrypto as crypto } from 'node:crypto'
-import { Framer, base64, join, shake } from './public/line.js'
+import { readFileSync } from 'node:fs'
+import { Framer, base64, bytes, join, shake, typed } from './public/line.js'
+import { all as shelves } from './public/ideas.js'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 const port = 8791, site = `http://127.0.0.1:${port}`, shots = new URL('shots/', import.meta.url).pathname
@@ -28,6 +31,13 @@ class Mac {
     this.phones.set(device, { key, isNew: true })
     return this.room().then(room => `${site}/#${new URLSearchParams({ v: 2, d: device, k: base64(key), m: this.state.name, r: room })}`)
   }
+  /** Somebody types what a Muse Charm shows, and pages from elsewhere may knock. */
+  async types(code) {
+    const { device, key } = await typed(code, await this.room())
+    this.phones.set(device, { key: bytes(key), isNew: true })
+    this.knock(true)
+  }
+  knock(isOpen) { this.post(0, 3, new Uint8Array([isOpen ? 1 : 0])) }
   async call() {
     this.socket = new WebSocket(`ws://127.0.0.1:${port}/room/${await this.room()}`, { headers: { Authorization: `Bearer ${this.secret}` } })
     this.socket.binaryType = 'arraybuffer'
@@ -153,6 +163,53 @@ try {
   await phone.getByRole('button', { name: 'Send' }).click()
   await until(() => mac.has('ask')?._0 === 'please turn the kitchen lights off', 'And sends what it heard')
 
+  console.log('Ideas')
+  // The Web folder also lives on its own, in the copy Cloudflare makes.
+  let swift = ''
+  try { swift = readFileSync(new URL('../Sources/PerchKit/Ideas.swift', import.meta.url), 'utf8') } catch {}
+  if (swift) {
+    const list = swift.split('static let all = [')[1].split('/// What you asked')[0]
+    sure([...list.matchAll(/(?:Shelf|Idea)\("([^"]+)"(?:, "([^"]+)")?/g)].map(([one, a, b]) => one.startsWith('Shelf') ? a : b).join() === shelves.flatMap(one => [one.name, ...one.ideas.map(idea => idea.words)]).join(), 'The same ideas as on the Mac')
+  }
+  const lit = page => page.locator('.column .on').textContent()
+  mac.news({ turns: [] })
+  sure(!await phone.locator('#ideas').isVisible(), 'They wait until somebody reaches for them')
+  await phone.getByRole('button', { name: 'Ideas' }).click()
+  sure(await lit(phone) === 'Tidy my desktop', 'One touch opens them')
+  const places = () => phone.evaluate(() => [...document.querySelectorAll('.rail button')].map(one => { const box = one.getBoundingClientRect(); return Math.round(box.left + box.width / 2) })), were = await places()
+  sure(were.every(one => one > 20 && one < 373), 'All the shelves are in view')
+  const drag = async (x, y) => { const box = await phone.locator('#ideas').boundingBox(), a = box.x + box.width / 2, b = box.y + 90; await phone.mouse.move(a, b); await phone.mouse.down(); await phone.mouse.move(a + x, b + y, { steps: 6 }); await phone.mouse.up() }
+  await drag(-70, 0)
+  sure(await lit(phone) === 'Sum up this page', 'A swipe goes to the next shelf')
+  await wait(250)
+  sure((await places()).join() === were.join(), 'And they stay where they are')
+  await drag(0, -60)
+  sure(await lit(phone) === 'Google today\'s news', 'And up to the next one')
+  await shot('ideas')
+  await drag(0, -30)
+  sure(await phone.locator('#ideas').isVisible(), 'Half a swipe isn’t a tap')
+  sure(mac.has('ask')._0 === 'please turn the kitchen lights off', 'Swiping sends nothing')
+  await phone.locator('.column .on').click()
+  await until(() => mac.has('ask')._0 === 'Google today\'s news', 'A tap sends it')
+  sure(!await phone.locator('#ideas').isVisible(), 'And puts them away')
+  mac.news({ turns: [{ ...turn, ask: 'Mute' }] })
+  await laptop.locator('#words').focus()
+  await laptop.keyboard.press('ArrowDown')
+  await until(async () => await lit(laptop) === 'Mute', 'What you asked before comes first')
+  await laptop.keyboard.press('ArrowRight'); await laptop.keyboard.press('ArrowDown')
+  sure(await lit(laptop) === 'Screenshots to PDF', 'Arrows go along them')
+  await laptop.keyboard.press('Escape')
+  sure(!await laptop.locator('#ideas').isVisible(), 'Escape puts them away')
+  await laptop.keyboard.press('ArrowDown')
+  await laptop.keyboard.type('h')
+  sure(!await laptop.locator('#ideas').isVisible() && await laptop.locator('#words').inputValue() === 'h', 'So does typing')
+  await laptop.locator('#words').fill('')
+  await laptop.keyboard.press('ArrowDown')
+  await laptop.locator('.column .on').waitFor()
+  mac.news({ cards: [{ id: crypto.randomUUID().toUpperCase(), title: 'Go on?', detail: '', offersAlways: false }] })
+  await until(async () => await says(laptop) === 'Go on?' && !await laptop.locator('#ideas').isVisible(), 'A question goes before them')
+  mac.news({ cards: [], turns: [turn] })
+
   console.log('Looking')
   await phone.getByRole('button', { name: 'See your Mac' }).click()
   await until(() => mac.has('watch')?.width > 300, 'The screen starts')
@@ -198,6 +255,67 @@ try {
   await until(async () => await says(thief) === 'Scan again', 'A used code opens nothing', 40000)
   await thief.close()
 
+  // The Web folder also lives on its own, and then there's no Charm to try.
+  let blank = ''
+  try { blank = readFileSync(new URL('../Charm/Perch.html', import.meta.url), 'utf8') } catch {}
+  if (blank) {
+    console.log('A Muse Charm')
+    // Its page comes from Meta, so here it comes from somewhere else too. Muse leaves words for it there.
+    let words = null
+    const away = createServer((asked, answer) => {
+      if (asked.url === '/actions') { answer.setHeader('Content-Type', 'application/json').end(JSON.stringify({ words })); words = null } else answer.setHeader('Content-Type', 'text/html').end(blank.replace('data-site="" data-room="" data-mac=""', `data-site="${site}" data-room="${room}" data-mac="Studio Mac"`))
+    }).listen(port + 1, '127.0.0.1')
+    const charm = await visitor(480, 480, { hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 16) Muse Charm' }), signs = async page => (await page.locator('#whole.signs').textContent()).replace(/\s/g, '')
+    const hold = async time => { const box = await charm.locator('#yes').boundingBox(); await charm.mouse.move(box.x + 100, box.y + 40); await charm.mouse.down(); await wait(time); await charm.mouse.up() }
+    await charm.goto(`http://127.0.0.1:${port + 1}/`)
+    const code = await signs(charm)
+    sure(/^[2-9ACEHKLTX]{12}$/.test(code), 'It shows a code to type on the Mac')
+    await wait(900)
+    await charm.screenshot({ path: `${shots}charm-code.png` })
+    const heard = mac.heard.length
+    await wait(1500)
+    sure(mac.heard.length === heard && await signs(charm) === code, 'Until then the meeting place keeps it out')
+    await mac.types(code)
+    await until(async () => await says(charm) === 'Just talk', 'Typed, and it’s in', 15000)
+    sure(mac.has('hello').name === 'Muse Charm', 'It says what it is')
+    words = 'Fix the failing test'
+    await until(async () => await charm.locator('#whole').textContent() === 'Fix the failing test', 'What you told Muse is on the screen')
+    await wait(1200)
+    sure(mac.has('ask')?._0 !== 'Fix the failing test', 'And stays there')
+    await hold(900)
+    await until(() => mac.has('ask')?._0 === 'Fix the failing test', 'Until you hold the button')
+    mac.news({ cards: [{ id: crypto.randomUUID().toUpperCase(), title: 'Push it?', detail: 'git push', offersAlways: false }] })
+    await charm.locator('#stage[data-mood=asking]').waitFor()
+    await charm.locator('#no').click()
+    await until(() => mac.has('reply')?._1 === 'no', 'A cross says no')
+    mac.news({ cards: [{ id: crypto.randomUUID().toUpperCase(), title: 'Push it?', detail: 'git push', offersAlways: false }] })
+    await charm.locator('#stage[data-mood=asking]').waitFor()
+    await hold(1500)
+    await until(() => mac.has('reply')?._1 === 'yes', 'Holding says yes')
+    mac.news({ cards: [] })
+    await charm.reload()
+    await until(async () => await says(charm) === 'Just talk', 'It remembers its Mac, if the page may', 15000)
+    const open = await knock(room, { Origin: 'https://evil.example' }), quiet = mac.heard.length, old = await typed(code, room)
+    open.send(Framer.frame(text(JSON.stringify({ device: crypto.randomUUID().toUpperCase(), key: base64(new Uint8Array(32)), proof: base64(new Uint8Array(32)) }))))
+    sure(await over(open) === 1000, 'Another page may knock now, and is shown out')
+    const again = await knock(room, { Origin: 'https://evil.example' }), box = new Framer(), got = []
+    let next
+    again.onmessage = ({ data }) => { for (const one of box.add(new Uint8Array(data))) if (next) next(one); else got.push(one) }
+    const shut = over(again), late = shake('phone', old.device, bytes(old.key), data => again.send(Framer.frame(data)), () => new Promise(done => got.length ? done(got.shift()) : next = done))
+    late.catch(() => {})
+    sure(await shut === 1000, 'A code somebody saw works once')
+    sure(mac.heard.length === quiet, 'Neither was heard')
+    mac.knock(false)
+    await wait(300)
+    sure(!await knock(room, { Origin: 'https://evil.example' }), 'With no Charm the door is shut again')
+    const guest = await knock(room)
+    guest.send(new Uint8Array([0, 0, 0, 0, 3, 1]))
+    await wait(300)
+    sure(!await knock(room, { Origin: 'https://evil.example' }), 'And only the Mac can open it')
+    await charm.close()
+    away.close()
+  }
+
   console.log('Bad days')
   mac.socket.close()
   await until(async () => (await says(phone)).includes('reach'), 'It says when the Mac is gone', 15000)
@@ -222,10 +340,17 @@ try {
     await page.close()
   }
   sure(await laptop.evaluate(() => { const all = [...document.querySelectorAll('[id]')].map(one => one.id); return all.length === new Set(all).size }), 'Every name on the page is used once')
-  const weight = (await Promise.all(['', 'app.js', 'line.js', 'style.css', 'figtree.woff2', 'bloom.js', 'sky.js'].map(name => fetch(`${site}/${name}`).then(one => one.arrayBuffer())))).reduce((sum, one) => sum + one.byteLength, 0) / 1024
+  const weight = (await Promise.all(['', 'app.js', 'line.js', 'style.css', 'figtree.woff2', 'bloom.js', 'sky.js', 'ideas.js'].map(name => fetch(`${site}/${name}`).then(one => one.arrayBuffer())))).reduce((sum, one) => sum + one.byteLength, 0) / 1024
   sure(weight < 160, `It loads ${Math.round(weight)} KB, under 160`)
-  sure(calls.every(one => one.startsWith(site) || one.startsWith('blob:') || one.startsWith('data:')), 'It calls nobody else')
+  // The Charm's page may call its own Space, and that's port + 1.
+  sure(calls.every(one => one.startsWith(site) || one.startsWith(`http://127.0.0.1:${port + 1}/`) || one.startsWith('blob:') || one.startsWith('data:')), 'It calls nobody else')
   sure(!errors.filter(one => !/WebSocket/.test(one)).length, `No errors on the page ${errors.filter(one => !/WebSocket/.test(one))[0] ?? ''}`)
+  // Last, because after this nobody here gets in for a while.
+  const answers = await Promise.all([...Array(260)].map(() => new Promise(done => {
+    const one = request(`${site}/room/${'0'.repeat(64)}`, { headers: { Connection: 'Upgrade', Upgrade: 'websocket', Authorization: 'Bearer nobody' } })
+    one.on('response', back => { back.resume(); done(back.statusCode) }); one.on('error', () => done(0)); one.end()
+  })))
+  sure(answers.includes(403) && answers.includes(429), 'Somebody who knocks all day is sent away')
   worked = true
   console.log('\nAll good.')
 } catch (error) { console.error(`\nBroken: ${error.message}`) } finally {

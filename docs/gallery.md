@@ -17,6 +17,7 @@ The Mac's come from `./build.sh pictures`, the iPhone's from the simulator, the 
 |---|---|
 | ![Ready for a sentence](pictures/island-home.png) | ![Listening](pictures/island-listening.png) |
 | ![Working](pictures/island-working.png) | ![Asking](pictures/island-asking.png) |
+| ![Ideas](pictures/island-ideas.png) | ![Ideas for windows](pictures/island-ideas-windows.png) |
 | ![Answering](pictures/island-answer.png) | ![Undo](pictures/island-undo.png) |
 
 ## Any browser
@@ -27,11 +28,18 @@ The Mac's come from `./build.sh pictures`, the iPhone's from the simulator, the 
 
 ![On a laptop](pictures/web-laptop.png)
 
+## A Muse Charm
+
+From a browser as big and as round as a Charm. [More about it](muse-charm.md)
+
+![Perch on a Charm](pictures/charm.png)
+
 ## The iPhone app
 
 | | | |
 |---|---|---|
 | ![Hello](pictures/phone-hello.png) | ![Ask](pictures/phone-ask.png) | ![Talk](pictures/phone-talk.png) |
+| ![Ideas](pictures/phone-ideas.png) | | |
 | ![A yes or a no](pictures/phone-asking.png) | ![Controls](pictures/phone-controls.png) | ![Trackpad](pictures/phone-trackpad.png) |
 
 ## Settings
@@ -39,5 +47,6 @@ The Mac's come from `./build.sh pictures`, the iPhone's from the simulator, the 
 | | |
 |---|---|
 | ![Phones](pictures/settings-phones.png) | ![Add a phone](pictures/settings-code.png) |
+| ![Add a Charm](pictures/settings-charm.png) | |
 
 ![The installer](pictures/installer.png)

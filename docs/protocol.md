@@ -9,7 +9,7 @@ The Mac's side is [`Sealed.swift`](../Sources/PerchKit/Sealed.swift) and [`Phone
 The square on the Mac is a link:
 
 ```
-https://perch.you.workers.dev/#d=<device>&k=<key>&m=<name>&p=<port>&h=<addresses>&r=<room>
+https://perch.perch-link.workers.dev/#d=<device>&k=<key>&m=<name>&p=<port>&h=<addresses>&r=<room>
 ```
 
 - `d` is a fresh random name for this phone, `k` a fresh random 256-bit key.
@@ -52,6 +52,18 @@ Every message is AES-256-GCM. The nonce is a counter that only goes up and isn't
 
 The first sealed message to a new phone carries a new random key. From then on the one from the code is worth nothing, even to somebody who took a picture of it.
 
+## Twelve signs
+
+A Muse Charm can't scan, and has no keyboard. So it shows twelve signs out of sixteen, somebody types them on the Mac, and they become the key:
+
+```
+PBKDF2-SHA512(signs, salt: "perch charm " + room, 400,000 rounds) = k (32 bytes) · d (16 bytes)
+```
+
+From there it's the same as above, new key and all. The signs hold 48 bits. To use them, somebody in the middle would have to guess them within ten minutes, at 400,000 rounds a guess, before the Charm gets its new key. Later is too late: the throwaway keys are gone, so there's nothing left to open.
+
+The Charm's page lives at Meta, so to the relay it's a page from another site. The Mac tells the relay when such pages may knock: while it waits for the Charm whose signs were typed, and as long as a Charm is among its phones. Knocking is all they may do.
+
 ## Where the keys live
 
 | | |
@@ -59,16 +71,17 @@ The first sealed message to a new phone carries a new random key. From then on t
 | Mac | `~/Library/Application Support/Perch`, readable by you alone |
 | iPhone | The keychain, never in a backup |
 | Browser | That site's storage |
+| Charm | The storage of a page at Meta. [What that means](muse-charm.md#who-can-see-what) |
 
 ## The relay
 
 A room's name is the SHA-256 of a secret that only the Mac has. The Mac shows the secret to take its chair. Guests need only the name, and get nothing for it but a chance to say hello.
 
 - Eight guests at most, 300 KB at most for each message.
-- A page from another site can't connect.
+- A page from another site can't connect, unless the Mac has a Charm.
 - It stores nothing, and sleeps while nobody talks.
 
-Between the relay and the Mac, each message starts with who it's about (4 bytes) and what it is (1 byte): 0 came, 1 a message, 2 left.
+Between the relay and the Mac, each message starts with who it's about (4 bytes) and what it is (1 byte): 0 came, 1 a message, 2 left, and from the Mac 3: whether pages from other sites may knock.
 
 ## What it doesn't do
 

@@ -67,10 +67,30 @@ h1 { font-weight: 700; font-size: clamp(36px, min(13.4vw, 9vh), 84px); line-heig
 #whole { max-width: 52ch; max-height: 26vh; flex-shrink: 0; overflow: auto; font-size: 18px; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; background: #fffffff0; color: var(--ink); border-radius: 22px; padding: 16px 20px; user-select: text }
 #whole.code { font: 14px/1.5 ui-monospace, Menlo, monospace }
 
+/* Ideas: the shelves stay, the light moves. The sentences slide through one place. Ten frames a step. */
+[data-mood=ideas] #petals { width: min(46vw, 24vh, 240px) }
+[data-mood=ideas] h1 { display: none }
+#ideas { width: 100%; max-width: 420px; flex: none; touch-action: none; cursor: grab; animation: arrive .3s var(--ease) }
+#ideas button { background: none; padding: 0 }
+.rail { display: flex; justify-content: center }
+.rail button { width: min(56px, 16.6%); height: 60px; display: grid; place-items: center; opacity: .65; transform: scale(.86); transition: transform .167s cubic-bezier(.16, 1, .3, 1), opacity .167s }
+.rail button[aria-current=true] { opacity: 1; transform: scale(1.25) }
+.rail svg { filter: drop-shadow(0 0 0 #fff0); transition: filter .167s }
+.rail [aria-current=true] svg { filter: drop-shadow(0 0 5px #fffc) }
+.column { position: relative; height: 126px }
+/* Glass from light and shadow alone. Nothing behind it is blurred, so it costs next to nothing. */
+#ideas::after { content: ''; display: block; height: 60px; margin-top: -126px; margin-bottom: 66px; border-radius: 30px; pointer-events: none; background: #ffffff1f; box-shadow: inset 1px -1px 1px #ffffff80, inset -1px -1px 1px #ffffff73, inset 1px 1px 1px #04104f59, inset -6px 4px 10px #04104f33 }
+.column button { position: absolute; inset: 0 0 auto; height: 60px; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 12px; font-weight: 600; font-size: 22px; white-space: nowrap; opacity: 0; transition: transform .167s cubic-bezier(.5, 1, .89, 1), scale .167s cubic-bezier(.16, 1, .3, 1), opacity .167s }
+.column button.on { opacity: 1 }
+.column button.next { opacity: .86 }
+.column button.next { scale: .88 }
+
 /* One bar, one button in it. */
 form { display: flex; align-items: center; width: calc(100% - 28px); max-width: 620px; height: 72px; flex: none; margin: 10px auto calc(env(safe-area-inset-bottom) + 18px); padding-right: 8px; border-radius: 36px; background: #fff; color: var(--ink); box-shadow: 0 14px 40px #0b3fa040 }
 form:focus-within { outline: 3px solid #ffffff80; outline-offset: 3px }
 form svg { color: #fff }
+#more { background: none; margin-right: 4px }
+#more svg { color: #4d5b8f }
 #words { flex: 1; min-width: 0; height: 72px; padding: 0 12px 0 26px; background: none; font-size: 21px; outline: 0 }
 #words::placeholder { color: #4d5b8f; opacity: 1 }
 [data-mood=asking] form, [data-mood=away] form { visibility: hidden }
@@ -86,5 +106,5 @@ dialog::backdrop { background: #04104fd9 }
 #quit { position: fixed; left: 14px; top: calc(env(safe-area-inset-top) + 12px) }
 
 @media (max-width: 359px) { .pill { padding: 0 16px 0 12px } }
-@media (max-height: 460px) { #petals, [data-mood] #petals { width: 26vh } main { gap: 4px } form { height: 60px; margin: 4px auto 8px } #words { height: 60px } form .round.big { width: 46px; height: 46px } }
+@media (max-height: 460px) { [data-mood=ideas] #petals { display: none } #petals, [data-mood] #petals { width: 26vh } main { gap: 4px } form { height: 60px; margin: 4px auto 8px } #words { height: 60px } form .round.big { width: 46px; height: 46px } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: .01s !important } }

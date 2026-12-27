@@ -5,7 +5,8 @@
 //  they're sealed before they arrive (line.js, Sealed.swift). It stores nothing.
 //
 //  To and from the Mac every message starts with who it's about (4 bytes) and
-//  what it is (1 byte): 0 came, 1 a message, 2 left.
+//  what it is (1 byte): 0 came, 1 a message, 2 left. From the Mac also 3: whether
+//  pages from elsewhere may knock. A Muse Charm's page lives at Meta, not here.
 
 import { DurableObject } from 'cloudflare:workers'
 
@@ -17,12 +18,15 @@ export default {
     const url = new URL(request.url), room = url.pathname.match(/^\/room\/([0-9a-f]{64})$/)?.[1]
     if (!room) return env.ASSETS.fetch(request)
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Only for Perch.', { status: 426 })
+    // Somebody who knocks all day is sent away before a room even wakes.
+    const knock = await env.KNOCKS?.limit({ key: request.headers.get('CF-Connecting-IP') ?? 'here' })
+    if (knock && !knock.success) return new Response('Too often.', { status: 429 })
     // A room's name is the fingerprint of a secret only its Mac has, so nobody else can sit in the Mac's chair.
     const secret = request.headers.get('Authorization')?.replace(/^Bearer /, '')
     if (secret && hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret))) !== room) return new Response('Not your room.', { status: 403 })
     const origin = request.headers.get('Origin')
-    if (!secret && origin && origin !== url.origin) return new Response('Not from here.', { status: 403 })
-    const clean = new Request(`https://room/${secret ? 'mac' : 'guest'}`, { headers: { Upgrade: 'websocket' } })
+    const isStranger = !secret && origin && origin !== url.origin
+    const clean = new Request(`https://room/${secret ? 'mac' : isStranger ? 'stranger' : 'guest'}`, { headers: { Upgrade: 'websocket' } })
     return env.ROOMS.get(env.ROOMS.idFromName(room)).fetch(clean)
   },
 }
@@ -43,6 +47,8 @@ export class Room extends DurableObject {
   }
 
   async fetch(request) {
+    // Only while the Mac says so. They still have to prove themselves to it, like everybody.
+    if (new URL(request.url).pathname === '/stranger' && !this.mac?.deserializeAttachment()?.isOpen) return new Response('Not from here.', { status: 403 })
     const [theirs, ours] = Object.values(new WebSocketPair()), back = new Response(null, { status: 101, webSocket: theirs })
     if (new URL(request.url).pathname === '/mac') {
       const old = this.ctx.getWebSockets('mac')
@@ -67,7 +73,9 @@ export class Room extends DurableObject {
     if (typeof body === 'string') return
     if (!this.ctx.getTags(from).includes('mac')) return body.byteLength > BIG ? from.close(1009) : this.tell(from.deserializeAttachment(), 1, body)
     if (body.byteLength < 5) return
-    const view = new DataView(body), to = this.guests.find(one => one.deserializeAttachment() === view.getUint32(0))
+    const view = new DataView(body)
+    if (view.getUint8(4) === 3) return from.serializeAttachment({ isOpen: view.byteLength > 5 && view.getUint8(5) === 1 })
+    const to = this.guests.find(one => one.deserializeAttachment() === view.getUint32(0))
     if (view.getUint8(4) === 1) to?.send(body.slice(5))
     if (view.getUint8(4) === 2) to?.close(1000)
   }

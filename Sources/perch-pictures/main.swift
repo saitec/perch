@@ -46,10 +46,11 @@ struct Desk<Content: View>: View {
     }
 }
 
-@MainActor func island(_ brain: Brain, hasNotch: Bool = true, open: Bool = true, ear: Ear? = nil) -> some View {
+@MainActor func island(_ brain: Brain, hasNotch: Bool = true, open: Bool = true, ear: Ear? = nil, across: Int? = nil) -> some View {
     let island = Island(brain: brain, ear: ear)
     island.crown = hasNotch ? Crown(hasNotch: true, size: CGSize(width: 185, height: 32), drop: 0, middle: 0) : Crown(hasNotch: false, size: CGSize(width: 46, height: 24), drop: 3, middle: 0)
     island.isHeld = open
+    if let across { island.look(down: 1); island.look(across: across) }
     return Desk(hasNotch: hasNotch) { IslandView(island: island, at: 2.4) }
 }
 /// The whole Mac, light and all.
@@ -98,6 +99,47 @@ struct Desk<Content: View>: View {
     notch("ready", brain { $0.turns = [ready]; $0.shown = ready.id }, open: true, settle: 5)
     notch("tidied", brain { $0.turns = [tidied]; $0.shown = tidied.id }, open: true, settle: 5)
 }
+/// What the notch costs while it's on screen: thousandths of a second of work, every second.
+@MainActor func speed() {
+    func spent() -> Double {
+        var use = rusage()
+        getrusage(RUSAGE_SELF, &use)
+        let seconds = Double(use.ru_utime.tv_sec + use.ru_stime.tv_sec), rest = Double(use.ru_utime.tv_usec + use.ru_stime.tv_usec)
+        return seconds * 1000 + rest / 1000
+    }
+    func cost(_ name: String, _ brain: Brain, open: Bool = true, light: Bool = false, ideas: Bool = false, steps: Bool = false) {
+        let island = Island(brain: brain)
+        (island.crown, island.isHeld) = (Crown(hasNotch: true, size: CGSize(width: 185, height: 32), drop: 0, middle: 0), open)
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: light ? 1280 : 680, height: light ? 800 : 620), styleMask: .borderless, backing: .buffered, defer: false)
+        (window.isReleasedWhenClosed, window.backgroundColor, window.isOpaque, window.level) = (false, .clear, false, .statusBar)
+        window.contentView = NSHostingView(rootView: light ? AnyView(SkyView(island: island)) : AnyView(IslandView(island: island)))
+        window.orderFrontRegardless()
+        if ideas { island.look(down: 1) }
+        RunLoop.main.run(until: .now + 2.5)
+        let runs = (0..<3).map { _ in
+            let before = spent()
+            // Four steps a second, there and back.
+            if steps { for one in 0..<8 { island.look(across: one % 4 < 2 ? 1 : 0, down: one % 4 < 2 ? 0 : 1); if one == 3 { island.look(across: -2) }; RunLoop.main.run(until: .now + 0.25) }; island.look(across: -2) } else { RunLoop.main.run(until: .now + 2) }
+            return (spent() - before) / 2
+        }.sorted()
+        print("speed", name, String(format: "%.1f", runs[1]), "ms a second, between", runs.map { String(format: "%.1f", $0) }.joined(separator: " "))
+        window.close()
+    }
+    // What moves by itself doesn't on a Mac that asks for less motion, so one drawing is measured on its own.
+    print("speed motion", NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? "off" : "on")
+    let start = spent()
+    for one in 0..<200 { _ = ImageRenderer(content: Bloom(.thinking, at: Double(one) / 20).frame(width: 52, height: 52)).cgImage }
+    print("speed one turning bloom", String(format: "%.2f", (spent() - start) / 200), "ms a drawing")
+    let work = brain { $0.turns = [busy]; $0.shown = busy.id }
+    cost("closed", brain(), open: false)
+    cost("open", brain())
+    cost("ideas", brain(), ideas: true)
+    cost("ideas, moving", brain(), ideas: true, steps: true)
+    cost("working, closed", work, open: false)
+    cost("working, open", work)
+    cost("asking", brain { $0.cards = [card] })
+    cost("light", brain { $0.turns = [busy]; $0.cards = [card] }, light: true)
+}
 @MainActor func brain(_ edit: (Brain) -> Void = { _ in }) -> Brain {
     let brain = Brain()
     brain.state = sample
@@ -124,6 +166,7 @@ MainActor.assumeIsolated {
     for font in ["Figtree-SemiBold", "Figtree-Medium"] { CTFontManagerRegisterFontsForURL(URL(filePath: "Phone/App/Fonts/\(font).ttf") as CFURL, .process, nil) }
     if let icon = NSImage(contentsOfFile: "docs/pictures/icon.png") { NSApplication.shared.applicationIconImage = icon }
     let arguments = CommandLine.arguments, folder = URL(filePath: arguments.count > 1 ? arguments[1] : "docs/pictures")
+    if arguments.last == "speed" { speed(); exit(0) }
     if arguments.last == "film" { film(into: folder); exit(0) }
     let phone = CGSize(width: 393, height: 760)
     let screen = CGSize(width: 1280, height: 800), low = CGSize(width: 760, height: 200)
@@ -132,6 +175,8 @@ MainActor.assumeIsolated {
     draw("mac-asking", screen, scale: 1.5, into: folder, mac(brain { $0.turns = [busy]; $0.cards = [card] }))
     draw("mac-done", screen, scale: 2, into: folder, mac(brain { $0.turns = [made]; $0.shown = made.id }, open: true))
     draw("island-home", low, into: folder, island(brain()))
+    draw("island-ideas", low, into: folder, island(brain { $0.asked = ["Compare the three hotels"] }, across: 1))
+    draw("island-ideas-windows", low, into: folder, island(brain { $0.asked = ["Compare the three hotels"] }, across: 3))
     draw("island-listening", low, into: folder, island(brain(), ear: Ear(showing: "Turn today's screenshots into one", level: 0.7)))
     draw("island-working", low, into: folder, island(brain { $0.turns = [other, busy]; $0.shown = busy.id }))
     draw("island-answer", low, into: folder, island(brain { $0.turns = [other, told]; $0.shown = told.id }))
@@ -148,15 +193,20 @@ MainActor.assumeIsolated {
     let page = { (state: MacState, view: (PerchRemote.Link) -> AnyView) -> AnyView in let link = PerchRemote.Link(showing: state); return AnyView(PageFrame(link: link, at: 2.4) { view(link) }) }
     draw("phone-hello", phone, into: folder, WelcomePage(link: PerchRemote.Link(showing: sample), at: 2.4))
     draw("phone-ask", phone, into: folder, page(sample) { AnyView(AskPage(link: $0, at: 2.4)) })
+    var browse = Browse(after: ["Compare the three hotels"])
+    _ = browse.look(across: 1)
+    draw("phone-ideas", phone, into: folder, page(sample) { AnyView(AskPage(link: $0, at: 2.4, spot: browse)) })
     draw("phone-talk", phone, into: folder, page(talked) { AnyView(AskPage(link: $0, at: 2.4)) })
     draw("phone-done", phone, into: folder, page(finished) { AnyView(AskPage(link: $0, at: 2.4)) })
     draw("phone-asking", phone, into: folder, page(waiting) { AnyView(AskPage(link: $0, at: 2.4)) })
     draw("phone-controls", phone, into: folder, page(sample) { AnyView(ControlsPage(link: $0)) })
     draw("phone-trackpad", phone, into: folder, page(sample) { AnyView(TrackpadPage(link: $0)) })
     draw("settings", CGSize(width: 460, height: 480), light: true, into: folder, HelloPage())
-    let phones = Phones(brain: brain(), file: URL.temporaryDirectory.appending(path: "perch-pictures/phones.json"), door: 0, site: "https://perch.example.com")
+    let phones = Phones(brain: brain(), file: URL.temporaryDirectory.appending(path: "perch-pictures/phones.json"), door: 0, site: "https://perch.perch-link.workers.dev")
     draw("settings-phones", CGSize(width: 460, height: 480), light: true, into: folder, PhonesPage(phones))
     phones.offer()
     draw("settings-code", CGSize(width: 460, height: 480), light: true, into: folder, PhonesPage(phones))
+    phones.withdraw()
+    draw("settings-charm", CGSize(width: 460, height: 480), light: true, into: folder, PhonesPage(phones, charm: "7K3A X9T"))
     exit(0)
 }

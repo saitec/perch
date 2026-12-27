@@ -54,15 +54,11 @@ Open [`Perch.dmg`](https://github.com/saitec/perch/releases/latest/download/Perc
 
 ![The installer](docs/pictures/installer.png)
 
-**2. The web app, once**
-
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/saitec/perch/tree/main/Web)
-
-It lands on your own free Cloudflare account. Copy its address. In Perch: Settings, Phones, **Paste web address**. [More about it](docs/web-app.md)
-
-**3. Your phone, or any laptop**
+**2. Your phone, or any laptop**
 
 On the Mac, press **Add a phone** and scan the code. Done. Your Mac tells you who came in.
+
+They meet at `perch.perch-link.workers.dev`, which Perch's author runs. It passes sealed messages it can't read. Rather trust nobody? [Run your own](docs/web-app.md), free, with one button.
 
 <img src="docs/pictures/settings-code.png" width="300" alt="The code, on the Mac">
 
@@ -78,6 +74,7 @@ Prefer an iPhone app, with a trackpad and controls? Open `Phone/Perch.xcodeproj`
 | **Listens** | While it works. "Make it blue" reaches the job that's running |
 | **Cleans up** | Close the windows, delete the files, or undo |
 | **From any browser** | Ask, talk, say yes or no, see and click your Mac's screen |
+| **From a Muse Charm** | Say it, hold to go. [How to get it](docs/muse-charm.md) |
 | **From the iPhone app** | All of that, plus controls, a trackpad and "Ask my Mac" for Siri |
 
 ### Some things to say
@@ -100,7 +97,13 @@ A sentence is understood completely or not at all. Half understood goes to Claud
 | ![Ask](docs/pictures/phone-ask.png) | ![Working](docs/pictures/web-working.png) | ![A yes or a no](docs/pictures/web-asking.png) | ![Clean up](docs/pictures/web-done.png) |
 | Tap and talk | Signs fill the sky | A yes or a no | Close, Delete, Undo |
 
-The same page works on a laptop.
+## From a Muse Charm
+
+[![Perch on a Muse Charm](docs/pictures/charm.png)](docs/muse-charm.md)
+
+Say it, hold to go. A cross drops it. That's all there is. [Try it](https://saitec.github.io/perch/charm/) · [Put it on yours](docs/muse-charm.md)
+
+The web app works on a laptop, too.
 
 ![In a laptop's browser](docs/pictures/web-laptop.png)
 
@@ -185,7 +188,7 @@ You need Apple's free Command Line Tools: `xcode-select --install`. macOS forget
 
 ## Questions
 
-<details><summary>What does it cost?</summary><br>Nothing. Perch is free and open source. Whole jobs use the Claude plan you already have, and the web app fits in Cloudflare's free plan.</details>
+<details><summary>What does it cost?</summary><br>Nothing. Perch is free and open source. Whole jobs use the Claude plan you already have, and the web app is there for you. Your own fits in Cloudflare's free plan.</details>
 
 <details><summary>Does it work without the web app?</summary><br>Yes. The iPhone app then works on your own network, and Perch calls nobody.</details>
 

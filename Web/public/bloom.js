@@ -51,7 +51,7 @@ export function grow(canvas, mood) {
   }
 
   const draw = now => {
-    const { loud = 0, works = false, asks = false } = mood(), pace = Math.min((now - last) / 1000, .1), time = now / 1000
+    const { loud = 0, works = false, asks = false, rests = false } = mood(), pace = Math.min((now - last) / 1000, .1), time = now / 1000
     last = now
     const ease = 1 - Math.exp(-pace * 5)
     swell += ((works ? .45 : 0) + loud - swell) * ease
@@ -87,7 +87,7 @@ export function grow(canvas, mood) {
     pen.fill()
     pen.stroke()
     // Waiting needs half the pictures, and a hidden page none.
-    if (still || (swell < .02 && spin < .02)) setTimeout(() => requestAnimationFrame(draw), still ? 400 : 25); else requestAnimationFrame(draw)
+    if (still || rests || (swell < .02 && spin < .02)) setTimeout(() => requestAnimationFrame(draw), still || rests ? 400 : 25); else requestAnimationFrame(draw)
   }
   draw(last)
 }

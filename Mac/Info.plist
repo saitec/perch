@@ -23,7 +23,7 @@
 	<key>NSLocalNetworkUsageDescription</key><string>Your phone finds this Mac over your own network.</string>
 	<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 	<!-- Where Web is deployed. Empty means your own network only. -->
-	<key>PerchWeb</key><string></string>
+	<key>PerchWeb</key><string>https://perch.perch-link.workers.dev</string>
 	<key>NSBonjourServices</key><array><string>_perch._tcp</string></array>
 </dict>
 </plist>

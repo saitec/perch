@@ -51,6 +51,55 @@ if let guide = try? String(contentsOfFile: "docs/what-to-say.md", encoding: .utf
 } else { check("docs/what-to-say.md is there", false) }
 check("emptying needs a yes", Action.emptyTrash.needsYes && !Action.lock.needsYes)
 
+// MARK: Ideas
+
+let ideas = Shelf.all.flatMap(\.ideas)
+for idea in ideas { check("“\(idea.words)” is four words at most", idea.words.isBrief); check("\(idea.symbol) is a symbol", NSImage(systemSymbolName: idea.symbol, accessibilityDescription: nil) != nil) }
+for shelf in Shelf.all(after: ["Mute"]) { check("\(shelf.symbol) is a symbol", NSImage(systemSymbolName: shelf.symbol, accessibilityDescription: nil) != nil) }
+check("no idea twice", Set(ideas.map(\.words)).count == ideas.count)
+let jobIdeas = ["Tidy my desktop", "Screenshots to PDF", "Sum up this page", "Compare my open tabs", "Run my tests", "What changed today?", "Is the build green?", "Push my branch"]
+for idea in ideas { check("“\(idea.words)” \(jobIdeas.contains(idea.words) ? "is a job" : "happens at once")", (read(idea.words) == nil) == jobIdeas.contains(idea.words)) }
+// The phone moves through them with the same Browse as the island.
+var browse = Browse(after: ["Mute"])
+check("what you asked before is the first shelf", browse.picked.words == "Mute" && browse.along == 0)
+check("one step across", browse.look(across: 1) && browse.picked.words == "Tidy my desktop" && browse.way == 1)
+check("and back", browse.look(across: -1) && browse.picked.words == "Mute" && browse.way == -1)
+check("back past the first one is out", !browse.look(across: -1) && !browse.look(down: -1) && browse.picked.words == "Mute")
+@MainActor func looking() {
+    let brain = Brain(), island = Island(brain: brain)
+    check("a closed island has no ideas", !island.look(down: 1) && island.spot == nil)
+    island.isHeld = true
+    check("back does nothing in a plain field", !island.look(across: -1) && !island.look(down: -1) && island.spot == nil)
+    island.send()
+    check("Return on nothing opens the ideas, and asks nothing", island.idea?.words == "Tidy my desktop" && brain.turns.isEmpty)
+    island.send()
+    check("and a hasty second one sends nothing", island.idea?.words == "Tidy my desktop" && brain.turns.isEmpty)
+    island.look(down: -1)
+    check("down opens the ideas", island.look(down: 1) && island.idea?.words == "Tidy my desktop")
+    island.look(down: 1)
+    check("down goes on", island.idea?.words == "Screenshots to PDF")
+    for _ in 0..<9 { island.look(down: 1) }
+    check("and stops at the last", island.idea?.words == "Empty the trash")
+    island.look(across: 1)
+    check("across starts at the top", island.idea?.words == "Sum up this page")
+    for _ in 0..<9 { island.look(across: 1) }
+    check("and stops at the last shelf", island.idea?.words == "Take a screenshot")
+    island.draft = "h"
+    check("typing puts them away", island.spot == nil && !island.look(down: 1))
+    island.draft = ""
+    island.look(across: 1); island.look(across: -1)
+    check("back past the first one too", island.spot == nil)
+    brain.ask("what's 6 times 7?")
+    check("an answer has no ideas", !island.look(down: 1))
+    brain.show(nil)
+    island.look(down: 1)
+    check("what you asked comes first", island.idea?.words == "what's 6 times 7?")
+    island.send()
+    check("and goes again", brain.turns.count == 2 && brain.turns.last?.answer == "42" && island.spot == nil && brain.asked == ["what's 6 times 7?"])
+    brain.fresh()
+    check("a fresh start forgets it", brain.asked.isEmpty)
+}
+
 // MARK: Sums
 
 for (sum, answer) in [("what's 16 times 5?", "80"), ("12 x 7", "84"), ("20% of 50", "10"), ("(2+3)*4", "20"), ("square root of 144", "12"), ("1,200 / 5", "240"), ("-2^2", "-4")] { check(sum, read(sum) == .answer(answer)) }
@@ -62,13 +111,19 @@ func fails(_ work: () throws -> Void) -> Bool { do { try work(); return false } 
 do {
     let invite = Invite.fresh(mac: "Test Mac & co", port: 47872, hosts: ["192.168.1.4", "100.64.0.2"])
     check("the link holds everything", Invite(link: invite.link) == invite)
-    let far = Invite.fresh(mac: "Ada + Bo & co", port: 47872, hosts: ["192.168.1.4"], site: "https://perch.example.com", room: String(repeating: "a1", count: 32))
-    check("so does the one for the web", Invite(link: far.link) == far && far.link.absoluteString.hasPrefix("https://perch.example.com/#"))
+    let far = Invite.fresh(mac: "Ada + Bo & co", port: 47872, hosts: ["192.168.1.4"], site: "https://perch.link", room: String(repeating: "a1", count: 32))
+    check("so does the one for the web", Invite(link: far.link) == far && far.link.absoluteString.hasPrefix("https://perch.link/#"))
     check("where the key stays behind the #", far.link.query() == nil && far.link.fragment()?.contains("k=") == true && !far.link.absoluteString.contains("+"))
     check("a short key is no key", Invite(link: URL(string: "perch://pair?d=\(invite.device)&k=AAAA&m=x&p=1")!) == nil)
-    for no in ["http://perch.example.com", "http://127.0.0.1.example.com", "ftp://perch.example.com", "https://me@perch.example.com", "perch", ""] { check("\(no.isEmpty ? "nothing" : no) is no web app", Invite.site(no) == nil) }
-    check("a web address is tidied", Invite.site(" https://Perch.example.com/some/page#x\n") == "https://perch.example.com")
+    for no in ["http://perch.link", "http://127.0.0.1.example.com", "ftp://perch.link", "https://me@perch.link", "perch", ""] { check("\(no.isEmpty ? "nothing" : no) is no web app", Invite.site(no) == nil) }
+    check("a web address is tidied", Invite.site(" https://Perch.link/some/page#x\n") == "https://perch.link")
     check("a code from an open page is refused", Invite(link: URL(string: far.link.absoluteString.replacing("https:", with: "http:"))!) == nil)
+    let room = String(repeating: "ab", count: 32), typed = Invite.typed("234567ACEHKX", mac: "Mac", port: 1, hosts: [], site: nil, room: room)
+    check("twelve signs make the same key as in line.js", typed?.device == "54AACBFB-AE69-0334-BADF-00575820F91A" && typed?.key.base64EncodedString() == "ePkOn/hTqYrWb+Q0YIbhUnEvux1lYBLlIsPepgVxmFk=")
+    check("a code can be typed as it comes", Invite.code(" 2345 67ac-ehkx ") == "234567ACEHKX" && Invite.code("234567ACEHK") == nil && Invite.code("234567ACEHK0") == nil)
+    let blank = #"<meta name="perch" data-site="" data-room="" data-mac="">"#
+    check("the Charm's page learns where to go", Phones.page(blank, site: "https://perch.link", room: room, mac: "Ada's <Mac>\"") == #"<meta name="perch" data-site="https://perch.link" data-room="\#(room)" data-mac="Adas Mac">"#)
+    check("and never anywhere odd", Phones.page(blank, site: "https://a.b\" onload=\"", room: room, mac: "") == nil && Phones.page(blank, site: "https://perch.link", room: "x", mac: "") == nil)
     check("other links are ignored", Invite(link: URL(string: "https://pair?d=1")!) == nil)
 
     let phone = Handshake.Phone(device: invite.device, key: invite.key)
@@ -179,6 +234,8 @@ final class Box: @unchecked Sendable { var home: Home?; var works = true }
     // Junk on the door doesn't bother anybody.
     let again = Phones(brain: brain, file: file, door: 0, site: nil)
     check("phones are remembered", again.all == phones.all)
+    phones.offer(charm: "234567ACEHKX")
+    check("no web app, no Charm", !phones.isForCharm && phones.invite == nil)
     if let id = phones.all.first?.id { phones.remove(id) }
     await until("a removed phone is out") { link.status != .on }
     check("and nothing listens any more", phones.online.isEmpty)
@@ -339,9 +396,38 @@ final class Box: @unchecked Sendable { var home: Home?; var works = true }
     phones.start()
     await until("they find each other again", 40) { link.status == .on }
     link.stop()
+
+    // A Charm: its page comes from somewhere else, and its key from the code it shows.
+    func knock() async -> Bool {
+        var ask = URLRequest(url: Socket.room(invite.room ?? "", at: site)!)
+        ask.setValue("https://charm.example", forHTTPHeaderField: "Origin")
+        let line = URLSession.shared.webSocketTask(with: ask)
+        line.resume()
+        defer { line.cancel() }
+        for _ in 0..<60 where line.response == nil { try? await Task.sleep(for: .milliseconds(50)) }
+        return (line.response as? HTTPURLResponse)?.statusCode == 101
+    }
+    check("a page from elsewhere can't knock", await !knock())
+    phones.offer(charm: "234567ACEHK")
+    check("half a code invites nobody", !phones.isForCharm && phones.invite == nil)
+    phones.offer(charm: "2345 67ac ehkx")
+    guard phones.isForCharm, let shown = Invite.typed("234567ACEHKX", mac: "Mac", port: 0, hosts: [], site: site, room: invite.room ?? "") else { return check("a code to type", false) }
+    try? await Task.sleep(for: .seconds(1))
+    check("it can while a Charm is welcome", await knock())
+    let pocket = Box(), charm = Link(vault: Vault(load: { pocket.home }, save: { pocket.home = $0; return true }), name: "Muse Charm")
+    charm.isFar = true
+    charm.pair(shown)
+    await until("the code it shows lets a Charm in", 20) { charm.status == .on && !phones.isForCharm }
+    for one in phones.all { phones.remove(one.id) }
+    phones.offer()
+    try? await Task.sleep(for: .seconds(1))
+    check("and with it gone, the door is shut again", await !knock())
+    charm.stop()
+    phones.withdraw()
     phones.stop()
 }
 Task { @MainActor in
+    looking()
     await together()
     await breakIn()
     await jobs()

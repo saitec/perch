@@ -14,6 +14,8 @@ package struct Phone: Codable, Identifiable, Equatable {
     package var name: String
     package var key: Data
     var seen: Date
+    /// A Muse Charm. Nil on the ones from before.
+    var isCharm: Bool?
 }
 
 @MainActor @Observable
@@ -23,6 +25,8 @@ public final class Phones {
     package private(set) var all: [Phone] = []
     /// The code on screen right now. It works once, for ten minutes.
     public private(set) var invite: Invite?
+    /// The code came from a Charm, and this Mac waits for it to knock.
+    public private(set) var isForCharm = false
     package private(set) var trouble: String?
     public private(set) var online: Set<String> = []
     @ObservationIgnored private let brain: Brain
@@ -52,7 +56,10 @@ public final class Phones {
         relay = site.map { Relay(site: $0, secret: Self.secret(beside: file)) }
         relay?.met = { [weak self] in self?.greet($0) }
         self.site = site
+        knock()
     }
+    /// Pages from elsewhere may only knock when there's a Charm to let in.
+    private func knock() { relay?.isOpen = isForCharm || all.contains { $0.isCharm == true } }
     /// Starts waiting at another web app, once that has answered as one.
     public func move(to words: String) async -> Bool {
         guard let site = Invite.site(words), let page = URL(string: site + "/manifest.webmanifest"),
@@ -122,10 +129,18 @@ public final class Phones {
 
     // MARK: Adding and removing
 
-    public func offer() {
+    /// With twelve signs somebody read off a Charm, that Charm is the one that's welcome.
+    public func offer(charm: String? = nil) {
         closing?.cancel()
+        isForCharm = false
         // Listen first, so the code can say which door.
         invite = .fresh(mac: Host.current().localizedName ?? "Mac", port: port == 0 ? Invite.port : port, hosts: Self.addresses, site: relay?.site, room: relay?.name)
+        if let charm {
+            invite = relay.flatMap { relay in Invite.code(charm).flatMap { Invite.typed($0, mac: "Mac", port: Invite.port, hosts: [], site: relay.site, room: relay.name) } }
+            isForCharm = invite != nil
+            guard isForCharm else { return withdraw() }
+        }
+        knock()
         start()
         closing = Task { [weak self] in
             // The door may have ended up with another number.
@@ -135,11 +150,27 @@ public final class Phones {
             if !Task.isCancelled { self?.withdraw() }
         }
     }
-    public func withdraw() { closing?.cancel(); invite = nil; if all.isEmpty { stop() } }
+    /// The Charm's page, told where this Mac waits. Knowing the room opens nothing, and there's no key in it.
+    package nonisolated static func page(_ blank: String, site: String, room: String, mac: String) -> String? {
+        let empty = #"data-site="" data-room="" data-mac="""#
+        let name = String(mac.filter { $0.isLetter || $0.isNumber || " -’".contains($0) }.prefix(40))
+        guard blank.contains(empty), Invite.site(site) == site, room.count == 64, room.allSatisfy(\.isHexDigit) else { return nil }
+        return blank.replacing(empty, with: #"data-site="\#(site)" data-room="\#(room)" data-mac="\#(name)""#, maxReplacements: 1)
+    }
+    /// Puts it beside Perch's own files, for somebody to hand to their Muse.
+    public func page() -> URL? {
+        guard let relay, let blank = Bundle.main.url(forResource: "Charm", withExtension: "html"), let text = try? String(contentsOf: blank, encoding: .utf8),
+              let mine = Self.page(text, site: relay.site, room: relay.name, mac: Host.current().localizedName ?? "Mac") else { return nil }
+        let place = file.deletingLastPathComponent().appending(path: "Perch for Muse Charm.html")
+        do { try mine.write(to: place, atomically: true, encoding: .utf8) } catch { return nil }
+        return place
+    }
+    public func withdraw() { closing?.cancel(); (invite, isForCharm) = (nil, false); knock(); if all.isEmpty { stop() } }
 
     public func remove(_ id: String) {
         all.removeAll { $0.id == id }
         save()
+        knock()
         for guest in guests.values where guest.device == id { guest.close() }
         if all.isEmpty, invite == nil { stop() }
     }
@@ -181,7 +212,7 @@ public final class Phones {
         if let at = all.firstIndex(where: { $0.id == device }) { (all[at].name, all[at].seen) = (name, .now); save() } else if let invite, invite.device == device {
             // The key in the picture could have been photographed, so it's swapped for one nobody saw.
             let fresh = Invite.fresh(mac: "", port: 0, hosts: []).key
-            guest.pending = Phone(id: device, name: name, key: fresh, seen: .now)
+            guest.pending = Phone(id: device, name: name, key: fresh, seen: .now, isCharm: isForCharm ? true : nil)
             guest.send(.welcome(key: fresh))
             return
         } else { return guest.close() }
@@ -194,7 +225,8 @@ public final class Phones {
         all.append(phone)
         save()
         closing?.cancel()
-        invite = nil
+        (invite, isForCharm) = (nil, false)
+        knock()
         // Nobody gets in quietly.
         brain.tell("Add a phone", "\(phone.name.words(3)) added\n\nNot you? Remove it in Settings, under Phones. That ends it at once.")
         enter(guest, phone.name)

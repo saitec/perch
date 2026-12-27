@@ -15,6 +15,9 @@ cpSync(`${root}docs/pictures/still-working.jpg`, `${out}try/mac.jpg`)
 // One page, two titles, and nothing to install from a demo.
 const page = readFileSync(`${out}try/index.html`, 'utf8').replace('<title>Perch</title>', '<title>Try Perch, with a pretend Mac</title>').replace(/ *<link rel="manifest".*\n/, '').replace(/ *<meta property="og:image".*\n/, '')
 writeFileSync(`${out}try/index.html`, page)
+// The Charm's app is one file already, with a pretend Mac inside.
+mkdirSync(`${out}charm`)
+cpSync(`${root}Charm/Perch.html`, `${out}charm/index.html`)
 mkdirSync(`${out}pictures`)
 for (const name of ['icon.png', 'still-working.jpg', 'still-asking.jpg', 'still-done.jpg', 'share.jpg']) cpSync(`${root}docs/pictures/${name}`, `${out}pictures/${name}`)
 for (const name of ['perch.webm', 'perch.mp4', 'poster.jpg']) cpSync(`${root}docs/film/${name}`, out + name)

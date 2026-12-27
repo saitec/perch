@@ -6,11 +6,12 @@ Perch controls a Mac from its notch, a browser or an iPhone. The apps are SwiftU
 
 | Folder | What |
 |---|---|
-| `Sources/PerchKit` | Shared, no UI. `Action` (everything Perch can do), `Sentence` (words to actions, no AI), `Wire` (messages), `Sealed` (encryption) |
-| `Sources/PerchUI` | The bloom, ink, type, buttons, cards, the ear |
+| `Sources/PerchKit` | Shared, no UI. `Action` (everything Perch can do), `Sentence` (words to actions, no AI), `Ideas` (what you could ask), `Wire` (messages), `Sealed` (encryption) |
+| `Sources/PerchUI` | The bloom, ink, type, buttons, cards, the ear, and the ideas as you see them (`Browsing`) |
 | `Sources/PerchMac` | The Mac app. `Brain` is the middle, `Hands` acts, `Eyes` looks, `Traces` knows what a job left and tidies it, `Phones` lets phones in, `Relay` waits at the meeting place, `Island` draws |
 | `Sources/PerchRemote` | The phone app's pages and connection. Also builds on the Mac, so the checks can run it |
 | `Web` | `public` is the web app, `relay.js` the meeting place (a Cloudflare Worker), `check.js` tries both in a real browser |
+| `Charm` | Perch for a Muse Charm. `build.mjs` makes one file, `Perch.html`, of its own page and the web app's `line.js`, `bloom.js` and `sky.js`. Never edit `Perch.html` |
 | `Phone` | A thin Xcode project around PerchRemote, and the fonts both apps use |
 | `Site` | The public page. `pretend.js` is a pretend Mac under the real web app, `film` makes the film, `build.mjs` and `check.mjs` build and try it, `deploy.sh` puts it up |
 | `docs` | Guides for people, diagrams (`.html` is the source, `.svg` is shown), pictures, the film |
@@ -27,20 +28,24 @@ Perch controls a Mac from its notch, a browser or an iPhone. The apps are SwiftU
 5. Changing `Wire.swift` or `Sealed.swift` changes the iPhone app and `Web/public/line.js` too. Old ones must still understand it, or say so in the release.
 6. Never touch `~/.claude/settings.json` outside `Hooks.update`, and only when the person flips the switch.
 7. No secrets in logs. The keys stay in `phones.json` and `room` (0600), the phone's keychain and the browser's storage. The relay never sees one.
-8. White on a sky (`Sky`), the island is always black. Figtree for anything short, the system font for long reading. The bloom brings the colour, warm only when it asks. Its shape lives in `Bloom.swift`, `bloom.js` and `bloom.py`: change all three.
+8. White on a sky (`Sky`), the island is always black, with the sky coming up from below while it works, asks or shows ideas (`Horizon`). Figtree for anything short, the system font for long reading. The bloom brings the colour, warm only when it asks. Its shape lives in `Bloom.swift`, `bloom.js` and `bloom.py`: change all three.
 9. Never more than four words to read at a time (`Turn.headline`, `Card.headline`, `String.words`). The rest waits behind a tap. A symbol or a picture beats a word.
-10. The island is for giving the Mac a task. No switches, no music, no sliders.
+10. The island is for giving the Mac a task. No switches, no music, no sliders. It opens plain, ready to type. The ideas come only when somebody reaches for them, and every idea is a sentence you could have said.
 11. Tidying touches only what the job itself opened or made. Files go to the Trash, never further. When in doubt, it isn't ours.
 12. A way in needs an attack: anything that changes how phones get in adds one to `breakIn` and to `Web/check.js`.
-13. `Site/pretend.js` has the same shape as `Web/public/line.js`. Change one, look at the other.
+13. An open island that nobody touches draws nothing. What moves, moves because of you or a job. `./build.sh speed` measures it.
+14. `Site/pretend.js` has the same shape as `Web/public/line.js`. Change one, look at the other.
+15. On the Charm, what you read or touch stays out of the corners and from under the camera, and a yes is held, never tapped. Never more than two words and two buttons, and nothing to type.
 
 ## Before you say it's done
 
 ```bash
 ./build.sh check
 ./build.sh pictures
+./build.sh speed
 cd Web && npm run check
 node Site/build.mjs && node Site/check.mjs
+node Charm/build.mjs && node Charm/check.mjs
 ```
 
 Look at the pictures. The iPhone app only compiles with Xcode, so GitHub's `phone` job is the proof for it. The `together` job lets it and a real browser run the installed Mac app, and checks what the Mac did (`Phone/together.sh`).

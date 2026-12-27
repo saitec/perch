@@ -20,6 +20,8 @@ You can say several in one go: "Mute, open Safari and put it left."
 | **The Mac** | "Lock", "Sleep", "Screen off", "Stay awake", "Screenshot", "Show desktop" |
 | **Trash** | "Empty the trash". This one asks first |
 
+Nothing comes to mind? Press **↓** in the empty field. Left and right go from files to the web, windows, code and the Mac, up and down go through the sentences, Return sends the one you see. What you asked before comes first. On a phone it's the **⌃** beside the microphone: swipe across, swipe up, tap to send.
+
 Places for windows: left, right, top, bottom, the four corners, left, middle and right third, center, full screen.
 
 ## Jobs

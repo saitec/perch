@@ -3,6 +3,7 @@
 //  What you see in the island: one field for a task, and what came of it.
 //  Never more than four words at a time.
 
+import Accessibility
 import PerchKit
 import PerchUI
 import QuickLookThumbnailing
@@ -31,7 +32,9 @@ public struct IslandView: View {
                 .frame(width: 400).padding(.horizontal, flare).transition(.opacity)
             } else { resting.padding(.horizontal, flare).transition(.opacity) }
         }
-        .foregroundStyle(Ink.words).background(.black).clipShape(shape)
+        .foregroundStyle(Ink.words)
+        .background(alignment: .bottom) { if dawn > 0 { Horizon(isWarm: !brain.cards.isEmpty, along: island.spot?.along ?? 0).frame(height: dawn).transition(.opacity) } }
+        .background(.black).clipShape(shape)
         .overlay { if !crown.hasNotch { shape.stroke(.white.opacity(0.13), lineWidth: 0.5) } }
         .shadow(color: .black.opacity(isOpen ? 0.35 : 0), radius: 18, y: 8)
         .contentShape(shape)
@@ -40,10 +43,17 @@ public struct IslandView: View {
         .padding(.top, crown.drop)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).coordinateSpace(.named("island"))
         .animation(spring, value: isOpen).animation(spring, value: brain.turns).animation(spring, value: brain.cards).animation(spring, value: brain.shown)
-        .animation(spring, value: island.isReading).animation(spring, value: island.isAdding).animation(spring, value: island.isNear).animation(spring, value: island.isHearing)
+        .animation(spring, value: island.isReading).animation(spring, value: island.isAdding).animation(spring, value: island.isNear).animation(spring, value: island.isHearing).animation(spring, value: island.spot == nil)
         .environment(\.controlActiveState, .key).environment(\.appearsActive, true).environment(\.colorScheme, .dark)
         .onChange(of: island.focus) { isTyping = true }
         .ignoresSafeArea()
+    }
+
+    /// How high the sky comes up from the bottom: an edge while it works or asks, and more under the ideas.
+    private var dawn: CGFloat {
+        guard island.isOpen else { return 0 }
+        if !brain.cards.isEmpty || island.isHearing { return 21 }
+        return island.isHome ? island.spot == nil ? 0 : 104 : brain.current?.state == .working ? 21 : 0
     }
 
     // MARK: Closed
@@ -67,7 +77,7 @@ public struct IslandView: View {
     private func wing(left: Bool) -> AnyView? {
         let working = brain.working
         if let turn = working.last {
-            if left { return AnyView(Bloom(.thinking, at: at).frame(width: 24, height: 24)) }
+            if left { return AnyView(Bloom(.thinking, at: at, times: 20).frame(width: 24, height: 24)) }
             if working.count > 1 { return AnyView(Text("\(working.count)").font(.fig(12)).monospacedDigit()) }
             return turn.trail.last.map { AnyView(Image(systemName: $0).font(.system(size: 12, weight: .semibold)).contentTransition(.symbolEffect(.replace))) }
         }
@@ -82,14 +92,18 @@ public struct IslandView: View {
         HStack(spacing: 6) {
             ForEach(brain.others.prefix(4)) { turn in
                 Button { island.show(turn.id) } label: {
-                    Group { if turn.state == .working { Bloom(.thinking, at: at) } else { Image(systemName: turn.state == .done ? "checkmark" : "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(turn.state == .done ? Ink.good : Ink.soft) } }
+                    Group { if turn.state == .working { Bloom(.thinking, at: at, times: 20) } else { Image(systemName: turn.state == .done ? "checkmark" : "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(turn.state == .done ? Ink.good : Ink.soft) } }
                         .frame(width: 22, height: 22).padding(2).background(Ink.wash, in: Circle()).contentShape(Circle())
                 }
                 .buttonStyle(.plain).help(turn.ask).accessibilityLabel(turn.ask)
             }
             Spacer(minLength: crown.hasNotch ? crown.size.width : 0)
-            Button { AppDelegate.settings(.phones); island.close() } label: { Label("Phones", systemImage: "iphone") }.buttonStyle(Dot(26)).help("Phones")
-            Button { AppDelegate.settings(.hello); island.close() } label: { Label("Settings", systemImage: "gearshape.fill") }.buttonStyle(Dot(26)).help("Settings")
+            // Two things less to see while you look at the ideas.
+            Group {
+                Button { AppDelegate.settings(.phones); island.close() } label: { Label("Phones", systemImage: "iphone") }.buttonStyle(Dot(26)).help("Phones")
+                Button { AppDelegate.settings(.hello); island.close() } label: { Label("Settings", systemImage: "gearshape.fill") }.buttonStyle(Dot(26)).help("Settings")
+            }
+            .opacity(island.spot == nil ? 1 : 0).allowsHitTesting(island.spot == nil).accessibilityHidden(island.spot != nil)
         }
         .padding(.horizontal, 14)
     }
@@ -102,7 +116,25 @@ public struct IslandView: View {
             HStack { Image(systemName: "timer").font(.system(size: 22, weight: .semibold)).foregroundStyle(Ink.ask); Text("Time's up").font(.fig(20)); Spacer(); button("Stop", "checkmark", on: true) { Clock.shared.stop() } }
         } else if island.isHearing { hearing.transition(.blurReplace) } else if island.isAdding { field("Add").transition(.blurReplace) } else if let turn = brain.current {
             if turn.state == .working { working(turn).transition(.blurReplace) } else { result(turn).transition(.blurReplace) }
-        } else { field("Ask your Mac").transition(.blurReplace) }
+        } else { home.transition(.blurReplace) }
+    }
+
+    /// The field, plain. With an arrow key the ideas come: the shelves above it, and sentences that slide up through it.
+    /// The field itself is where you look, and nothing in here moves unless you move it.
+    private var home: some View {
+        VStack(spacing: 0) {
+            if let spot = island.spot {
+                HStack(spacing: 0) {
+                    Rail(spot) { island.look(across: $0); island.type() }
+                    Spacer(minLength: 8)
+                    Text(spot.shelves[spot.shelf].name).font(.fig(15)).accessibilityHidden(true)
+                }
+                .padding(.trailing, 4).frame(height: 42, alignment: .top).transition(.opacity)
+            }
+            field(island.isNew ? "Try “Tidy my desktop”" : "Ask your Mac").zIndex(1)
+            if island.spot != nil { Color.clear.frame(height: 38) }
+        }
+        .onChange(of: island.idea) { if let idea = island.idea { AccessibilityNotification.Announcement(idea.words).post() } }
     }
 
     private var hearing: some View {
@@ -116,7 +148,7 @@ public struct IslandView: View {
 
     private func working(_ turn: Turn) -> some View {
         HStack(spacing: 14) {
-            Bloom(.thinking, at: at).frame(width: 52, height: 52)
+            Bloom(.thinking, at: at, times: 20).frame(width: 52, height: 52)
             VStack(alignment: .leading, spacing: 5) {
                 if turn.trail.count > 1 { Trail(turn.trail) }
                 Text(turn.step ?? "Thinking").font(.fig(15)).lineLimit(1).contentTransition(.opacity)
@@ -154,14 +186,20 @@ public struct IslandView: View {
         HStack(spacing: 12) {
             Bloom(.resting, at: at).frame(width: 40, height: 40)
             HStack(spacing: 6) {
-                TextField(prompt, text: $island.draft, prompt: Text(prompt).foregroundStyle(Ink.faint)).textFieldStyle(.plain).font(.fig(16, bold: false)).focused($isTyping).onSubmit { island.send() }
+                TextField(prompt, text: $island.draft, prompt: Text(island.spot == nil ? prompt : "").foregroundStyle(Ink.faint)).textFieldStyle(.plain).font(.fig(16, bold: false)).focused($isTyping).onSubmit { island.send() }
                 if island.ear.trouble != nil { Image(systemName: "mic.slash.fill").foregroundStyle(Ink.ask).help(island.ear.trouble ?? "").accessibilityLabel(island.ear.trouble ?? "") }
-                if island.draft.isEmpty { Button { island.listen(adding: island.isAdding) } label: { Label("Talk", systemImage: "mic.fill") }.buttonStyle(Dot(32)).help("Talk, or hold ⌃⌥Space") } else {
+                if island.draft.isEmpty, !island.isAdding, island.spot == nil {
+                    Button { island.look(down: 1); island.type() } label: { Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(Ink.soft).frame(width: 36, height: 32).contentShape(Rectangle()) }
+                        .buttonStyle(.plain).padding(.trailing, 4).help("Ideas, or press ↓").accessibilityLabel("Ideas")
+                }
+                if island.draft.isEmpty, island.spot == nil { Button { island.listen(adding: island.isAdding) } label: { Label("Talk", systemImage: "mic.fill") }.buttonStyle(Dot(32)).help("Talk, or hold ⌃⌥Space") } else {
                     Button { island.send() } label: { Label("Go", systemImage: "arrow.up") }.buttonStyle(Dot(32, on: true)).help("Go")
                 }
             }
-            .padding(.leading, 16).padding(.trailing, 6).frame(height: 44).background(Ink.wash, in: Capsule())
+            .padding(.leading, 16).padding(.trailing, 6).frame(height: 44)
+            .background { if island.spot == nil { Capsule().fill(Ink.wash) } else { Lens() } }
             .contentShape(Capsule()).onTapGesture { island.type() }
+            .overlay(alignment: .leading) { if let spot = island.spot { Column(spot, go: { island.look(down: $0); island.type() }) } }
         }
     }
     private func button(_ name: String, _ symbol: String, on: Bool = false, _ action: @escaping () -> Void) -> some View { Button(action: action) { Label(name, systemImage: symbol) }.buttonStyle(Dot(34, on: on)).help(name) }

@@ -14,15 +14,17 @@ public struct Bloom: View {
     let level: Double
     /// For a picture of one moment.
     let at: Double?
+    /// How often it's drawn, every second. In the notch it's so small that a third less looks the same.
+    let times: Double
     @Environment(\.accessibilityReduceMotion) private var still
 
-    public init(_ mood: Mood, level: Double = 0, at: Double? = nil) { (self.mood, self.level, self.at) = (mood, level, at) }
+    public init(_ mood: Mood, level: Double = 0, at: Double? = nil, times: Double = 30) { (self.mood, self.level, self.at, self.times) = (mood, level, at, times) }
 
     public var body: some View {
         Group {
             if let at { drawing(at) } else {
                 // A resting bloom is a still picture, so it costs nothing.
-                TimelineView(.animation(minimumInterval: 1 / 30, paused: still || mood == .resting || mood == .asking)) { drawing(mood == .resting || mood == .asking ? 0 : $0.date.timeIntervalSinceReferenceDate) }
+                TimelineView(.animation(minimumInterval: 1 / times, paused: still || mood == .resting || mood == .asking)) { drawing(mood == .resting || mood == .asking ? 0 : $0.date.timeIntervalSinceReferenceDate) }
             }
         }
         .accessibilityHidden(true)
@@ -140,6 +142,21 @@ public struct Sky: View {
                 }
             }
         }
+    }
+}
+
+/// The sky, coming up from the bottom of the black island. It's drawn once and only slides when you go
+/// along the ideas, so an open island that nobody touches costs nothing.
+public struct Horizon: View {
+    let isWarm: Bool, along: Double
+    /// `along` is how far you are, 0 to 1.
+    public init(isWarm: Bool = false, along: Double = 0) { (self.isWarm, self.along) = (isWarm, along) }
+    public var body: some View {
+        GeometryReader { space in
+            Sky(isWarm: isWarm, at: 8).frame(width: space.size.width * 1.6).offset(x: -space.size.width * 0.6 * along).animation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.5), value: along)
+        }
+        .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.48), location: 0.5), .init(color: .black.opacity(0.86), location: 1)], startPoint: .top, endPoint: .bottom) }
+        .allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 

@@ -144,8 +144,8 @@ public struct CardView: View {
             }
             if isOpen || isWhole, !card.whole.isEmpty {
                 // Never cut: a long command hiding its end is how people get fooled.
-                ScrollView { Text(card.whole).font(.system(size: size * 0.9, design: .monospaced)).foregroundStyle(Ink.soft).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
-                    .scrollBounceBehavior(.basedOnSize).frame(maxHeight: size * 10).fixedSize(horizontal: false, vertical: true).transition(.opacity)
+                ScrollView { Text(card.whole).font(.system(size: size * 0.95, weight: .medium, design: .monospaced)).foregroundStyle(Ink.words).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
+                    .scrollBounceBehavior(.basedOnSize).frame(maxHeight: size * 10).fixedSize(horizontal: false, vertical: true).padding(.bottom, size * 0.7).transition(.opacity)
             }
         }
         .foregroundStyle(Ink.words).animation(.spring(response: 0.36, dampingFraction: 1), value: isOpen)

@@ -20,6 +20,8 @@ public final class Brain {
     public package(set) var shown: UUID?
     /// Finished while nobody was looking.
     public package(set) var unseen: Set<UUID> = []
+    /// The last few short things you asked, newest first. Only kept while Perch runs.
+    public package(set) var asked: [String] = []
     /// Goes up when a job finishes, so the island can open with the result.
     public private(set) var landed = 0
 
@@ -62,6 +64,7 @@ public final class Brain {
     public func ask(_ words: String, fromPhone: Bool = false, following: UUID? = nil) {
         let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty else { return }
+        if words.isBrief { asked = Array(([words] + asked.filter { $0 != words }).prefix(5)) }
         let read = Sentence.read(words, app: Apps.name)
         if read == nil, let following, let job = jobs[following] {
             guard edit(following, { if $0.state == .working { $0.ask += "\n" + words; $0.step = "Got it" } }), turns.first(where: { $0.id == following })?.state != .working else { return job.claude.ask(words) }
@@ -128,7 +131,7 @@ public final class Brain {
     /// Takes the turn on show away. The others go on.
     public func put() { if let shown, current?.state != .working { drop(shown) }; shown = nil }
     /// Forgets everything that's over.
-    public func fresh() { for turn in turns where turn.state != .working { drop(turn.id) }; if current == nil { shown = nil } }
+    public func fresh() { for turn in turns where turn.state != .working { drop(turn.id) }; asked = []; if current == nil { shown = nil } }
     private func drop(_ id: UUID) {
         jobs.removeValue(forKey: id)?.claude.stop()
         turns.removeAll { $0.id == id }

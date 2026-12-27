@@ -13,7 +13,9 @@ public struct RemoteView: View {
     @State private var offered: Invite?
     @Environment(\.scenePhase) private var phase
     enum Tab: String, Hashable { case ask, controls, trackpad, screen }
-    public init(link: Link, first: String = "ask") { self.link = link; _tab = State(initialValue: Tab(rawValue: first) ?? .ask) }
+    private let spot: Browse?
+    /// `first` is the page it opens on, for the pictures. "ideas" is the first page with the ideas open.
+    public init(link: Link, first: String = "ask") { (self.link, spot) = (link, first == "ideas" ? Browse(after: []) : nil); _tab = State(initialValue: Tab(rawValue: first) ?? .ask) }
 
     public var body: some View {
         asking.environment(\.isOnSky, true).tint(Color(hex: 0x1F63DC)).preferredColorScheme(.dark)
@@ -37,7 +39,7 @@ public struct RemoteView: View {
         PageFrame(link: link) {
             VStack(spacing: 0) {
                 switch tab {
-                case .ask: AskPage(link: link)
+                case .ask: AskPage(link: link, spot: spot)
                 case .screen: ScreenPage(link: link)
                 case .trackpad: TrackpadPage(link: link)
                 case .controls: ControlsPage(link: link)
@@ -169,13 +171,18 @@ public struct AskPage: View {
     @State private var seen: UUID?
     @State private var ear = Ear()
     @State private var pressed: Date?
+    @State private var spot: Browse?
+    /// How far the finger was at the last step, and whether it took one.
+    @State private var slid = CGSize.zero
+    @State private var hasSlid = false
+    @State private var slidAt = Date.distantPast
     @FocusState private var isTyping: Bool
-    public init(link: Link, at: Double? = nil) { (self.link, self.at) = (link, at) }
+    public init(link: Link, at: Double? = nil, spot: Browse? = nil) { (self.link, self.at) = (link, at); _spot = State(initialValue: spot) }
     private var working: Turn? { link.state.turns.last { $0.state == .working } }
 
     public var body: some View {
         VStack(spacing: 0) {
-            if ear.isOn || link.state.turns.isEmpty {
+            if let spot, !ear.isOn { ideas(spot).transition(.opacity) } else if ear.isOn || link.state.turns.isEmpty {
                 // Touch the petals and talk. Touch again and it's on its way.
                 VStack(spacing: 10) {
                     petals(ear.isOn ? .listening : .resting, 380)
@@ -193,6 +200,48 @@ public struct AskPage: View {
             }
             bar
         }
+        .animation(.spring(response: 0.36, dampingFraction: 1), value: spot == nil)
+        .sensoryFeedback(.selection, trigger: spot)
+        // They're for a new task, so whatever the Mac says goes before them.
+        .onChange(of: link.state.turns.last?.id) { spot = nil }.onChange(of: link.state.turns.last?.state) { spot = nil }.onChange(of: link.state.cards) { spot = nil }
+        .onChange(of: draft) { if !draft.isEmpty { spot = nil } }.onChange(of: link.status) { if link.status != .on { spot = nil } }
+    }
+
+    // MARK: Ideas: swipe across for the shelves, up for the sentences
+
+    /// What you asked before comes first.
+    private func open() {
+        var asked: [String] = []
+        for words in link.state.turns.reversed().map(\.ask) where words.isBrief && !asked.contains(words) { asked.append(words) }
+        isTyping = false
+        spot = Browse(after: Array(asked.prefix(5)))
+    }
+    private func ideas(_ spot: Browse) -> some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            petals(.resting, 190)
+            Rail(spot, wide: 56) { look(across: $0) }.frame(maxWidth: .infinity).padding(.top, 30).padding(.bottom, 14)
+            Column(spot, tall: 64, isCentred: true, pick: { if !hasSlid, Date.now.timeIntervalSince(slidAt) > 0.25 { ask(spot.picked.words) } }) { look(down: $0) }.frame(maxWidth: 420).background { Lens() }.padding(.horizontal, 20)
+            Color.clear.frame(height: 76)
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+        // A finger that slid didn't tap, so it never sends anything.
+        .highPriorityGesture(DragGesture(minimumDistance: 12).onChanged { slide($0.translation) }.onEnded { _ in (slid, hasSlid, slidAt) = (.zero, false, .now) })
+    }
+    private func look(across: Int = 0, down: Int = 0) {
+        guard var next = spot else { return }
+        spot = next.look(across: across, down: down) ? next : nil
+    }
+    /// The ideas go with the finger, a step at a time. Only a new touch steps out.
+    private func slide(_ far: CGSize) {
+        guard let spot else { return }
+        let x = far.width - slid.width, y = far.height - slid.height, isAcross = abs(x) > abs(y), much = isAcross ? x : y
+        guard abs(much) >= (isAcross ? 56 : 44) else { return }
+        let by = much < 0 ? 1 : -1, isOut = by < 0 && (isAcross ? spot.shelf : spot.idea) == 0
+        if isOut, hasSlid { return }
+        (slid, hasSlid) = (far, true)
+        if isAcross { look(across: by) } else { look(down: by) }
     }
     private var bar: some View {
         VStack(spacing: 10) {
@@ -206,7 +255,10 @@ public struct AskPage: View {
                         // A field that grows adds a line on return. Here return sends.
                         .onChange(of: draft) { if draft.hasSuffix("\n") { ask(draft) } }.onSubmit { ask(draft) }
                 }
-                if !draft.trimmingCharacters(in: .whitespaces).isEmpty, !ear.isOn {
+                if draft.isEmpty, !ear.isOn, spot != nil || working == nil { reach }
+                if let spot, !ear.isOn {
+                    Button { ask(spot.picked.words) } label: { sign("arrow.up") }.buttonStyle(.plain).accessibilityLabel("Send")
+                } else if !draft.trimmingCharacters(in: .whitespaces).isEmpty, !ear.isOn {
                     Button { ask(draft) } label: { sign("arrow.up") }.buttonStyle(.plain).accessibilityLabel("Send")
                 } else if let working, !ear.isOn {
                     Button { link.send(.stop(working.id)) } label: { sign("stop.fill") }.buttonStyle(.plain).accessibilityLabel("Stop")
@@ -216,9 +268,15 @@ public struct AskPage: View {
         }
         .padding(.horizontal, 14).padding(.vertical, 10).disabled(link.status != .on).opacity(link.status == .on ? 1 : 0.5)
     }
+    private var reach: some View {
+        Button { if spot == nil { open() } else { spot = nil } } label: {
+            Image(systemName: spot == nil ? "chevron.up" : "xmark").font(.system(size: 19, weight: .semibold)).foregroundStyle(Ink.deep.opacity(0.62)).frame(width: 44, height: 56).contentShape(Rectangle()).contentTransition(.symbolEffect(.replace))
+        }
+        .buttonStyle(.plain).accessibilityLabel(spot == nil ? "Ideas" : "Close ideas")
+    }
     private func sign(_ symbol: String, isMain: Bool = true) -> some View { Image(systemName: symbol).font(.system(size: 23, weight: .semibold)).foregroundStyle(isMain ? .white : Ink.deep).frame(width: 56, height: 56).background(isMain ? Ink.deep : Ink.deep.opacity(0.1), in: Circle()).contentShape(Circle()) }
     private func petals(_ mood: Bloom.Mood, _ size: CGFloat) -> some View {
-        Button { isTyping = false; if ear.isOn { heard() } else { Task { await ear.start() } } } label: { Bloom(mood, level: ear.level, at: at).frame(maxWidth: size, maxHeight: size).contentShape(Rectangle()) }
+        Button { (isTyping, spot) = (false, nil); if ear.isOn { heard() } else { Task { await ear.start() } } } label: { Bloom(mood, level: ear.level, at: at).frame(maxWidth: size, maxHeight: size).contentShape(Rectangle()) }
             .buttonStyle(Petals()).disabled(link.status != .on).accessibilityLabel(ear.isOn ? "Send" : "Talk")
     }
     /// Hold it and let go, or tap once to start and once to send.
@@ -239,7 +297,7 @@ public struct AskPage: View {
     }
     private func heard() { Task { let words = await ear.finish(); if !words.isEmpty { ask(words) } } }
     private func ask(_ words: String) {
-        draft = ""
+        (draft, spot) = ("", nil)
         let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
         if !words.isEmpty { link.send(.ask(words)) }
     }

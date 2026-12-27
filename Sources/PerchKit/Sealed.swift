@@ -11,6 +11,7 @@
 //  was recorded earlier. Here it's Apple's CryptoKit. Web/public/line.js does
 //  the same with the browser's own.
 
+import CommonCrypto
 import CryptoKit
 import Foundation
 
@@ -124,6 +125,21 @@ public struct Invite: Codable, Equatable, Sendable {
     }
     public static func fresh(mac: String, port: UInt16, hosts: [String], site: String? = nil, room: String? = nil) -> Invite {
         Invite(device: UUID().uuidString, key: SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }, mac: mac, port: port, hosts: hosts, site: site, room: room)
+    }
+
+    /// What a Muse Charm shows, because it can't scan. None looks like another. `typed` in line.js does the same.
+    public static let signs = Array("23456789ACEHKLTX")
+    /// The twelve signs in what somebody typed, or nil while some are missing.
+    public static func code(_ words: String) -> String? {
+        let found = words.uppercased().filter { !$0.isWhitespace && $0 != "-" }
+        return found.count == 12 && found.allSatisfy(signs.contains) ? found : nil
+    }
+    /// Slow on purpose, so guessing them all takes far longer than the ten minutes they live.
+    public static func typed(_ code: String, mac: String, port: UInt16, hosts: [String], site: String?, room: String) -> Invite? {
+        let salt = Array("perch charm \(room)".utf8)
+        var made = [UInt8](repeating: 0, count: 48)
+        guard CCKeyDerivationPBKDF(CCPBKDFAlgorithm(kCCPBKDF2), code, code.utf8.count, salt, salt.count, CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA512), 400_000, &made, made.count) == Int32(kCCSuccess) else { return nil }
+        return Invite(device: NSUUID(uuidBytes: Array(made[32...])).uuidString, key: Data(made[..<32]), mac: mac, port: port, hosts: hosts, site: site, room: room)
     }
 
     /// A web app's address, cleaned up. Only https, so nobody on the way can change the page
