@@ -60,6 +60,10 @@ jobs:
           shot done -demo YES -page ask -done YES
           shot controls -demo YES -page controls
           shot trackpad -demo YES -page trackpad
+          shot glasses -demo YES -page glasses
+          shot glasses-off -demo YES -page glasses -wear YES
+          # The sound, the taps and the silence have started, and it's still alive.
+          xcrun simctl spawn "$id" launchctl list | grep "UIKitApplication:studio.perch.phone" || { echo "It ended when the glasses mode started."; exit 1; }
       - name: Build for a real iPhone, not signed
         run: |
           set -euo pipefail

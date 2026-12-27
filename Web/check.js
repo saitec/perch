@@ -320,7 +320,7 @@ try {
   // The lens is a page of about 600 by 600 that gets arrow keys and a press. Their own dictation fills the field.
   const lens = await visitor(600, 600, { deviceScaleFactor: 1 }), paper = await browser.newPage()
   await lens.addInitScript(() => { Object.defineProperty(Document.prototype, 'modelContext', { value: { registerTool: async tool => { globalThis.tool = tool } } }) })
-  const at = () => lens.evaluate(() => document.activeElement.id), key = async name => { await wait(500); await lens.keyboard.press(name) }, all = () => lens.locator('#whole').textContent(), mood = name => lens.locator(`#stage[data-mood=${name}]`).waitFor()
+  const at = () => lens.evaluate(() => document.activeElement.id), key = async name => { await wait(700); await lens.keyboard.press(name); await wait(150) }, all = () => lens.locator('#whole').textContent(), mood = name => lens.locator(`#stage[data-mood=${name}]`).waitFor()
   /** All of it on the lens, big enough to read, at most four words on top and two things to press, and the next press lands on one of them. */
   const look = async name => {
     await wait(900)
@@ -366,13 +366,19 @@ try {
   sure(await at() === 'no', 'One step back is the cross')
   await key('Enter')
   sure(await says(lens) === 'Ready' && await at() === 'ask', 'It throws them away')
-  sure((await lens.evaluate(() => tool.execute({ words: 'Fix the failing test' }))).content[0].text.includes('Press Send') && await all() === 'Fix the failing test', 'Meta AI can put words there')
-  await lens.keyboard.press('Enter')
+  // The press comes at once, and the lens gets to it late: it was still meant for something else.
+  const put = await lens.evaluate(async () => {
+    const early = new MouseEvent('click', { bubbles: true }), said = await tool.execute({ words: 'Run the slow tests' }), until = performance.now() + 700
+    while (performance.now() < until);
+    document.activeElement.dispatchEvent(early)
+    return said.content[0].text
+  })
+  sure(put.includes('Press Send') && await all() === 'Run the slow tests', 'Meta AI can put words there')
   await wait(200)
-  sure(await all() === 'Fix the failing test' && mac.has('ask')._0 !== 'Fix the failing test', 'A press meant for something else sends nothing')
+  sure(await all() === 'Run the slow tests' && mac.has('ask')._0 !== 'Run the slow tests', 'A press meant for something else sends nothing')
   await key('Enter')
-  await until(() => mac.has('ask')?._0 === 'Fix the failing test', 'A press of your own does')
-  const job = { id: crypto.randomUUID().toUpperCase(), ask: 'Fix the failing test', answer: '', state: 'working', began: 0, trail: [], files: [], step: 'Running the tests' }
+  await until(() => mac.has('ask')?._0 === 'Run the slow tests', 'A press of your own does')
+  const job = { id: crypto.randomUUID().toUpperCase(), ask: 'Run the slow tests', answer: '', state: 'working', began: 0, trail: [], files: [], step: 'Running the tests' }
   mac.news({ turns: [job] })
   await until(async () => await says(lens) === 'Running the tests', 'It shows the step')
   await look('working')
@@ -387,7 +393,8 @@ try {
   sure((await lens.evaluate(() => tool.execute({ words: 'yes' }))).content[0].text.includes('Only they') && no() === replies && (await all()).endsWith('THE END'), 'Meta AI can’t answer it')
   await lens.evaluate(() => history.back())
   await until(async () => await says(lens) === 'Push it?', 'Back is one step back')
-  mac.news({ cards: [{ id: crypto.randomUUID().toUpperCase(), title: 'Push it?', detail: long, offersAlways: false }] })
+  mac.news({ cards: [{ id: crypto.randomUUID().toUpperCase(), title: 'Push again?', detail: long, offersAlways: false }] })
+  await until(async () => await says(lens) === 'Push again?', 'The next one takes its place')
   await key('Enter')
   for (let i = 0; i < 12 && await lens.locator('#yes').textContent() === 'More'; i++) await key('Enter')
   sure(await lens.locator('#yes').textContent() === 'Yes', 'The yes comes at the end of it')

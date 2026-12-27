@@ -8,7 +8,7 @@
 
 **Hosted version:** https://saitec.github.io/perch/
 
-A task engine in the notch of your Mac, with an encrypted remote for any phone or browser.
+A task engine in the notch of your Mac, with an encrypted remote for your phone, your glasses and your Charm.
 
 [Try it](https://saitec.github.io/perch/#try) · [Download](https://github.com/saitec/perch/releases/latest) · [Start](docs/start.md) · [What to say](docs/what-to-say.md) · [How it works](docs/how-it-works.md) · [Security](SECURITY.md) · [Pictures](docs/gallery.md)
 
@@ -22,7 +22,7 @@ A task engine in the notch of your Mac, with an encrypted remote for any phone o
 
 ## What it is
 
-Hold **⌃⌥Space**, say it, let go. Or type it on your phone, from anywhere.
+Hold **⌃⌥Space**, say it, let go. Or from your phone, your glasses or your Charm, from anywhere.
 
 > "Put today's screenshots in one PDF and send it to Ada."
 
@@ -54,9 +54,19 @@ Open [`Perch.dmg`](https://github.com/saitec/perch/releases/latest/download/Perc
 
 ![The installer](docs/pictures/installer.png)
 
-**2. Your phone, or any laptop**
+**2. What you carry**
 
-On the Mac, press **Add a phone** and scan the code. Done. Your Mac tells you who came in.
+On the Mac: Settings, Devices. Pick one.
+
+| | |
+|---|---|
+| **Phone**, or any laptop | Scan the code. Done |
+| **Glasses** | Look at the code, type what the lens shows. No screen in yours? They talk to you instead. [How](docs/glasses.md) |
+| **Charm** | Give its page to your Muse, type what it shows. [How](docs/muse-charm.md) |
+
+<img src="docs/pictures/settings-phones.png" width="300" alt="Phone, glasses and Charm, on the Mac">
+
+Your Mac tells you who came in.
 
 They meet at `perch.perch-link.workers.dev`, which Perch's author runs. It passes sealed messages it can't read. Rather trust nobody? [Run your own](docs/web-app.md), free, with one button.
 
@@ -74,6 +84,7 @@ Prefer an iPhone app, with a trackpad and controls? Open `Phone/Perch.xcodeproj`
 | **Listens** | While it works. "Make it blue" reaches the job that's running |
 | **Cleans up** | Close the windows, delete the files, or undo |
 | **From any browser** | Ask, talk, say yes or no, see and click your Mac's screen |
+| **From your glasses** | Say it, and keep walking. On the lens, or in your ear. [How to get it](docs/glasses.md) |
 | **From a Muse Charm** | Say it, hold to go. [How to get it](docs/muse-charm.md) |
 | **From the iPhone app** | All of that, plus controls, a trackpad and "Ask my Mac" for Siri |
 
@@ -97,6 +108,12 @@ A sentence is understood completely or not at all. Half understood goes to Claud
 | ![Ask](docs/pictures/phone-ask.png) | ![Working](docs/pictures/web-working.png) | ![A yes or a no](docs/pictures/web-asking.png) | ![Clean up](docs/pictures/web-done.png) |
 | Tap and talk | Signs fill the sky | A yes or a no | Close, Delete, Undo |
 
+## From your glasses
+
+[![Perch on the lens of a pair of glasses](docs/pictures/glasses.png)](docs/glasses.md)
+
+Light on the lens, and the street stays clear. Without a screen, two taps on the frame and it's in your ear. [Try the lens](https://saitec.github.io/perch/try/glasses/) · [Put it on yours](docs/glasses.md)
+
 ## From a Muse Charm
 
 [![Perch on a Muse Charm](docs/pictures/charm.png)](docs/muse-charm.md)
@@ -109,7 +126,7 @@ The web app works on a laptop, too.
 
 ## How it works
 
-![The iPhone app reaches the Mac over the network, browsers go through a relay that sees only sealed bytes. Inside the Mac, one Brain hands work to Claude Code and to Hands.](docs/diagrams/parts.svg)
+![The iPhone app reaches the Mac over the network, browsers, glasses and a Charm go through a relay that sees only sealed bytes. Inside the Mac, one Brain hands work to Claude Code and to Hands.](docs/diagrams/parts.svg)
 
 Everything goes through one place, the Brain. Simple sentences it does itself. For a whole job it starts your own Claude Code in a sandbox, and lends it a few careful tools: look at a window, click, type, arrange, ask you.
 
@@ -121,7 +138,7 @@ Everything goes through one place, the Brain. Simple sentences it does itself. F
 
 ![The phone scans a one-time code, both sides prove they know it, work out fresh keys, and switch to a key that was never on screen.](docs/diagrams/signin.svg)
 
-There is no account and no password. The code on your Mac works once, for ten minutes. After that each phone has a key of its own, and every connection makes new ones.
+There is no account and no password. The code on your Mac works once, for ten minutes. After that each device has a key of its own, and every connection makes new ones.
 
 We tried to break in. These run on every change:
 

@@ -8,10 +8,10 @@ Would you rather trust only yourself? Run your own, on your own Cloudflare accou
 
 1. Press the button and sign in. Leave the names as they are.
 2. Copy the address, like `https://perch.you.workers.dev`.
-3. In Perch on your Mac: Settings, Phones, **Change**. Perch opens the address and checks that it's really a Perch.
-4. Press **Add a phone** and scan the code.
+3. In Perch on your Mac: Settings, Devices, **Change**. Perch opens the address and checks that it's really a Perch.
+4. Press **Phone** and scan the code.
 
-<img src="pictures/settings-phones.png" width="360" alt="The Phones page, with your web app's address at the bottom">
+<img src="pictures/settings-phones.png" width="360" alt="The Devices page, with your web app's address at the bottom">
 
 Moving to another address later? Copy it, press **Change**, and add your browsers again. The iPhone app needs that too, to find your Mac from far away.
 

@@ -52,7 +52,7 @@ async function visit(name, width, height, more = {}) {
   await page.waitForTimeout(500)
   await page.screenshot({ path: `${shots}/${name}-top.png` })
   await page.locator('#try').scrollIntoViewIfNeeded()
-  const phone = page.frameLocator('iframe'), says = phone.locator('#say')
+  const phone = page.frameLocator('.phone iframe'), says = phone.locator('#say')
   const heard = (words, time = 20000) => says.filter({ hasText: words }).waitFor({ timeout: time }).then(() => true, () => false)
   await phone.locator('#words').waitFor()
   return { page, phone, heard, wrong, asked, name }
@@ -81,6 +81,17 @@ await Promise.all([
     sure(await phone.locator('#chips').getByRole('button', { name: 'Delete' }).waitFor().then(() => true, () => false), 'Delete, and undo')
     const film = await page.evaluate(async () => { const one = document.querySelector('video'); one.load(); await new Promise((done, no) => { one.onloadedmetadata = done; one.onerror = () => no(new Error('The film is broken')) }); return one.duration })
     sure(film > 15, `The film is ${Math.round(film)} seconds`)
+    // The two you wear, live on the page.
+    await page.locator('#wear').scrollIntoViewIfNeeded()
+    const lens = page.frameLocator('.lens iframe'), charm = page.frameLocator('.charm iframe')
+    await lens.locator('#ask').fill('Find me a hotel')
+    await lens.locator('#ask').blur()
+    await page.waitForTimeout(600)
+    await lens.getByRole('button', { name: 'Send' }).click()
+    sure(await lens.locator('#stage[data-mood=working]').waitFor().then(() => true, () => false), 'The lens works on the page')
+    sure(await charm.locator('#say').filter({ hasText: 'Just talk' }).waitFor().then(() => true, () => false), 'So does the Charm')
+    await page.waitForTimeout(900)
+    await page.locator('#wear').screenshot({ path: `${shots}/wear.png` })
     await leave(one)
   })(),
   (async () => {

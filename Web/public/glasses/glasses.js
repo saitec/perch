@@ -73,8 +73,8 @@ function draw() {
     if (document.activeElement !== ask || ask.hidden) (now.first ? $(now.first) : document.activeElement)?.[now.first ? 'focus' : 'blur']({ preventScroll: true })
   }
 }
-/** A press that was meant for what stood here a moment ago does nothing. */
-const press = does => () => { touched = Date.now(); draw(); if (performance.now() - since > CALM) { does()?.(); draw() } }
+/** A press that was meant for what stood here a moment ago does nothing. What counts is when you pressed, not when a busy lens got to it. */
+const press = does => event => { touched = Date.now(); draw(); if (event.timeStamp - since > CALM) { does()?.(); draw() } }
 $('no').onclick = press(() => now.no)
 $('yes').onclick = press(() => now.yes?.[1])
 

@@ -35,11 +35,12 @@ public final class Glasses {
     /// For pictures: looks like these are on.
     public init(link: Link, showing name: String) { (self.link, self.name, isOn) = (link, name, true) }
 
-    public func start() async {
+    /// `asking` is only off in the simulator, where nobody can allow the microphone.
+    public func start(asking: Bool = true) async {
         guard !isOn else { return }
         trouble = nil
         guard link.home != nil else { return trouble = "Scan your Mac first" }
-        guard await Ear.ask() else { return trouble = "Allow the microphone" }
+        if asking { guard await Ear.ask() else { return trouble = "Allow the microphone" } }
         // They may have pressed twice while iOS was asking.
         guard !isOn else { return }
         (whisper, isOn) = (Whisper(), true)

@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Perch: say it once, and your Mac does it</title>
-  <meta name="description" content="A task engine in your Mac's notch, with an encrypted remote for any phone or browser. Free and open source.">
+  <meta name="description" content="A task engine in your Mac's notch, with an encrypted remote for your phone, glasses and Charm. Free and open source.">
   <meta name="theme-color" content="#2f80f0">
   <meta property="og:title" content="Perch">
   <meta property="og:description" content="Say it once, and your Mac does it.">
@@ -53,10 +53,19 @@
       <figure><img src="pictures/still-done.jpg" width="1600" height="1000" loading="lazy" alt="The result in the notch, with Close and Delete"><figcaption><b>It cleans up.</b> And can take that back.</figcaption></figure>
     </section>
 
+    <section id="wear">
+      <h2>Phone, glasses, Charm.</h2>
+      <p>The glasses and the Charm are live. Press them.</p>
+      <div class="worn">
+        <figure><div class="lens"><iframe src="try/glasses/index.html" title="Perch on the lens of a pair of glasses" loading="lazy"></iframe></div><figcaption><b>Glasses</b>On the lens, or in your ear. <a href="https://github.com/saitec/perch/blob/main/docs/glasses.md">Put it on yours</a></figcaption></figure>
+        <figure><div class="charm"><iframe src="charm/index.html" title="Perch on a Muse Charm" loading="lazy"></iframe></div><figcaption><b>Charm</b>Say it, hold to go. <a href="https://github.com/saitec/perch/blob/main/docs/muse-charm.md">Put it on yours</a></figcaption></figure>
+      </div>
+    </section>
+
     <section class="lock">
       <h2>Only you can read it.</h2>
-      <div class="wire" role="img" aria-label="Your phone and your Mac hold the keys. What travels between them is sealed.">
-        <span class="end"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></svg>Your phone</span>
+      <div class="wire" role="img" aria-label="What you carry and your Mac hold the keys. What travels between them is sealed.">
+        <span class="end"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></svg>What you carry</span>
         <pre id="wire" aria-hidden="true"></pre>
         <span class="end"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19.5h20"/></svg>Your Mac</span>
       </div>
@@ -64,7 +73,7 @@
         <li><b>One scan</b>The code works once, for ten minutes.</li>
         <li><b>Fresh keys</b>New ones for every connection.</li>
         <li><b>Your relay</b>On your own account. It sees sealed bytes.</li>
-        <li><b>One tap out</b>Remove a phone and it’s gone at once.</li>
+        <li><b>One tap out</b>Remove a device and it’s out at once.</li>
       </ul>
       <p><a href="https://github.com/saitec/perch/blob/main/SECURITY.md">Every attack we tried, and what happened</a></p>
     </section>
@@ -74,7 +83,7 @@
       <ol>
         <li><b>Mac</b><a class="pill solid" href="https://github.com/saitec/perch/releases/latest/download/Perch.dmg">Download</a><small>macOS 26, with Claude Code</small></li>
         <li><b>Web app</b><a class="pill solid" href="https://deploy.workers.cloudflare.com/?url=https://github.com/saitec/perch/tree/main/Web">Put it up</a><small>On your free Cloudflare account</small></li>
-        <li><b>Phone</b><a class="pill solid" href="https://github.com/saitec/perch/blob/main/docs/start.md">Scan the code</a><small>Any phone, any browser</small></li>
+        <li><b>Devices</b><a class="pill solid" href="https://github.com/saitec/perch/blob/main/docs/start.md#phone-glasses-charm">Connect</a><small>Phone, glasses, Charm</small></li>
       </ol>
     </section>
   </main>

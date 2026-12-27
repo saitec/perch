@@ -62,7 +62,9 @@ PBKDF2-SHA512(signs, salt: "perch charm " + room, 400,000 rounds) = k (32 bytes)
 
 From there it's the same as above, new key and all. The signs hold 48 bits. To use them, somebody in the middle would have to guess them within ten minutes, at 400,000 rounds a guess, before the Charm gets its new key. Later is too late: the throwaway keys are gone, so there's nothing left to open.
 
-The Charm's page lives at Meta, so to the relay it's a page from another site. The Mac tells the relay when such pages may knock: while it waits for the Charm whose signs were typed, and as long as a Charm is among its phones. Knocking is all they may do.
+Glasses use the same signs. Their page comes from the meeting place itself, `/glasses/`, with the room in the address as `?r=`. The room opens nothing without the signs, and the relay sees it anyway.
+
+The Charm's page lives at Meta, so to the relay it's a page from another site. The Mac tells the relay when such pages may knock: while it waits for the Charm whose signs were typed, and as long as a Charm is among its devices. Knocking is all they may do.
 
 ## Where the keys live
 

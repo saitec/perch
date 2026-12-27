@@ -13,6 +13,8 @@ struct PerchApp: App {
     @MainActor static let link = PerchRemote.Link.fromLaunch
     @MainActor static let glasses: Glasses = {
         #if DEBUG
+            // `-wear YES` starts the real thing, to see that it does.
+            if UserDefaults.standard.bool(forKey: "wear") { let real = Glasses(link: link); Task { await real.start(asking: false) }; return real }
             if UserDefaults.standard.bool(forKey: "demo") { return Glasses(link: link, showing: "Ray-Ban Meta") }
         #endif
         return Glasses(link: link)

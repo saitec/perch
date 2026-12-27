@@ -39,14 +39,18 @@ From a browser as big and as round as a Charm. [More about it](muse-charm.md)
 | | | |
 |---|---|---|
 | ![Hello](pictures/phone-hello.png) | ![Ask](pictures/phone-ask.png) | ![Talk](pictures/phone-talk.png) |
-| ![Ideas](pictures/phone-ideas.png) | | |
+| ![Ideas](pictures/phone-ideas.png) | ![Glasses](pictures/phone-glasses.png) | |
 | ![A yes or a no](pictures/phone-asking.png) | ![Controls](pictures/phone-controls.png) | ![Trackpad](pictures/phone-trackpad.png) |
 
 ## Settings
 
 | | |
 |---|---|
-| ![Phones](pictures/settings-phones.png) | ![Add a phone](pictures/settings-code.png) |
-| ![Add a Charm](pictures/settings-charm.png) | |
+| ![Phone, glasses, Charm](pictures/settings-phones.png) | ![A phone](pictures/settings-code.png) |
+| ![Glasses](pictures/settings-glasses.png) | ![A Charm](pictures/settings-charm.png) |
 
 ![The installer](pictures/installer.png)
+
+## On a lens
+
+![Six moments on a lens](pictures/glasses.png)
