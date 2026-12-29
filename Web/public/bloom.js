@@ -11,7 +11,7 @@ const ARROW = [[0, -.56], [.52, .46], [0, .2], [-.52, .46]]
 
 export function grow(canvas, mood) {
   const pen = canvas.getContext('2d'), size = canvas.width, middle = size / 2
-  let swell = 0, turn = 0, spin = 0, heat = 0, last = performance.now()
+  let swell = 0, turn = 0, spin = 0, heat = 0, last = performance.now(), asked = last
 
   const outline = (time, grown) => {
     pen.beginPath()
@@ -51,7 +51,7 @@ export function grow(canvas, mood) {
   }
 
   const draw = now => {
-    const { loud = 0, works = false, asks = false, rests = false } = mood(), pace = Math.min((now - last) / 1000, .1), time = now / 1000
+    const { loud = 0, works = false, asks = false, rests = false } = mood(), pace = Math.min((now - last) / 1000, .1), time = now / 1000, late = now - asked
     last = now
     const ease = 1 - Math.exp(-pace * 5)
     swell += ((works ? .45 : 0) + loud - swell) * ease
@@ -87,7 +87,9 @@ export function grow(canvas, mood) {
     pen.fill()
     pen.stroke()
     // Waiting needs half the pictures, and a hidden page none.
-    if (still || rests || (swell < .02 && spin < .02)) setTimeout(() => requestAnimationFrame(draw), still || rests ? 400 : 25); else requestAnimationFrame(draw)
+    const wait = still || rests ? 400 : swell < .02 && spin < .02 ? 25 : 0, next = () => { asked = performance.now(); requestAnimationFrame(draw) }
+    // Where pictures come late, it leaves twice that time for everything else.
+    if (late > 60) setTimeout(next, Math.max(wait, Math.min(late * 2, 400))); else if (wait) setTimeout(next, wait); else next()
   }
   draw(last)
 }

@@ -72,20 +72,24 @@ export function sky(canvas, mood, box) {
 
   const place = Object.fromEntries(['size', 'time', 'scale', 'work', 'heat'].map(name => [name, gl.getUniformLocation(program, name)]))
   const still = matchMedia('(prefers-reduced-motion: reduce)')
-  let work = 0, heat = 0, before = 0, drawn = ''
+  let work = 0, heat = 0, before = 0, drawn = '', seen = 0, slow = 0, fine = 1
   canvas.addEventListener('webglcontextlost', () => canvas.remove())
   function frame(now) {
     if (!canvas.isConnected) return
     requestAnimationFrame(frame)
+    // Where drawing is slow it gets softer, which nobody sees on a sky, and then calmer. A press comes first.
+    slow = now - seen > 60 ? slow + 1 : Math.max(slow - 1, 0)
+    seen = now
+    if (slow > 4 && fine > .3) [fine, slow] = [fine * .6, 0]
     // Thirty a second is plenty for a sky.
-    if (now - before < 32) return
+    if (now - before < (slow > 4 ? 400 : 32)) return
     const { works, asks, rests } = mood()
     if (rests && now - before < 400) return
     const step = still.matches ? 1 : Math.min((now - before) / 700, 1)
     before = now
     work += ((works ? 1 : 0) - work) * step
     heat += ((asks ? 1 : 0) - heat) * step
-    const scale = Math.min(devicePixelRatio, 2), width = Math.round((box?.clientWidth ?? innerWidth) * scale), height = Math.round((box?.clientHeight ?? innerHeight) * scale)
+    const scale = Math.min(devicePixelRatio, 2) * fine, width = Math.round((box?.clientWidth ?? innerWidth) * scale), height = Math.round((box?.clientHeight ?? innerHeight) * scale)
     if (still.matches) { const same = [works, asks, width, height].join(); if (same === drawn) return; drawn = same }
     if (canvas.width !== width || canvas.height !== height) { [canvas.width, canvas.height] = [width, height]; gl.viewport(0, 0, width, height) }
     gl.uniform2f(place.size, width, height)
