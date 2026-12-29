@@ -24,7 +24,7 @@ await Promise.all([build('device', [], strict), build('parts', ['draw'], strict)
 execFileSync(`${out}parts.run`, [`${here}src/art.bin`], { stdio: 'inherit' })
 execFileSync(`${out}pictures.run`, [`${here}src/art.bin`, `${out}pictures`])
 
-const server = spawn('npx', ['wrangler', 'dev', '--port', port, '--ip', '127.0.0.1', '--show-interactive-dev-session=false', '--log-level=warn'], { cwd: `${root}Web`, detached: true, stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } })
+const server = spawn('npx', ['wrangler', 'dev', '--persist-to', `${root}build/esp32/relay-${port}`, '--port', port, '--ip', '127.0.0.1', '--show-interactive-dev-session=false', '--log-level=warn'], { cwd: `${root}Web`, detached: true, stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } })
 const all = []
 let worked = false
 /** One device: the firmware, with a finger and a cable to pull. */

@@ -3,6 +3,7 @@
 //  The parts by themselves: fingers, words, and rubbish from the network.
 
 #include "../src/draw.h"
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>

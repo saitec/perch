@@ -100,14 +100,14 @@ static Finger finger;
 static Look shown;
 static uint32_t drawn = 0;
 #ifdef PERCH_EMULATOR
-static bool isPressed = false;
+static bool isPressed = false, hasJoined = false;
 #endif
 
 // MARK: The cable
 
 static bool hasNet() {
 #ifdef PERCH_EMULATOR
-    return !stored("wifi").empty();
+    return hasJoined;
 #else
     return WiFi.status() == WL_CONNECTED;
 #endif
@@ -152,7 +152,7 @@ static void answer(Print &to, const std::string &words) {
         WiFi.begin(name.c_str(), password.empty() ? nullptr : password.c_str());
         went = WiFi.waitForConnectResult(15000) == WL_CONNECTED;
 #else
-        went = password != "wrong";
+        went = hasJoined = password != "wrong";
 #endif
         // Only one that works is worth remembering.
         if (went) (store("wifi", name), store("password", password));
@@ -260,6 +260,8 @@ void setup() {
     line.name = board::name();
 #ifndef PERCH_EMULATOR
     if (auto name = stored("wifi"); !name.empty()) { WiFi.mode(WIFI_STA); WiFi.setAutoReconnect(true); WiFi.begin(name.c_str(), stored("password").empty() ? nullptr : stored("password").c_str()); }
+#else
+    hasJoined = !stored("wifi").empty();
 #endif
     JsonDocument all;
     if (auto words = stored("home"); !words.empty() && !deserializeJson(all, words)) { line.home = home(all); if (line.home.isReal()) line.status = Status::looking; }

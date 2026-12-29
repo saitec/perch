@@ -22,7 +22,7 @@ mkdirSync(`${root}build/esp32`, { recursive: true })
 const image = `${root}build/esp32/empty.bin`, version = JSON.parse(readFileSync(`${root}build/site/esp32/firmware/manifest.json`)).version
 writeFileSync(image, Buffer.alloc(4 << 20, 255))
 
-const server = spawn('npx', ['wrangler', 'dev', '--port', port, '--ip', '127.0.0.1', '--show-interactive-dev-session=false', '--log-level=error'], { cwd: `${root}Web`, detached: true, stdio: 'ignore', env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } })
+const server = spawn('npx', ['wrangler', 'dev', '--persist-to', `${root}build/esp32/relay-${port}`, '--port', port, '--ip', '127.0.0.1', '--show-interactive-dev-session=false', '--log-level=error'], { cwd: `${root}Web`, detached: true, stdio: 'ignore', env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } })
 const kinds = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', woff2: 'font/woff2', json: 'application/json' }
 const site = createServer((ask, answer) => {
   const path = new URL(ask.url, 'http://x').pathname, file = `${root}build/site/${path.replace(/^\/perch\//, '')}${path.endsWith('/') ? 'index.html' : ''}`

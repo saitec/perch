@@ -17,7 +17,9 @@ int main(int count, char **words) {
     bool isFilm = std::string(words[2]) == "film";
     struct { const char *name; Screen screen; } screens[] = { { "round466", { 466, 466, true } }, { "round240", { 240, 240, true } }, { "wide320", { 320, 240, false } }, { "tall135", { 135, 240, false } }, { "small128", { 128, 128, false } } };
     struct Cable_ : Cable { bool call(const std::string &, int, bool) override { return false; } bool isOpen() override { return false; } int read(uint8_t *, size_t) override { return 0; } bool write(const uint8_t *, size_t) override { return false; } void hangUp() override {} } cable;
-    for (auto &[name, screen] : screens) {
+    for (auto &one : screens) {
+        const char *name = one.name;
+        Screen screen = one.screen;
         Draw draw(art.data(), art.size(), screen);
         if (!draw.isReady()) return puts("art.bin is broken"), 1;
         Link link(cable, [](const Home &) {}, [] { return 4u; });
