@@ -119,6 +119,16 @@ public final class Island {
             setting = Task { try? await Task.sleep(for: .seconds(1.4)); if !Task.isCancelled { sky?.orderOut(nil) } }
         }
     }
+    /// Where Perch itself is on the screen, counted from the top left like a click is.
+    var places: [CGRect] {
+        let tall = NSScreen.screens.first?.frame.height ?? 0
+        return NSApp.windows.filter { $0.isVisible && ($0 === panel || !$0.ignoresMouseEvents) }.map { window in
+            var frame = window.frame
+            // The panel is bigger than what shows of it.
+            if window === panel { frame = CGRect(x: frame.minX + shape.minX, y: frame.maxY - shape.maxY, width: shape.width, height: shape.height) }
+            return CGRect(x: frame.minX, y: tall - frame.maxY, width: frame.width, height: frame.height).insetBy(dx: -2, dy: -2)
+        }
+    }
     private func make() -> Panel {
         let panel = Panel(contentRect: CGRect(origin: .zero, size: Self.room), styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView], backing: .buffered, defer: false)
         (panel.backgroundColor, panel.isOpaque, panel.hasShadow, panel.hidesOnDeactivate, panel.isReleasedWhenClosed) = (.clear, false, false, false, false)
@@ -261,6 +271,8 @@ public final class Island {
         leaving?.cancel()
         (isAdding, spot) = (adding, nil)
         (isHearing, isHeld, isRemote) = (true, true, false)
+        // An app's name is easier to hear when you expect it.
+        ear.hints = Ear.hints(open: Apps.open, all: Apps.all.keys.sorted())
         Task { await ear.start() }
     }
     /// Somebody holds the button of their ESP32: yes starts, no sends it, nil forgets it.

@@ -18,4 +18,6 @@ Perch itself is GPL-3.0-or-later because Openbar is. That can't be changed to so
 
 None of these projects endorse Perch. The bloom and the sky are drawn by code here, inspired by the glass icon of OpenAI's Skydive, and hold nothing of it.
 
+One comparison with [Fasty](https://github.com/PixelpathStudio/fasty) (Apache 2.0) showed us what to ask about in terminals, that a yes should fit what it was given for, and that "stop" needs no model. We wrote those parts ourselves. No code of theirs is in here.
+
 **Adding something?** Check that its licence can live inside the GPL, then add it to NOTICE and to this table in the same pull request.

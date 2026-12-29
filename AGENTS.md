@@ -41,6 +41,7 @@ Perch controls a Mac from its notch, a browser, an iPhone, glasses, a Muse Charm
 17. Most glasses have no screen, so the ear comes first and the lens second. What you hear names your own frame's touch (`Frame`): Meta taps, Google swipes. If iOS refuses the microphone, `Call` gets it. In your ear a yes counts only after the whole question was said, and only as that one word. What a voice can't say clearly goes to the phone. Meta's kit stays out: it's closed, and it reports back.
 18. Say "phone, glasses, Charm, ESP32" or "devices", not "phone", for what connects. `Kind` in `Phones.swift` is the list. An Apple Watch would start there.
 19. An ESP32 is one button and may be in anybody's hands. It may talk, stop, and say yes or no, nothing else (`Phones.press`), and it hears only `Phones.brief`, which must stay under its 24 KB. A yes is held, and only for a question that fits on its screen whole. The Mac checks that again.
+20. A new way for a job to act goes through `dare` or `mayI`, with its decision in a small function that `perch-check` can try to fool (`isDanger`, `covers`, `runs`, `starts`, `isOurs`).
 
 ## Before you say it's done
 

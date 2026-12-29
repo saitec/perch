@@ -114,7 +114,12 @@ package enum Reach {
     /// The words on a button that sends, buys or deletes, or nil when pressing it is harmless.
     static func danger(at spot: CGPoint, _ target: Target?) -> String? {
         if let pid = (target?.app ?? NSWorkspace.shared.frontmostApplication)?.processIdentifier, blind.contains(pid) { return "this" }
-        var item = thing(at: spot, target)
+        return danger(on: thing(at: spot, target))
+    }
+    /// Space and Return press whatever button has the keyboard.
+    static func danger(focused target: Target?) -> String? { danger(on: focused(target)) }
+    private static func danger(on start: AXUIElement?) -> String? {
+        var item = start
         // A click often lands on the label inside the button.
         for _ in 0..<4 {
             guard let one = item else { return nil }
@@ -128,8 +133,33 @@ package enum Reach {
     }
     package nonisolated static func isDanger(_ words: String) -> Bool {
         guard words.count < 60 else { return false }
-        return words.lowercased().firstMatch(of: #/^\W*(send|post|publish|tweet|reply|buy|pay|purchase|order|place (your |an )?order|check ?out|subscribe|book|donate|transfer|delete|remove|erase|discard|empty|submit|confirm|sign(?! (in|up|out|on))|agree|merge|deploy)\b/#) != nil
+        let words = words.lowercased()
+        if words.firstMatch(of: #/^\W*(send|post|publish|tweet|reply|buy|pay|purchase|order|place (your |an )?order|check ?out|subscribe|book|donate|transfer|delete|remove|erase|discard|empty|submit|confirm|sign(?! (in|up|out|on))|agree|merge|deploy|move to (the )?(trash|bin)|install|uninstall|reset|allow)\b/#) != nil { return true }
+        // The same few in the languages most Macs speak after English.
+        return words.firstMatch(of: #/^\W*(senden|löschen|kaufen|bezahlen|veröffentlichen|envoyer|supprimer|acheter|payer|publier|enviar|eliminar|borrar|comprar|pagar|publicar|excluir|invia|elimina|acquista|paga|pubblica|verzenden|verwijderen|kopen|betalen)\b/#) != nil
     }
+    /// Words that throw something away. A yes to "Send it?" is no yes to these.
+    private nonisolated static func destroys(_ words: String) -> Bool { words.lowercased().contains(#/\b(delete|remove|erase|discard|empty|trash|bin|reset|uninstall|löschen|supprimer|eliminar|borrar|excluir|elimina|verwijderen)\b/#) }
+    /// Whether the yes to a job's own question covers what it presses next.
+    package nonisolated static func covers(_ question: String, _ age: TimeInterval, isSameWindow: Bool, _ pressing: String) -> Bool {
+        isSameWindow && age < 120 && (!destroys(pressing) || destroys(question))
+    }
+
+    /// Places where words are commands. The sandbox around a job's own commands doesn't reach in there.
+    package nonisolated static func runs(_ app: String?) -> Bool {
+        ["com.apple.Terminal", "com.googlecode.iterm2", "dev.warp.Warp-Stable", "com.mitchellh.ghostty", "net.kovidgoyal.kitty", "org.alacritty", "com.github.wez.wezterm", "co.zeit.hyper", "org.tabby", "com.apple.ScriptEditor2"].contains(app)
+    }
+    static func runs(_ target: Target?) -> Bool { runs((target?.app ?? NSWorkspace.shared.frontmostApplication)?.bundleIdentifier) }
+    /// Keys that can start something in a terminal: Return, and every shortcut but the one that stops.
+    package nonisolated static func starts(_ key: String, with: [String]) -> Bool {
+        let with = Set(with.map { $0.lowercased() }), key = key.lowercased()
+        if with.isDisjoint(with: ["cmd", "command", "ctrl", "control"]) { return ["return", "enter"].contains(key) }
+        return !(key == "c" && with.isDisjoint(with: ["cmd", "command"]))
+    }
+
+    /// Perch's own windows on the whole screen. A job that clicked there could give itself a yes.
+    package nonisolated static func isOurs(_ spot: CGPoint, _ windows: [CGRect]) -> Bool { windows.contains { $0.contains(spot) } }
+    static func isOurs(_ spot: CGPoint) -> Bool { isOurs(spot, Island.shared.places) }
     /// Return sends in chat apps and in most boxes on a web page, and ⌘Return sends nearly everywhere.
     static func sends(_ target: Target?, with: [String]) -> Bool {
         if with.contains(where: { ["cmd", "command"].contains($0.lowercased()) }) { return true }
@@ -138,6 +168,11 @@ package enum Reach {
         if kind.contains("social") || ["com.apple.MobileSMS", "com.tinyspeck.slackmacgap", "com.microsoft.teams2", "com.hnc.Discord"].contains(app.bundleIdentifier) { return true }
         let box = focused(target)
         return blind.contains(app.processIdentifier) || box.map { role($0) == kAXTextAreaRole } == true && isWeb(box)
+    }
+
+    /// ⌘Delete throws a file away, unless somebody is writing.
+    static func throwsAway(_ target: Target?, with: [String]) -> Bool {
+        with.contains { ["cmd", "command"].contains($0.lowercased()) } && !(focused(target).map { boxes.contains(role($0)) } ?? false)
     }
 
     // MARK: Acting
@@ -184,7 +219,9 @@ package enum Reach {
     }
     static func type(_ text: String, _ target: Target) async throws {
         var box = focused(target)
-        if box.map({ boxes.contains(role($0)) }) != true { box = touched[target.pid] ?? box }
+        if box.map({ boxes.contains(role($0)) && !isElsewhere($0, target) }) != true { box = touched[target.pid] ?? box }
+        // The same app, but the window somebody else is writing in.
+        if let box, isElsewhere(box, target) { throw Oops("Another window of that app has the keyboard. Click the box in yours first.") }
         let web = isWeb(box) || blind.contains(target.pid)
         // Most Mac apps take the words in one piece, right where the cursor is.
         if let box, !web, boxes.contains(role(box)) {
@@ -211,8 +248,21 @@ package enum Reach {
             return false
         }
         if await landed() { return }
-        AXUIElementSetAttributeValue(box, kAXValueAttribute as CFString, (before + text) as CFString)
+        var place = CFRange(location: (before as NSString).length, length: 0)
+        if let range = value(box, kAXSelectedTextRangeAttribute), CFGetTypeID(range) == AXValueGetTypeID() { AXValueGetValue(range as! AXValue, .cfRange, &place) }
+        AXUIElementSetAttributeValue(box, kAXValueAttribute as CFString, splice(text, into: before, at: place.location, place.length) as CFString)
         if await !landed() { throw Oops("The words didn't arrive in the box. Look again before trying another way.") }
+    }
+    /// Puts words where the cursor is, over what's selected.
+    package nonisolated static func splice(_ text: String, into all: String, at: Int, _ length: Int) -> String {
+        let whole = all as NSString
+        guard at >= 0, length >= 0, at <= whole.length, length <= whole.length - at else { return all + text }
+        return whole.replacingCharacters(in: NSRange(location: at, length: length), with: text)
+    }
+    /// Only when it's sure: a sheet or a small panel belongs to the window it came from.
+    private static func isElsewhere(_ box: AXUIElement, _ target: Target) -> Bool {
+        guard let window = element(box, kAXWindowAttribute), value(window, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole, let id = Traces.id(of: window) else { return false }
+        return id != target.window
     }
     static func press(_ name: String, with: [String] = [], _ target: Target) throws {
         let (code, flags) = try Hands.key(name, with), web = !flags.contains(.maskCommand) && (blind.contains(target.pid) || isWeb(focused(target)))

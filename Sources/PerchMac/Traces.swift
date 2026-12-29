@@ -124,6 +124,10 @@ final class Traces {
         }
     }
     private static let number: (@convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError)? = dlsym(dlopen(nil, RTLD_LAZY), "_AXUIElementGetWindow").map { unsafeBitCast($0, to: (@convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError).self) }
+    static func id(of window: AXUIElement) -> CGWindowID? {
+        var id = CGWindowID(0)
+        return number?(window, &id) == .success ? id : nil
+    }
     private static func press(_ window: Window) {
         let app = AXUIElementCreateApplication(window.pid)
         AXUIElementSetMessagingTimeout(app, 2)

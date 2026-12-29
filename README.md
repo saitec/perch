@@ -176,7 +176,9 @@ Nobody but the author has reviewed this, and there are limits you should know. [
 
 - It writes only in `~/Perch`. Anything outside shows you the whole command first.
 - It can't read your keys, passwords or `.env` files. `sudo` is off.
-- **Send**, **Buy**, **Pay** and **Delete** buttons wait for your yes.
+- **Send**, **Buy**, **Pay** and **Delete** buttons wait for your yes. So does every command it types into Terminal, with the whole command to read.
+- It can't press Perch's own **Yes**. A yes counts for that window, for two minutes, and never for deleting unless you were asked about deleting.
+- Say **stop** and it stops.
 - Tidying touches only what the job itself opened or made. Files go to the Trash, never further.
 
 ## What's in here
@@ -238,13 +240,13 @@ You need Apple's free Command Line Tools: `xcode-select --install`. macOS forget
 ## Not perfect yet
 
 - The iPhone app has to be built in Xcode. It isn't in the App Store.
-- An unlabelled button that sends or buys can slip past the question. Labelled ones don't.
+- An unlabelled button that sends or buys can slip past the question, and so can one in a language it doesn't know. It knows these words in seven.
 - Browsers can't get a notification when a job ends. Leave the page open.
-- English only.
+- It speaks English only.
 
 ## Thanks
 
-A small fork of [Openbar](https://github.com/wrr-studio/Openbar) that talks like [Atticus](https://github.com/saarthurr/atticus-mac), and reaches windows the way [Cua Driver](https://github.com/trycua/cua) does. The font is [Figtree](https://github.com/erikdkennedy/figtree). [Everyone's credits](NOTICE).
+A small fork of [Openbar](https://github.com/wrr-studio/Openbar) that talks like [Atticus](https://github.com/saarthurr/atticus-mac), and reaches windows the way [Cua Driver](https://github.com/trycua/cua) does. The font is [Figtree](https://github.com/erikdkennedy/figtree). Reading [Fasty](https://github.com/PixelpathStudio/fasty) showed us where our questions had gaps. [Everyone's credits](NOTICE).
 
 GPL-3.0-or-later. Use it, change it, share it, and keep it open.
 

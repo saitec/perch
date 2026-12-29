@@ -29,7 +29,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         Phones.shared.listen = { Island.shared.remote($0) }
         Phones.shared.hearing = { Island.shared.isRemote && Island.shared.isHearing ? Island.shared.ear.words : nil }
         Phones.shared.start()
-        if !UserDefaults.standard.bool(forKey: "met") { UserDefaults.standard.set(true, forKey: "met"); Self.settings(.hello) }
+        if Passes.isNeeded { Self.settings(.hello) } else { Passes().keep() }
     }
     public func applicationWillTerminate(_ note: Notification) { frontDoor?.shut(); Brain.shared.stopAll(); Phones.shared.stop() }
     public func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows: Bool) -> Bool { Self.settings(.hello); return false }
