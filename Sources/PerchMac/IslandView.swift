@@ -46,6 +46,9 @@ public struct IslandView: View {
         .animation(spring, value: island.isReading).animation(spring, value: island.isAdding).animation(spring, value: island.isNear).animation(spring, value: island.isHearing).animation(spring, value: island.spot == nil)
         .environment(\.controlActiveState, .key).environment(\.appearsActive, true).environment(\.colorScheme, .dark)
         .onChange(of: island.focus) { isTyping = true }
+        // Whoever can't see the light hears it.
+        .onChange(of: brain.cards.first?.id) { if let card = brain.cards.first { AccessibilityNotification.Announcement(card.headline).post() } }
+        .onChange(of: brain.landed) { if let turn = brain.turns.last(where: { $0.state != .working }) { AccessibilityNotification.Announcement(turn.headline).post() } }
         .ignoresSafeArea()
     }
 

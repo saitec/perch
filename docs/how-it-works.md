@@ -22,7 +22,7 @@ Every use of a tool goes through `Brain.use`. That's where a yes is asked for. T
 
 `Reach.swift` sends clicks and keys straight to a window that isn't in front, so your pointer and the window you're working in stay yours.
 
-Before a click, it reads the button's label. Send, Buy, Pay, Delete, Post and the like wait for your yes.
+Before a click, it reads the button's label. Send, Buy, Pay, Delete, Post and the like wait for your yes, and after it the label is read once more. In a terminal, every command waits.
 
 ## The light
 

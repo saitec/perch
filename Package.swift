@@ -21,7 +21,7 @@ let package = Package(
         .executableTarget(name: "Perch", dependencies: ["PerchMac"]),
         // `perch` on the command line, and the tools Claude uses to act on the Mac.
         .executableTarget(name: "perch-tool", dependencies: ["PerchKit"]),
-        .executableTarget(name: "perch-check", dependencies: ["PerchKit", "PerchMac", "PerchRemote"]),
+        .executableTarget(name: "perch-check", dependencies: ["PerchKit", "PerchMac", "PerchRemote", "PerchUI"]),
         .executableTarget(name: "perch-pictures", dependencies: ["PerchKit", "PerchMac", "PerchRemote", "PerchUI"]),
     ]
 )

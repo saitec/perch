@@ -37,6 +37,8 @@ Perch controls a Mac from its notch, a browser or an iPhone. The apps are SwiftU
 14. `Site/pretend.js` has the same shape as `Web/public/line.js`. Change one, look at the other.
 15. On the Charm, what you read or touch stays out of the corners and from under the camera, and a yes is held, never tapped. Never more than two words and two buttons, and nothing to type.
 
+16. A new way for a job to act goes through `dare` or `mayI`, with its decision in a small function that `perch-check` can try to fool (`isDanger`, `covers`, `runs`, `starts`, `isOurs`).
+
 ## Before you say it's done
 
 ```bash
