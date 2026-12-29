@@ -47,6 +47,8 @@ public struct SettingsView: View {
 /// Three things to allow, and how to start.
 public struct HelloPage: View {
     @State private var passes = Passes()
+    /// macOS asks about the screen only once. After that the switch itself is the way.
+    @State private var lookAsked = 0
     public init() {}
     public var body: some View {
         VStack(spacing: 0) {
@@ -55,7 +57,7 @@ public struct HelloPage: View {
             HStack(spacing: 22) {
                 pass("Let Perch hear you", "mic.fill", passes.ear) { Task { _ = await Ear.ask(); passes = Passes(); if !passes.ear { Passes.open("Privacy_Microphone") } } }
                 pass("Let Perch move and click", "cursorarrow.click", passes.hands) { Hands.ask() }
-                pass("Let Perch see the screen", "eye.fill", passes.eyes) { Eyes.ask() }
+                pass("Let Perch see the screen", "eye.fill", passes.eyes) { lookAsked += 1; if lookAsked > 1 { Passes.open("Privacy_ScreenCapture") } else { Eyes.ask() } }
                 if Claude.program == nil { pass("Get Claude Code", "arrow.down", false) { NSWorkspace.shared.open(URL(string: "https://claude.com/claude-code")!) } }
             }
             .padding(.top, 20)
@@ -65,7 +67,9 @@ public struct HelloPage: View {
         }
         .foregroundStyle(Ink.words).frame(maxWidth: .infinity, maxHeight: .infinity).background { Sky(at: 2.4) }.environment(\.isOnSky, true).environment(\.colorScheme, .dark)
         // macOS doesn't tell when a switch is flipped, so look while the page is open.
-        .task { while !Task.isCancelled { passes = Passes(); try? await Task.sleep(for: .seconds(1)) } }
+        .task { while !Task.isCancelled { passes = Passes(); passes.keep(); try? await Task.sleep(for: .seconds(1)) } }
+        // Closed by hand is a decision too. A restart by macOS in the middle isn't.
+        .onDisappear { UserDefaults.standard.set(true, forKey: "met") }
     }
     private func pass(_ name: String, _ symbol: String, _ on: Bool, _ ask: @escaping () -> Void) -> some View {
         Button(action: ask) { Label(name, systemImage: symbol) }.buttonStyle(Dot(62, on: !on)).disabled(on)
@@ -74,8 +78,20 @@ public struct HelloPage: View {
     }
 }
 @MainActor
-private struct Passes {
+package struct Passes {
     var ear = Ear.isAllowed, hands = Hands.isAllowed, eyes = Eyes.isAllowed
+    /// Remembers what was allowed once, and that setting up is over when all of it is.
+    @MainActor func keep() {
+        if hands { UserDefaults.standard.set(true, forKey: "had hands") }
+        if eyes { UserDefaults.standard.set(true, forKey: "had eyes") }
+        if ear, hands, eyes { UserDefaults.standard.set(true, forKey: "met") }
+    }
+    /// The first page comes back until it's done, and when something that worked is gone. Never for what somebody chose to leave off.
+    package static func isMissing(met: Bool, had: [Bool], has: [Bool]) -> Bool { !met || zip(had, has).contains { $0 && !$1 } }
+    @MainActor static var isNeeded: Bool {
+        let now = Passes(), old = UserDefaults.standard
+        return isMissing(met: old.bool(forKey: "met"), had: [old.bool(forKey: "had hands"), old.bool(forKey: "had eyes")], has: [now.hands, now.eyes])
+    }
     static func open(_ page: String) { if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(page)") { NSWorkspace.shared.open(url) } }
 }
 

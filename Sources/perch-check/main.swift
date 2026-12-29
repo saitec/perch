@@ -9,6 +9,7 @@ import Network
 import PerchKit
 import PerchMac
 import PerchRemote
+import PerchUI
 
 nonisolated(unsafe) var good = 0, bad = 0
 func check(_ name: String, _ right: Bool) { if right { good += 1 } else { bad += 1; print("✗ \(name)") } }
@@ -408,8 +409,36 @@ final class Box: @unchecked Sendable { var home: Home?; var works = true }
     check("four words at most", told.headline == "$47.20 in November" && told.more == "Most of it was the train." && long.headline == "Done" && long.more == long.answer)
     check("a long question hides behind a short one", Card(title: "Would you like me to send this now?", detail: "Hi", from: "Claude").headline == "Go ahead?")
     for (name, input) in [("Bash", ["description": "Adding up every single one of the numbers"]), ("mcp__mac__look", ["app": "Visual Studio Code Insiders"]), ("mcp__mac__do", ["sentence": "put chrome left and slack right"])] { check("\(name) fits in four words", Claude.step(name, input).1.isBrief) }
-    for words in ["Send", "Send Message", "Buy now", "Place your order", "Delete…", "Pay $20", "Submit"] { check("“\(words)” needs a yes", Reach.isDanger(words)) }
-    for words in ["Sender", "Search", "Save", "Sign in", "Next", "Payments", "Orders"] { check("“\(words)” doesn't", !Reach.isDanger(words)) }
+    for words in ["Send", "Send Message", "Buy now", "Place your order", "Delete…", "Pay $20", "Submit", "Move to Trash", "Move to the Bin", "Install", "Reset…", "Allow", "Löschen", "Envoyer", "Comprar ahora"] { check("“\(words)” needs a yes", Reach.isDanger(words)) }
+    for words in ["Sender", "Search", "Save", "Sign in", "Next", "Payments", "Orders", "Installed", "Trash", "Allowance", "Pagina"] { check("“\(words)” doesn't", !Reach.isDanger(words)) }
+    // What a page could talk a job into.
+    for (asked, age, same, press, fine) in [("Send it?", 5.0, true, "Send", true), ("Send it?", 5, true, "Delete", false), ("Delete the draft?", 5, true, "Delete", true), ("Send it?", 5, false, "Send", false), ("Send it?", 500, true, "Send", false)] {
+        check("a yes to “\(asked)” \(fine ? "covers" : "doesn't cover") \(press)\(same ? "" : " in another window")\(age > 120 ? " much later" : "")", Reach.covers(asked, age, isSameWindow: same, press) == fine)
+    }
+    for app in ["com.apple.Terminal", "com.googlecode.iterm2", "com.apple.ScriptEditor2"] { check("words are commands in \(app)", Reach.runs(app)) }
+    for app in ["com.apple.Notes", "", nil] { check("and not in \(app ?? "nothing")", !Reach.runs(app)) }
+    for (key, with, starts) in [("Return", [], true), ("enter", ["shift"], true), ("j", ["ctrl"], true), ("v", ["cmd"], true), ("c", ["ctrl"], false), ("up", [], false), ("c", ["cmd", "ctrl"], true)] as [(String, [String], Bool)] { check("\((with + [key]).joined(separator: "+")) in a terminal", Reach.starts(key, with: with) == starts) }
+    let button = CGRect(x: 100, y: 0, width: 200, height: 60)
+    check("no job presses Perch's own yes", Reach.isOurs(CGPoint(x: 150, y: 40), [button]) && Reach.isOurs(CGPoint(x: 100, y: 0), [button]) && !Reach.isOurs(CGPoint(x: 150, y: 90), [button]) && !Reach.isOurs(CGPoint(x: 1, y: 1), []))
+    for (all, at, length, out) in [("Hello world", 6, 5, "Hello Perch"), ("ab", 1, 0, "aPerchb"), ("👍 ok", 3, 2, "👍 Perch"), ("end", 3, 0, "endPerch"), ("odd", 9, 2, "oddPerch")] { check("words land where the cursor is in “\(all)”", Reach.splice("Perch", into: all, at: at, length) == out) }
+    // Saying stop.
+    for (words, halt) in [("Stop.", .one), ("Perch, stop that please", .one), ("never mind", .one), ("stop everything", .all), ("stop the music", nil), ("stop at the shop on the way", nil), ("cancel my subscription", nil)] as [(String, Sentence.Halt?)] { check("“\(words)” \(halt == nil ? "is a job" : "stops")", Sentence.halt(words) == halt) }
+    let before = brain.turns.count
+    brain.ask("wait for me one"); brain.ask("wait for me two")
+    let pair = brain.turns.suffix(2).map(\.id)
+    await until("two jobs run") { brain.working.count == 2 && brain.working.allSatisfy { $0.step == "Waiting" } }
+    brain.show(pair[0]); brain.ask("stop")
+    check("stop said aloud stops the one on show", brain.working.map(\.id) == [pair[1]] && brain.turns.first { $0.id == pair[0] }?.state == .stopped)
+    check("and starts no job called stop", brain.turns.count == min(before + 2, 30))
+    brain.ask("wait for me three"); brain.ask("stop everything")
+    check("stop everything does", !brain.isWorking)
+    brain.ask("stop")
+    check("with nothing running it says so", brain.current?.answer == "Nothing is running" && brain.current?.state == .done)
+    // Hearing, and the first page.
+    let names = Ear.hints(open: ["Figma", "perch", "Safari"], all: ["safari", "figma", "zed"] + (0..<200).map { "app \($0)" })
+    check("it expects what's open first", Array(names.prefix(4)) == ["Perch", "Figma", "Safari", "zed"] && names.count == 100)
+    check("another microphone keeps the words so far", Ear.joined("book a table", "for two") == "book a table for two" && Ear.joined("", "hi") == "hi" && Ear.joined("hi", "") == "hi")
+    for (met, had, has, back) in [(false, [false, false], [false, false], true), (true, [true, true], [true, false], true), (true, [false, false], [false, false], false), (true, [true, true], [true, true], false)] { check("the first page \(back ? "comes back" : "stays away")", Passes.isMissing(met: met, had: had, has: has) == back) }
     check("links are told apart", Claude.links(in: "See https://a.com/x?q=1, and <https://b.org/>.") == ["https://a.com/x?q=1", "https://b.org"])
     brain.ask("leave a mess")
     guard let messy = brain.current?.id else { return check("a job makes files", false) }

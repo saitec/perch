@@ -25,6 +25,16 @@ public enum Sentence {
         return .act(joined(found))
     }
 
+    /// "Stop" stops, whatever is running. Nobody should have to wait for a model to understand that.
+    public enum Halt: Sendable { case one, all }
+    public static func halt(_ text: String) -> Halt? {
+        switch tidy(text) {
+        case "stop", "stop it", "stop that", "stop this", "cancel", "cancel it", "cancel that", "never mind", "nevermind", "forget it": .one
+        case "stop everything", "stop all", "stop all of them", "stop them all", "cancel everything", "cancel all": .all
+        default: nil
+        }
+    }
+
     // MARK: Tidying
 
     static func tidy(_ text: String) -> String {

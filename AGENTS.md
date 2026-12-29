@@ -39,6 +39,7 @@ Perch controls a Mac from its notch, a browser, an iPhone, glasses or a Muse Cha
 16. On a lens, black is clear: no sky, only a glow, and two thirds of it stays dark. Everything works with arrow keys and one press, and a press lands where it does the least harm. The yes appears at the end of the whole command, never under the finger.
 17. Most glasses have no screen, so the ear comes first and the lens second. What you hear names your own frame's touch (`Frame`): Meta taps, Google swipes. If iOS refuses the microphone, `Call` gets it. In your ear a yes counts only after the whole question was said, and only as that one word. What a voice can't say clearly goes to the phone. Meta's kit stays out: it's closed, and it reports back.
 18. Say "phone, glasses, Charm" or "devices", not "phone", for what connects. `Kind` in `Phones.swift` is the list. An Apple Watch would start there.
+19. A new way for a job to act goes through `dare` or `mayI`, with its decision in a small function that `perch-check` can try to fool (`isDanger`, `covers`, `runs`, `starts`, `isOurs`).
 
 ## Before you say it's done
 

@@ -35,7 +35,11 @@ public final class Brain {
     @MainActor final class Job {
         let claude = Claude(), number: Int
         var turn: UUID, began = Date.now
-        var allowed: Set<String> = [], isTrusted = false
+        var allowed: Set<String> = []
+        /// The question somebody just said yes to, when, and about which window.
+        var trust: (question: String, since: Date, target: Target?)?
+        /// They saw these words before they went into a terminal, so the next Return is theirs too.
+        var isTyped = false
         /// Its last picture: how big it was, and of which window.
         var view = CGSize.zero, target: Target?
         var cards: Set<UUID> = []
@@ -64,12 +68,13 @@ public final class Brain {
     public func ask(_ words: String, fromPhone: Bool = false, following: UUID? = nil) {
         let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty else { return }
+        if let halt = Sentence.halt(words) { return self.halt(halt, words, following, fromPhone) }
         if words.isBrief { asked = Array(([words] + asked.filter { $0 != words }).prefix(5)) }
         let read = Sentence.read(words, app: Apps.name)
         if read == nil, let following, let job = jobs[following] {
             guard edit(following, { if $0.state == .working { $0.ask += "\n" + words; $0.step = "Got it" } }), turns.first(where: { $0.id == following })?.state != .working else { return job.claude.ask(words) }
             begin(Turn(ask: words, step: "Thinking", fromPhone: fromPhone))
-            (job.turn, job.began, job.allowed, job.isTrusted) = (turns.last!.id, .now, [], false)
+            (job.turn, job.began, job.allowed, job.trust, job.isTyped) = (turns.last!.id, .now, [], nil, false)
             jobs[following] = nil
             edit(following) { $0.mess = nil }
             unseen.remove(following)
@@ -96,6 +101,16 @@ public final class Brain {
             job.claude.tell = { [weak self, weak job] news in if let job { self?.hear(news, job) } }
             job.claude.ask(notes + words)
         }
+    }
+    /// The one you mean is the one you're looking at, or else the newest.
+    private func halt(_ halt: Sentence.Halt, _ words: String, _ following: UUID?, _ fromPhone: Bool) {
+        if Clock.shared.isRinging { return Clock.shared.stop() }
+        guard let one = working.first(where: { $0.id == following }) ?? working.first(where: { $0.id == shown }) ?? working.last else {
+            begin(Turn(ask: words, fromPhone: fromPhone))
+            return end(turns.last!.id, .done, "Nothing is running")
+        }
+        shown = one.id
+        for turn in halt == .all ? working : [one] { stop(turn.id) }
     }
     /// News of Perch's own, on the island like a finished job.
     func tell(_ about: String, _ words: String) {
@@ -257,8 +272,11 @@ public final class Brain {
     /// Before a button that sends, buys or deletes. A yes to the job's own question covers the next one.
     private func dare(_ job: Job, _ words: String?) async throws {
         guard let words else { return }
-        if job.isTrusted { job.isTrusted = false; return }
-        try await mayI(job, "press " + words.lowercased(), "Press “\(words)”?", job.target?.app.localizedName ?? NSWorkspace.shared.frontmostApplication?.localizedName ?? "")
+        let trust = job.trust
+        job.trust = nil
+        if let trust, Reach.covers(trust.question, Date.now.timeIntervalSince(trust.since), isSameWindow: trust.target == job.target, words) { return }
+        let app = (job.target?.app ?? NSWorkspace.shared.frontmostApplication)?.localizedName ?? ""
+        try await mayI(job, "press \(words.lowercased()) in \(app)", "Press “\(words)”?", app)
     }
 
     // MARK: What comes through the door
@@ -306,6 +324,8 @@ public final class Brain {
             guard let space = job.target == nil ? CGDisplayBounds(CGMainDisplayID()) : job.target?.frame else { throw Oops("That window is gone. Look again.") }
             return CGPoint(x: space.minX + x / job.view.width * space.width, y: space.minY + y / job.view.height * space.height)
         }
+        /// A job never has the keyboard while Perch itself does: Return there would be a yes.
+        func mine() throws { if job.target == nil, NSApp.keyWindow != nil { throw Oops("Somebody is writing to Perch. Look at one app instead.") } }
         func hands() throws { guard Hands.isAllowed else { Hands.ask(); throw Oops("Perch has no Accessibility permission yet. Tell the user to turn it on in System Settings.") } }
         switch name {
         case "do":
@@ -352,19 +372,34 @@ public final class Brain {
         case "click":
             try hands()
             let place = try spot(), right = input["right"] as? Bool ?? false, count = Int(number("count") ?? 1)
-            if !right { try await dare(job, Reach.danger(at: place, job.target)) }
+            if job.target == nil, Reach.isOurs(place) { throw Oops("That's Perch itself. Only the person presses there.") }
+            if !right, let words = Reach.danger(at: place, job.target) {
+                try await dare(job, words)
+                // They may have thought about it for a while. The yes was for that button, there.
+                guard try spot() == place, Reach.danger(at: place, job.target) == words else { throw Oops("The window changed since they said yes. Look again.") }
+            }
+            job.isTyped = false
             if let target = job.target { await Reach.click(place, target, right: right, count: count) } else { Hands.click(right: right, count: count, at: place) }
             try await Task.sleep(for: .milliseconds(250))
             return ("Clicked.", nil)
         case "type":
             try hands()
-            if text("text").contains("\n"), Reach.sends(job.target, with: []) { try await dare(job, "Return") }
+            try mine()
+            if Reach.runs(job.target) {
+                try await mayI(job, "type \(text("text"))", "Type this command?", text("text"))
+                job.isTyped = true
+            } else if text("text").contains("\n"), Reach.sends(job.target, with: []) { try await dare(job, "Return") }
             if let target = job.target { try await Reach.type(text("text"), target) } else { try Hands.type(text("text")) }
             return ("Typed.", nil)
         case "press":
             try hands()
             let with = input["with"] as? [String] ?? []
-            if ["return", "enter"].contains(text("key").lowercased()), Reach.sends(job.target, with: with) { try await dare(job, "Return") }
+            try mine()
+            let key = text("key").lowercased(), isReturn = ["return", "enter"].contains(key)
+            if Reach.runs(job.target) {
+                if Reach.starts(key, with: with), !(isReturn && with.isEmpty && job.isTyped) { try await mayI(job, "press \(with.joined()) \(key) in a terminal", "Press \(text("key").capitalized)?", "In \(job.target?.app.localizedName ?? "the terminal"). It can run what's there.") }
+                job.isTyped = false
+            } else if isReturn, Reach.sends(job.target, with: with) { try await dare(job, "Return") } else if isReturn || key == "space" { try await dare(job, Reach.danger(focused: job.target)) } else if key == "delete", Reach.throwsAway(job.target, with: with) { try await dare(job, "Move to Trash") }
             if let target = job.target { try Reach.press(text("key"), with: with, target) } else { try Hands.press(text("key"), with: with) }
             return ("Pressed.", nil)
         case "scroll":
@@ -375,7 +410,7 @@ public final class Brain {
         case "point": Pointer.shared.show(at: try spot(), text("label")); return ("They can see it.", nil)
         case "ask":
             guard await wants(text("question"), text("detail"), job) != .no else { return ("They said no. Stop here.", nil) }
-            job.isTrusted = true
+            job.trust = ([text("question"), text("detail")].joined(separator: " "), .now, job.target)
             return ("They said yes.", nil)
         case "tell":
             guard let number = number("job"), let other = jobs.values.first(where: { Double($0.number) == number }), other !== job else { throw Oops("There's no job with that number.") }

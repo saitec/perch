@@ -41,7 +41,10 @@ Each time, nothing was done, and the real phone never noticed.
 
 - Commands run in Claude Code's sandbox: they write only in `~/Perch`. Without a sandbox, no job starts. Anything outside it shows you the whole command first.
 - Jobs read files on your Mac, but not keys, passwords or `.env` files. `sudo` and shutting down are off.
-- A button that says send, buy, pay, delete or the like waits for your yes. So does Return in chat apps. This goes by the words on the button, so an unlabelled one can slip through.
+- A button that says send, buy, pay, delete or the like waits for your yes. So does Return in chat apps. This goes by the words on the button, in seven languages, so an unlabelled one can slip through.
+- Words typed into a terminal are commands, and the sandbox doesn't reach there. So you see each one whole and say yes first, and so for Return and shortcuts like paste. This covers Terminal, iTerm, Warp, Ghostty, kitty, Alacritty, WezTerm, Hyper, Tabby and Script Editor. **A terminal inside a code editor isn't covered.**
+- A job can't click in Perch's own windows, and can't type while you write to Perch. So it can't say yes to itself.
+- Your yes to "Send it?" counts for the next button in that same window, for two minutes. It doesn't cover deleting. If the window changed while you thought about it, nothing is pressed.
 - Tidying up closes only windows and tabs that appeared while the job was acting on that app. Files it made in `~/Perch` go to the Trash.
 - Pages you named or a search found open freely. Any other address asks.
 
