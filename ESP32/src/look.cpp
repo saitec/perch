@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "look.h"
+#include <algorithm>
 
 namespace perch {
 Look look(const Link &link, const Local &local) {

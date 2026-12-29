@@ -2,6 +2,7 @@
 
 #include "line.h"
 #include <ArduinoJson.h>
+#include <algorithm>
 #include <cstring>
 #include <psa/crypto.h>
 

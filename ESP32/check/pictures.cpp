@@ -5,6 +5,7 @@
 //  `pictures.run art.bin film` pours a whole job out as raw pictures instead, 466 by 466, 20 a second.
 
 #include "../src/draw.h"
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <fstream>
