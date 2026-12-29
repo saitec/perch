@@ -20,7 +20,7 @@ It opens with a pretend Mac. Nothing in it can reach a real one.
 
 Nothing to put up first. Do you run [your own web app](web-app.md)? Then it has to be a new enough one: if you made it before the Charm came along, update it.
 
-1. On the Mac: Settings, Phones, **Add a Charm**.
+1. On the Mac: Settings, Devices, **Charm**.
 2. Press the page symbol. Finder shows **Perch for Muse Charm.html**. It knows where your Mac waits, and holds no key.
 3. Press the speech bubble to copy what to say. Give the file and those words to your Muse, on your phone or your computer. It makes a Space and shows its card.
 4. Open that card on the Charm. It shows twelve signs. Type them on the Mac.
@@ -62,7 +62,7 @@ The page lives at Meta, because that's where a Charm's pages live. What travels 
 
 Muse can put words on the screen, never send them. Only a finger does.
 
-Lost it? Settings, Phones, the bin beside it. That ends it at once.
+Lost it? Settings, Devices, the bin beside it. That ends it at once.
 
 Don't share your own page with others. It gives nobody a key, but it does say where your Mac waits.
 

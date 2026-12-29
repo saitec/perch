@@ -18,10 +18,18 @@ About five minutes, once.
 
 For whole jobs, install [Claude Code](https://claude.com/claude-code) and sign in once. Perch finds it by itself.
 
+## Phone, glasses, Charm
+
+In Perch: Settings, Devices. It lists what you can connect.
+
+- **Phone**, or any laptop: below.
+- **Glasses**: [in your ear, or on the lens](glasses.md). Ray-Ban Meta, Oakley Meta, Google.
+- **Charm**: [your Mac on a Muse Charm](muse-charm.md).
+
 ## Any phone or laptop
 
-1. In Perch: Settings, Phones.
-2. **Add a phone**, and scan the code with the camera. For a laptop, copy the link and open it there.
+1. In Perch: Settings, Devices.
+2. **Phone**, and scan the code with the camera. For a laptop, copy the link and open it there.
 3. Add the page to your Home Screen. It opens like an app.
 
 It goes through a shared address that can't read a word. You can also [run your own](web-app.md).

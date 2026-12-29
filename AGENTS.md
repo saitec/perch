@@ -1,6 +1,6 @@
 # For agents
 
-Perch controls a Mac from its notch, a browser or an iPhone. The apps are SwiftUI only: no web views, no dependencies. The web app is plain JavaScript: no framework, no build.
+Perch controls a Mac from its notch, a browser, an iPhone, glasses or a Muse Charm. The apps are SwiftUI only: no web views, no dependencies. The web app is plain JavaScript: no framework, no build.
 
 ## Where things are
 
@@ -8,9 +8,9 @@ Perch controls a Mac from its notch, a browser or an iPhone. The apps are SwiftU
 |---|---|
 | `Sources/PerchKit` | Shared, no UI. `Action` (everything Perch can do), `Sentence` (words to actions, no AI), `Ideas` (what you could ask), `Wire` (messages), `Sealed` (encryption) |
 | `Sources/PerchUI` | The bloom, ink, type, buttons, cards, the ear, and the ideas as you see them (`Browsing`) |
-| `Sources/PerchMac` | The Mac app. `Brain` is the middle, `Hands` acts, `Eyes` looks, `Traces` knows what a job left and tidies it, `Phones` lets phones in, `Relay` waits at the meeting place, `Island` draws |
-| `Sources/PerchRemote` | The phone app's pages and connection. Also builds on the Mac, so the checks can run it |
-| `Web` | `public` is the web app, `relay.js` the meeting place (a Cloudflare Worker), `check.js` tries both in a real browser |
+| `Sources/PerchMac` | The Mac app. `Brain` is the middle, `Hands` acts, `Eyes` looks, `Traces` knows what a job left and tidies it, `Phones` lets phones, glasses and Charms in, `Relay` waits at the meeting place, `Island` draws |
+| `Sources/PerchRemote` | The phone app's pages and connection. `Whisper` decides what glasses say and send, `Glasses` is their mouth and ear, `Call` gets them the microphone. Also builds on the Mac, so the checks can run it |
+| `Web` | `public` is the web app, `public/glasses` the page on a lens, `relay.js` the meeting place (a Cloudflare Worker), `check.js` tries both in a real browser |
 | `Charm` | Perch for a Muse Charm. `build.mjs` makes one file, `Perch.html`, of its own page and the web app's `line.js`, `bloom.js` and `sky.js`. Never edit `Perch.html` |
 | `Phone` | A thin Xcode project around PerchRemote, and the fonts both apps use |
 | `Site` | The public page. `pretend.js` is a pretend Mac under the real web app, `film` makes the film, `build.mjs` and `check.mjs` build and try it, `deploy.sh` puts it up |
@@ -36,8 +36,10 @@ Perch controls a Mac from its notch, a browser or an iPhone. The apps are SwiftU
 13. An open island that nobody touches draws nothing. What moves, moves because of you or a job. `./build.sh speed` measures it.
 14. `Site/pretend.js` has the same shape as `Web/public/line.js`. Change one, look at the other.
 15. On the Charm, what you read or touch stays out of the corners and from under the camera, and a yes is held, never tapped. Never more than two words and two buttons, and nothing to type.
-
-16. A new way for a job to act goes through `dare` or `mayI`, with its decision in a small function that `perch-check` can try to fool (`isDanger`, `covers`, `runs`, `starts`, `isOurs`).
+16. On a lens, black is clear: no sky, only a glow, and two thirds of it stays dark. Everything works with arrow keys and one press, and a press lands where it does the least harm. The yes appears at the end of the whole command, never under the finger.
+17. Most glasses have no screen, so the ear comes first and the lens second. What you hear names your own frame's touch (`Frame`): Meta taps, Google swipes. If iOS refuses the microphone, `Call` gets it. In your ear a yes counts only after the whole question was said, and only as that one word. What a voice can't say clearly goes to the phone. Meta's kit stays out: it's closed, and it reports back.
+18. Say "phone, glasses, Charm" or "devices", not "phone", for what connects. `Kind` in `Phones.swift` is the list. An Apple Watch would start there.
+19. A new way for a job to act goes through `dare` or `mayI`, with its decision in a small function that `perch-check` can try to fool (`isDanger`, `covers`, `runs`, `starts`, `isOurs`).
 
 ## Before you say it's done
 

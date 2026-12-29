@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "name": "Perch",
+  "description": "Say it once, and your Mac does it.",
+  "appearance": { "theme_color": "#2370E8", "icon": { "src": "../icon.svg", "type": "monochrome" } }
+}

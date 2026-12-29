@@ -15,7 +15,7 @@ Open the file on GitHub, press the pencil, change it, and propose the change. Th
 | Add something it can do | `Action.swift`, then `Hands.swift` | Can't be undone? Set `needsYes` |
 | Change the notch | `Sources/PerchMac/Island.swift` | Look at `./build.sh pictures` |
 | Change the web app | `Web/public` | `cd Web && npm install && npm run check` |
-| Change how phones get in | `Sealed.swift` and `line.js`, together | Add an attack to `breakIn` and to `Web/check.js` |
+| Change how devices get in | `Sealed.swift` and `line.js`, together | Add an attack to `breakIn` and to `Web/check.js` |
 | Change the public page | `Site` | `node Site/build.mjs && node Site/check.mjs` |
 | Make the film again | `Site/film` | See the top of `shoot.mjs` |
 

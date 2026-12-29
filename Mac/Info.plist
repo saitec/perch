@@ -20,7 +20,7 @@
 	<key>NSMicrophoneUsageDescription</key><string>Perch listens while you hold the shortcut, and only then.</string>
 	<key>NSSpeechRecognitionUsageDescription</key><string>Your words turn into text on this Mac. Your voice never leaves it.</string>
 	<key>NSAppleEventsUsageDescription</key><string>Perch closes the tabs it opened and empties the Trash, when you say so.</string>
-	<key>NSLocalNetworkUsageDescription</key><string>Your phone finds this Mac over your own network.</string>
+	<key>NSLocalNetworkUsageDescription</key><string>Your phone, glasses and Charm find this Mac over your own network.</string>
 	<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 	<!-- Where Web is deployed. Empty means your own network only. -->
 	<key>PerchWeb</key><string>https://perch.perch-link.workers.dev</string>

@@ -32,11 +32,11 @@ Before a click, it reads the button's label. Send, Buy, Pay, Delete, Post and th
 
 `Traces.swift` looks at your windows before and after each step. What appeared while the job was acting on that app is the job's. What was there before is yours, and never touched. When in doubt, it's yours. Files go to the Trash, and Undo brings them back.
 
-## The phone
+## What you carry
 
 It holds no jobs and no history. It gets a small picture of what's going on, sealed, and sends back sentences, answers and taps. The iPhone app looks for your Mac on the network first, and calls the relay when it can't find it. Browsers can't do the first, so they always use the relay.
 
-The relay is [80 lines](../Web/relay.js) and stores nothing. [How phones get in](protocol.md)
+The relay is [80 lines](../Web/relay.js) and stores nothing. [How devices get in](protocol.md)
 
 ## Proof
 

@@ -60,10 +60,22 @@ jobs:
           shot done -demo YES -page ask -done YES
           shot controls -demo YES -page controls
           shot trackpad -demo YES -page trackpad
+          shot glasses -demo YES -page glasses
+          shot glasses-off -demo YES -page glasses -wear YES
+          # The way to the microphone when iOS refuses it is a call. A simulator refuses every call (unentitled), so this
+          # only shows that a refusal is survived and the sound comes back. The call itself needs a real iPhone.
+          shot glasses-call -demo YES -page glasses -wear YES -ring YES
+          sleep 6
+          cat "$(xcrun simctl get_app_container "$id" studio.perch.phone data)/Documents/ring" | tee shots/ring.txt
+          grep -qE "^(through: .*|stuck: refused: .*requesttransaction Code=1 .*), back$" shots/ring.txt || { echo "The sound didn't come back after the call."; exit 1; }
+          # The sound, the taps and the silence have started, and it's still alive.
+          xcrun simctl spawn "$id" launchctl list | grep "UIKitApplication:studio.perch.phone" || { echo "It ended when the glasses mode started."; exit 1; }
       - name: Build for a real iPhone, not signed
         run: |
           set -euo pipefail
           xcodebuild -project Phone/Perch.xcodeproj -scheme Perch -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/phone CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} -quiet build
+          # Without this a real iPhone refuses the call too.
+          plutil -extract UIBackgroundModes json -o - build/phone/Build/Products/Release-iphoneos/Perch.app/Info.plist | grep voip
           mkdir Payload
           cp -R build/phone/Build/Products/Release-iphoneos/Perch.app Payload/
           zip -qry Perch-iPhone.ipa Payload
