@@ -2,7 +2,7 @@
 
 **Found a hole?** Report it privately from the repository's Security tab. No button there? Open an issue that says only that you found one, and we'll find a private way.
 
-## How a phone, glasses or a Charm get in
+## How a phone, glasses, a Charm or an ESP32 get in
 
 ![How a phone gets in](docs/diagrams/signin.svg)
 
@@ -15,6 +15,7 @@
 - In your ear, the iPhone app may open a phone call while you talk, because iOS gives a call the microphone when the phone is locked. Nobody is called and no sound leaves the phone.
 - Each device has its own key. Removing it on the Mac ends it at once. Your Mac says who came in, each time one is added.
 - A Muse Charm shows twelve signs instead, and you type them on the Mac. They work once, change every ten minutes, and are slow to guess. What you say through Muse only becomes words on its screen, until a finger holds the button. Its page lives at Meta, so the relay lets pages from other sites knock, but only while your Mac has a Charm or is waiting for one. Whoever serves that page could change it. [What that means](docs/muse-charm.md#who-can-see-what)
+- An ESP32 gets its invitation over the cable, from a page that got it behind the `#`. It can talk with the Mac's own microphone, stop a job, and say yes or no, and the Mac hangs up on anything else. It never sees more than the last result and one question, and the Mac takes its yes only for a question it was shown whole. Its key and your Wi-Fi's password lie in its memory, where anybody with a cable can read them. Lost it? Remove it on the Mac. [More](docs/esp32.md#who-can-see-what)
 - The Mac keeps the keys in `~/Library/Application Support/Perch`, readable by you alone. The iPhone keeps its own in the keychain, never in a backup. A browser keeps its key in that site's storage, so anybody who can use that browser can use your Mac. Don't add a shared computer.
 - Whoever runs the web app's site could change its page and take a browser's key. Perch comes with a shared one, run by its author. Use that, one you trust, or [your own](docs/web-app.md). Perch takes only an `https` address, and checks that a Perch answers there.
 
@@ -33,6 +34,7 @@ These run on every change. The first group plays a stranger against the Mac's ow
 | Junk, a message that says it's huge, and silence | Knowing the room and a real phone's name, but no key |
 | A phone that was removed | Something huge, and a crowd |
 | The Charm's door, before it's asked for and after it's gone | A used code in another browser |
+| An ESP32 with somebody's own firmware that asks, types, clicks, watches, or says yes to more than it was shown | An ESP32 fed rubbish, a liar for a Mac, and a thief with an old key (`ESP32/check.mjs`) |
 | | Another website, while the Mac has a Charm, and a guest who says it may open the door |
 
 Each time, nothing was done, and the real phone never noticed.

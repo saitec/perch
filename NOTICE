@@ -26,6 +26,16 @@ The bloom and the sky are drawn by code in this repository. They're inspired by
 the glass icon of OpenAI's Skydive, and contain nothing of it. Perch has nothing
 to do with OpenAI.
 
+The ESP32's firmware contains M5Unified and M5GFX, Copyright (c) 2021 M5Stack,
+MIT License, with LovyanGFX inside, Copyright (c) 2020 lovyan03, FreeBSD License;
+ArduinoJson, Copyright (c) 2014-2025 Benoit Blanchon, MIT License; the Arduino core
+for the ESP32, LGPL-2.1-or-later; and ESP-IDF, Copyright Espressif Systems, Apache
+License 2.0. All of its source is in ESP32/, and ESP32/build.mjs builds it again.
+Which pins and settings the CrowPanel and Waveshare boards need in
+ESP32/src/board.cpp was learned from figOS, https://github.com/lcoutodemos/figOS,
+Apache License 2.0. The page that installs it carries esptool-js, Copyright
+Espressif Systems, Apache License 2.0, with its license beside it.
+
 The license of Atticus:
 
 MIT License

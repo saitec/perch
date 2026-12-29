@@ -103,7 +103,7 @@ public struct IslandView: View {
             Spacer(minLength: crown.hasNotch ? crown.size.width : 0)
             // Two things less to see while you look at the ideas.
             Group {
-                Button { AppDelegate.settings(.phones); island.close() } label: { Label("Phone, glasses, Charm", systemImage: "iphone") }.buttonStyle(Dot(26)).help("Phone, glasses, Charm")
+                Button { AppDelegate.settings(.phones); island.close() } label: { Label("Devices", systemImage: "iphone") }.buttonStyle(Dot(26)).help("Phone, glasses, Charm, ESP32")
                 Button { AppDelegate.settings(.hello); island.close() } label: { Label("Settings", systemImage: "gearshape.fill") }.buttonStyle(Dot(26)).help("Settings")
             }
             .opacity(island.spot == nil ? 1 : 0).allowsHitTesting(island.spot == nil).accessibilityHidden(island.spot != nil)

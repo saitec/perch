@@ -111,8 +111,18 @@ public struct PhonesPage: View {
     public var body: some View {
         VStack(spacing: 18) {
             if phones.isExpecting {
-                Text("Looking for it")
-                icon("Cancel", "xmark") { phones.withdraw() }
+                if phones.setup != nil {
+                    Image(systemName: Self.symbol(.board)).font(.system(size: 60, weight: .regular)).frame(height: 84).accessibilityHidden(true)
+                    Text("Plug it in").font(.fig(30)).tracking(-0.8)
+                    Text("Go on in Chrome").foregroundStyle(Ink.soft)
+                } else { Text("Looking for it") }
+                HStack(spacing: 12) {
+                    if let setup = phones.setup {
+                        icon("Open the page again", "arrow.up.right") { Self.open(setup) }
+                        icon("How it works", "questionmark") { visit(Self.guides[.board]!) }
+                    }
+                    icon("Cancel", "xmark") { phones.withdraw() }
+                }
             } else if adding == .glasses, !onLens {
                 HStack(spacing: 20) { Image(systemName: "iphone"); Image(systemName: "arrow.right").font(.system(size: 22)).foregroundStyle(Ink.soft); Image(systemName: "eyeglasses") }.font(.system(size: 60, weight: .regular)).frame(height: 84).accessibilityHidden(true)
                 Text("In your ear").font(.fig(30)).tracking(-0.8)
@@ -145,9 +155,9 @@ public struct PhonesPage: View {
                 }
             } else {
                 Text("Connect").font(.fig(30)).tracking(-0.8)
-                HStack(spacing: 12) { ForEach(Kind.allCases) { tile($0) } }
-                // Three fit. More of them scroll.
-                if !phones.all.isEmpty { ScrollView { list }.scrollBounceBehavior(.basedOnSize).frame(height: CGFloat(min(phones.all.count, 3)) * 42) }
+                LazyVGrid(columns: [.init(.fixed(172), spacing: 12), .init(.fixed(172))], spacing: 12) { ForEach(Kind.allCases) { tile($0) } }
+                // Two fit. More of them scroll.
+                if !phones.all.isEmpty { ScrollView { list }.scrollBounceBehavior(.basedOnSize).frame(height: CGFloat(min(phones.all.count, 2)) * 42) }
             }
             if let trouble = phones.trouble { Text(trouble).foregroundStyle(Ink.bad) }
         }
@@ -155,8 +165,8 @@ public struct PhonesPage: View {
     }
     private func tile(_ kind: Kind) -> some View {
         Button { add(kind) } label: {
-            VStack(spacing: 12) { Image(systemName: Self.symbol(kind)).font(.system(size: 32, weight: .regular)).frame(height: 38); Text(kind.rawValue).font(.fig(16)) }
-                .frame(width: 122, height: 118).background(.white.opacity(0.16), in: .rect(cornerRadius: 28, style: .continuous)).contentShape(.rect(cornerRadius: 28, style: .continuous))
+            VStack(spacing: 8) { Image(systemName: Self.symbol(kind)).font(.system(size: 28, weight: .regular)).frame(height: 34); Text(kind.rawValue).font(.fig(16)) }
+                .frame(width: 172, height: 94).background(.white.opacity(0.16), in: .rect(cornerRadius: 28, style: .continuous)).contentShape(.rect(cornerRadius: 28, style: .continuous))
         }
         .buttonStyle(.plain).accessibilityLabel("Add \(kind.rawValue)")
     }
@@ -172,14 +182,19 @@ public struct PhonesPage: View {
             }
         }
     }
-    private static func symbol(_ kind: Kind) -> String { switch kind { case .phone: "iphone"; case .glasses: "eyeglasses"; case .charm: "sparkles.square.filled.on.square" } }
+    private static func symbol(_ kind: Kind) -> String { switch kind { case .phone: "iphone"; case .glasses: "eyeglasses"; case .charm: "sparkles.square.filled.on.square"; case .board: "button.programmable" } }
     private func add(_ kind: Kind) {
-        if kind == .phone { phones.offer() } else if phones.site == nil, kind == .charm { visit(Self.guides[kind]!) } else { (typed, adding, onLens) = ("", kind, false) }
+        if kind == .phone { phones.offer() } else if kind == .board, phones.site != nil { phones.offer(.board); if let setup = phones.setup { Self.open(setup) } } else if phones.site == nil, kind != .glasses { visit(Self.guides[kind]!) } else { (typed, adding, onLens) = ("", kind, false) }
     }
     private func square(_ words: String, _ size: CGFloat, _ label: String) -> some View {
         Self.code(words).map { Image(nsImage: $0).interpolation(.none).resizable().frame(width: size, height: size).padding(16).background(.white, in: .rect(cornerRadius: 24, style: .continuous)).accessibilityLabel(label) }
     }
-    private static let guides: [Kind: String] = [.glasses: "https://github.com/saitec/perch/blob/main/docs/glasses.md", .charm: "https://github.com/saitec/perch/blob/main/docs/muse-charm.md"]
+    private static let guides: [Kind: String] = [.glasses: "https://github.com/saitec/perch/blob/main/docs/glasses.md", .charm: "https://github.com/saitec/perch/blob/main/docs/muse-charm.md", .board: "https://github.com/saitec/perch/blob/main/docs/esp32.md"]
+    /// Only these browsers can talk to something on a cable.
+    private static func open(_ page: URL) {
+        let able = ["com.google.Chrome", "com.microsoft.edgemac", "com.operasoftware.Opera", "com.vivaldi.Vivaldi", "org.chromium.Chromium"].lazy.compactMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }.first
+        if let able { NSWorkspace.shared.open([page], withApplicationAt: able, configuration: NSWorkspace.OpenConfiguration()) } else { NSWorkspace.shared.open(page) }
+    }
     private static let request = "Make this file a Space for my Charm, following https://github.com/saitec/perch/blob/main/Charm/AGENTS.md. Don't change the page. Then show me its card."
     /// Four, four and four. The last one sends it off.
     private func type(_ words: String, _ kind: Kind) {

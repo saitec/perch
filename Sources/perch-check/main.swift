@@ -288,7 +288,7 @@ final class Box: @unchecked Sendable { var home: Home?; var works = true }
     // Junk on the door doesn't bother anybody.
     let again = Phones(brain: brain, file: file, door: 0, site: nil)
     check("phones are remembered", again.all == phones.all)
-    for kind in [Kind.glasses, .charm] {
+    for kind in [Kind.glasses, .charm, .board] {
         phones.offer(kind, code: "234567ACEHKX")
         check("no web app, no \(kind.rawValue)", !phones.isExpecting && phones.invite == nil)
     }
@@ -374,6 +374,104 @@ final class Box: @unchecked Sendable { var home: Home?; var works = true }
     if let id = phones.all.first?.id { phones.remove(id) }
     await until("a removed phone is out at once", 2) { mine.status != .on }
     mine.stop()
+    phones.stop()
+}
+/// An ESP32 that was let in, in the hands of somebody who writes their own firmware.
+@MainActor final class Board {
+    let door: Stranger
+    private var line: Line?, taken = 0
+    private(set) var state: MacState?
+    init(_ port: UInt16) { door = Stranger(port) }
+    func enter(_ device: String, _ key: Data) async -> Bool {
+        for _ in 0..<100 where !door.isOpen { try? await Task.sleep(for: .milliseconds(20)) }
+        let hand = Handshake.Phone(device: device, key: key)
+        door.line.send(Framer.frame((try? JSONEncoder().encode(hand.hello)) ?? Data()))
+        for _ in 0..<100 where door.next() == nil { try? await Task.sleep(for: .milliseconds(20)) }
+        guard let answer = door.next().flatMap({ try? JSONDecoder().decode(Hello.self, from: $0) }) else { return false }
+        (line, taken) = (try? hand.finish(answer), 1)
+        say(.hello(name: "ESP32"))
+        for _ in 0..<100 where state == nil { read(); try? await Task.sleep(for: .milliseconds(20)) }
+        return state != nil
+    }
+    func say(_ words: FromPhone) {
+        guard let body = try? JSONEncoder().encode(words), let sealed = try? line?.seal(Parcel.words(body).data) else { return }
+        door.line.send(Framer.frame(sealed))
+    }
+    @discardableResult func read() -> MacState? {
+        var framer = Framer(limit: 1 << 20), at = 0
+        framer.add(door.got)
+        while let one = try? framer.next() {
+            at += 1
+            guard at > taken else { continue }
+            taken = at
+            if let clear = try? line?.open(one), case .words(let body)? = Parcel(clear), case .state(let new)? = try? JSONDecoder().decode(FromMac.self, from: body) { state = new }
+        }
+        return state
+    }
+}
+@MainActor func board() async {
+    let file = FileManager.default.temporaryDirectory.appending(path: "perch-check-\(UUID().uuidString)/phones.json")
+    try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+    let device = UUID().uuidString, other = UUID().uuidString, key = Invite.fresh(mac: "", port: 0, hosts: []).key, word = key.base64EncodedString()
+    try? Data("""
+        [{"id":"\(device)","name":"Desk","key":"\(word)","seen":0,"isBoard":true},{"id":"\(other)","name":"Phone","key":"\(word)","seen":0}]
+        """.utf8).write(to: file)
+    let brain = Brain(), phones = Phones(brain: brain, file: file, door: 0, site: nil)
+    var ears: [Bool?] = []
+    phones.listen = { ears.append($0) }
+    phones.hearing = { "put today's screenshots" }
+    check("an ESP32 is remembered as one", phones.all.map(\.kind) == [.board, .phone])
+    phones.start()
+    await until("a door for the ESP32") { phones.port != 0 }
+    brain.turns = [Turn(ask: "my secret plans", answer: "**Done and sent**\n\nIt went to Ada.", state: .done, files: ["/Users/me/plan.pdf"])]
+    let one = Board(phones.port)
+    check("it gets in with its key", await one.enter(device, key))
+    let seen = one.state ?? MacState()
+    check("it hears the answer", seen.turns.first?.answer == "Done and sent\n\nIt went to Ada.")
+    check("and nothing else about this Mac", seen.apps.isEmpty && seen.battery == nil && seen.playing == nil && !seen.canSee && seen.turns.count == 1 && seen.turns[0].ask.isEmpty && seen.turns[0].files.isEmpty && seen.hearing == nil)
+
+    one.say(.listen(true))
+    await until("holding it opens the Mac's ears") { ears == [true] }
+    await until("it shows what the Mac hears") { one.read()?.hearing == "put today's screenshots" }
+    let two = Board(phones.port)
+    check("a second one gets in", await two.enter(device, key))
+    two.say(.listen(true))
+    two.say(.listen(false))
+    try? await Task.sleep(for: .milliseconds(400))
+    check("but can't end or overhear the first one's", ears == [true] && two.read()?.hearing == nil)
+    one.say(.listen(false))
+    await until("letting go sends it") { ears == [true, false] }
+    one.say(.listen(true))
+    await until("it listens again") { ears.count == 3 }
+    one.door.line.close()
+    await until("a lost line is never sent") { ears.count == 4 && ears[3] == nil }
+
+    let small = Task { await brain.wants("Push it?", "git push -u origin fix-login") }
+    await until("a small question arrives whole") { two.read()?.cards.first?.detail == "git push -u origin fix-login" }
+    if let card = two.state?.cards.first { two.say(.reply(card: card.id, .yes)) }
+    check("a held yes counts", await small.value == .yes)
+    let long = Task { await brain.wants("Run this?", "echo hello " + String(repeating: "and so on ", count: 60) + "; rm -rf ~") }
+    await until("a long one arrives empty") { two.read()?.cards.first?.detail == "" }
+    guard let card = brain.cards.first else { return check("a long question", false) }
+    two.say(.reply(card: card.id, .yes))
+    try? await Task.sleep(for: .milliseconds(500))
+    check("and can't get a yes from there", brain.cards.contains(card))
+    two.say(.reply(card: card.id, .no))
+    check("only a no", await long.value == .no)
+
+    let before = brain.turns
+    for (name, words) in [("ask", .ask("what's 9 times 9?")), ("type", .type("hi")), ("press a key", .press(key: "return", with: [])), ("click", .touch(.click(right: false, count: 1))), ("watch the screen", .watch(width: 400)), ("forget everything", .fresh), ("say always", .reply(card: UUID(), .always))] as [(String, FromPhone)] {
+        let bad = Board(phones.port)
+        guard await bad.enter(device, key) else { check("one more ESP32", false); continue }
+        bad.say(words)
+        await until("an ESP32 that tries to \(name) is shown out") { bad.door.isOver }
+    }
+    check("and nothing was done", brain.turns == before)
+    let phone = Board(phones.port), count = ears.count
+    check("a phone gets in", await phone.enter(other, key))
+    phone.say(.listen(true))
+    await until("a phone can't use the Mac's ears") { phone.door.isOver && ears.count == count }
     phones.stop()
 }
 /// Jobs with a stand-in for Claude Code: many at once, corrected, stopped, and picked up after a fall.
@@ -527,12 +625,23 @@ final class Box: @unchecked Sendable { var home: Home?; var works = true }
     check("that code opens nothing twice", !wasIn && phones.all.count == 1)
     copy.stop()
     phones.withdraw()
+
+    // An ESP32: its page gets the invitation behind the #, and it comes in as what it is.
+    phones.offer(.board)
+    guard let desk = phones.invite, let page = phones.setup else { return check("a page for an ESP32", false) }
+    check("the ESP32's page is ours, with the key behind the #", page.host() == "saitec.github.io" && page.path() == "/perch/esp32/" && page.query() == nil && page.fragment()?.contains("&s=http") == true)
+    let drawer = Box(), it = Link(vault: Vault(load: { drawer.home }, save: { drawer.home = $0; return true }), name: "ESP32")
+    it.isFar = true
+    it.pair(desk)
+    await until("an ESP32 gets in", 20) { it.status == .on && phones.all.contains { $0.kind == .board } }
+    it.stop()
     phones.stop()
 }
 Task { @MainActor in
     looking()
     await together()
     await breakIn()
+    await board()
     await jobs()
     if let site = ProcessInfo.processInfo.environment["PERCH_RELAY"] { await around(site) }
     print(bad == 0 ? "✓ All \(good) checks passed" : "\(bad) of \(good + bad) checks failed")

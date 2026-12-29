@@ -75,6 +75,8 @@ public struct MacState: Codable, Equatable, Sendable {
     /// Without these the trackpad and the screen can't work, and the phone says so.
     public var canTouch = false
     public var canSee = false
+    /// What the Mac hears right now. Only for an ESP32, which has no ears of its own here.
+    public var hearing: String?
     public init() {}
 }
 
@@ -93,6 +95,8 @@ public enum FromPhone: Codable, Sendable {
     /// The new key is safely stored; the one in the picture can go.
     case kept
     case ask(String), stop(UUID), fresh
+    /// An ESP32's button went down or up. The Mac's own microphone does the listening.
+    case listen(Bool)
     case tidy(UUID, Tidy)
     case act(Action)
     case reply(card: UUID, Reply)
@@ -130,4 +134,10 @@ public enum Parcel: Sendable {
         default: return nil
         }
     }
+}
+
+public extension Card {
+    /// More than this fits on no small screen, so a small device never gets to say yes to it.
+    static let small = 400
+    var isSmall: Bool { title.count + detail.count <= Self.small && !detail.contains("…") && !title.contains("…") }
 }

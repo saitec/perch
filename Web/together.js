@@ -6,13 +6,14 @@
 import { createRequire } from 'node:module'
 const { chromium } = createRequire(import.meta.url)('playwright')
 const [link, folder] = process.argv.slice(2), browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2 })
-let failed = 0
-async function prove(words, work) { try { await work(); console.log('✓', words) } catch (error) { failed = 1; console.log('✗', words, error.message.split('\n')[0]); await shot('stuck') } }
+let failed = 0, stuck = 0
+async function prove(words, work) { try { await work(); console.log('✓', words) } catch (error) { failed = 1; console.log('✗', words, error.message.split('\n').slice(0, 12).join(' | ')); await shot(`stuck-${++stuck}`) } }
 const shot = name => page.screenshot({ path: `${folder}/web-${name}.png` })
 const says = (words, timeout = 30000) => page.locator('#say', { hasText: words }).waitFor({ timeout })
 async function ask(words) { await page.getByLabel('Ask your Mac').fill(words); await page.keyboard.press('Enter') }
 
-await prove('a browser is let in', async () => { await page.goto(link); await page.getByRole('button', { name: 'Yes' }).click(); await page.locator('#ask').waitFor({ timeout: 30000 }) })
+// A Mac that does everything at once and has no graphics chip needs a while for the first picture.
+await prove('a browser is let in', async () => { await page.goto(link); await page.getByRole('button', { name: 'Yes' }).click({ timeout: 60000 }); await page.locator('#ask').waitFor({ timeout: 30000 }) })
 await prove('it asks the Mac', async () => { await ask('what’s 6 times 7?'); await says('42') })
 await prove('it comes back by itself', async () => { await page.reload(); await page.locator('#ask').waitFor({ timeout: 30000 }) })
 await prove('it starts a job', async () => { await ask('please leave a mess'); await says('Your report is ready'); await shot('mess') })

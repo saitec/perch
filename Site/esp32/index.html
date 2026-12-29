@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- A key comes in behind the #. Nothing on this page may talk to anybody but its own folder. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Perch on an ESP32</title>
+  <meta name="description" content="Puts Perch on your ESP32 in one click: hold it, say it, and your Mac does it.">
+  <meta name="theme-color" content="#2f80f0">
+  <link rel="icon" href="../try/icon-180.png">
+  <link rel="stylesheet" href="../site.css">
+  <link rel="stylesheet" href="setup.css">
+  <script type="module" src="setup.js"></script>
+</head>
+<body>
+  <main class="hero" id="setup">
+    <canvas id="sky" aria-hidden="true"></canvas>
+    <nav><b>Perch</b><a href="https://github.com/saitec/perch/blob/main/docs/esp32.md" target="_blank" rel="noopener">Help</a></nav>
+    <canvas id="bloom" width="720" height="720" aria-hidden="true"></canvas>
+    <h1 id="say" role="status">Plug it in</h1>
+    <p id="more"></p>
+    <progress id="far" max="100" hidden aria-label="How far it is"></progress>
+    <form id="word" hidden><input id="secret" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="The Wi-Fi password"></form>
+    <div id="choices" class="row"></div>
+  </main>
+</body>
+</html>

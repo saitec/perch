@@ -66,6 +66,14 @@ Glasses use the same signs. Their page comes from the meeting place itself, `/gl
 
 The Charm's page lives at Meta, so to the relay it's a page from another site. The Mac tells the relay when such pages may knock: while it waits for the Charm whose signs were typed, and as long as a Charm is among its devices. Knocking is all they may do.
 
+## An ESP32
+
+It gets the same link over its cable, and from there it's the same as above. It speaks as an ordinary guest, without an `Origin`.
+
+It says only five things: hello, that it kept the new key, `listen` (true when the button goes down, false when it comes up), `stop`, and `reply` with a yes or a no. The Mac hangs up on anything else from it. Nobody but an ESP32 may say `listen`.
+
+What it gets is short: one turn, one question, and `hearing`, the words so far, only for the one being held. A question of more than 400 letters comes without its text, and the Mac ignores a yes to it.
+
 ## Where the keys live
 
 | | |
@@ -74,6 +82,7 @@ The Charm's page lives at Meta, so to the relay it's a page from another site. T
 | iPhone | The keychain, never in a backup |
 | Browser | That site's storage |
 | Charm | The storage of a page at Meta. [What that means](muse-charm.md#who-can-see-what) |
+| ESP32 | Its own memory, which a cable can read. [What that means](esp32.md#who-can-see-what) |
 
 ## The relay
 

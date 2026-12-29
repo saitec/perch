@@ -1,6 +1,6 @@
 # For agents
 
-Perch controls a Mac from its notch, a browser, an iPhone, glasses or a Muse Charm. The apps are SwiftUI only: no web views, no dependencies. The web app is plain JavaScript: no framework, no build.
+Perch controls a Mac from its notch, a browser, an iPhone, glasses, a Muse Charm or an ESP32. The apps are SwiftUI only: no web views, no dependencies. The web app is plain JavaScript: no framework, no build. The ESP32's firmware is C++.
 
 ## Where things are
 
@@ -8,12 +8,13 @@ Perch controls a Mac from its notch, a browser, an iPhone, glasses or a Muse Cha
 |---|---|
 | `Sources/PerchKit` | Shared, no UI. `Action` (everything Perch can do), `Sentence` (words to actions, no AI), `Ideas` (what you could ask), `Wire` (messages), `Sealed` (encryption) |
 | `Sources/PerchUI` | The bloom, ink, type, buttons, cards, the ear, and the ideas as you see them (`Browsing`) |
-| `Sources/PerchMac` | The Mac app. `Brain` is the middle, `Hands` acts, `Eyes` looks, `Traces` knows what a job left and tidies it, `Phones` lets phones, glasses and Charms in, `Relay` waits at the meeting place, `Island` draws |
+| `Sources/PerchMac` | The Mac app. `Brain` is the middle, `Hands` acts, `Eyes` looks, `Traces` knows what a job left and tidies it, `Phones` lets phones, glasses, Charms and ESP32s in, `Relay` waits at the meeting place, `Island` draws |
 | `Sources/PerchRemote` | The phone app's pages and connection. `Whisper` decides what glasses say and send, `Glasses` is their mouth and ear, `Call` gets them the microphone. Also builds on the Mac, so the checks can run it |
 | `Web` | `public` is the web app, `public/glasses` the page on a lens, `relay.js` the meeting place (a Cloudflare Worker), `check.js` tries both in a real browser |
 | `Charm` | Perch for a Muse Charm. `build.mjs` makes one file, `Perch.html`, of its own page and the web app's `line.js`, `bloom.js` and `sky.js`. Never edit `Perch.html` |
+| `ESP32` | The firmware. `src/line` is the sealed line, `link` the talk with the Mac, `look` what it says and what a finger does, `draw` the pictures, `board` the hardware. The first four build anywhere. `check.mjs` tries them here, `emulate.mjs` and `setup.mjs` in Espressif's emulator, `build.mjs` builds for every chip, `check/media.py` makes the pictures in the guides |
 | `Phone` | A thin Xcode project around PerchRemote, and the fonts both apps use |
-| `Site` | The public page. `pretend.js` is a pretend Mac under the real web app, `film` makes the film, `build.mjs` and `check.mjs` build and try it, `deploy.sh` puts it up |
+| `Site` | The public page. `pretend.js` is a pretend Mac under the real web app, `film` makes the film, `esp32` is the page that puts Perch on an ESP32, `build.mjs` and `check.mjs` build and try it, `deploy.sh` puts it up |
 | `docs` | Guides for people, diagrams (`.html` is the source, `.svg` is shown), pictures, the film |
 | `Mac` | Info.plist, entitlements, icon, `installer.py` (the DMG window) |
 | `Mac/art` | `bloom.py` draws the icons, the installer's window and the banner |
@@ -38,8 +39,9 @@ Perch controls a Mac from its notch, a browser, an iPhone, glasses or a Muse Cha
 15. On the Charm, what you read or touch stays out of the corners and from under the camera, and a yes is held, never tapped. Never more than two words and two buttons, and nothing to type.
 16. On a lens, black is clear: no sky, only a glow, and two thirds of it stays dark. Everything works with arrow keys and one press, and a press lands where it does the least harm. The yes appears at the end of the whole command, never under the finger.
 17. Most glasses have no screen, so the ear comes first and the lens second. What you hear names your own frame's touch (`Frame`): Meta taps, Google swipes. If iOS refuses the microphone, `Call` gets it. In your ear a yes counts only after the whole question was said, and only as that one word. What a voice can't say clearly goes to the phone. Meta's kit stays out: it's closed, and it reports back.
-18. Say "phone, glasses, Charm" or "devices", not "phone", for what connects. `Kind` in `Phones.swift` is the list. An Apple Watch would start there.
-19. A new way for a job to act goes through `dare` or `mayI`, with its decision in a small function that `perch-check` can try to fool (`isDanger`, `covers`, `runs`, `starts`, `isOurs`).
+18. Say "phone, glasses, Charm, ESP32" or "devices", not "phone", for what connects. `Kind` in `Phones.swift` is the list. An Apple Watch would start there.
+19. An ESP32 is one button and may be in anybody's hands. It may talk, stop, and say yes or no, nothing else (`Phones.press`), and it hears only `Phones.brief`, which must stay under its 24 KB. A yes is held, and only for a question that fits on its screen whole. The Mac checks that again.
+20. A new way for a job to act goes through `dare` or `mayI`, with its decision in a small function that `perch-check` can try to fool (`isDanger`, `covers`, `runs`, `starts`, `isOurs`).
 
 ## Before you say it's done
 

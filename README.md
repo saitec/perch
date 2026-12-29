@@ -8,7 +8,7 @@
 
 **Hosted version:** https://saitec.github.io/perch/
 
-A task engine in the notch of your Mac, with an encrypted remote for your phone, your glasses and your Charm.
+A task engine in the notch of your Mac, with an encrypted remote for your phone, your glasses, your Charm and any ESP32.
 
 [Try it](https://saitec.github.io/perch/#try) · [Download](https://github.com/saitec/perch/releases/latest) · [Start](docs/start.md) · [What to say](docs/what-to-say.md) · [How it works](docs/how-it-works.md) · [Security](SECURITY.md) · [Pictures](docs/gallery.md)
 
@@ -22,7 +22,7 @@ A task engine in the notch of your Mac, with an encrypted remote for your phone,
 
 ## What it is
 
-Hold **⌃⌥Space**, say it, let go. Or from your phone, your glasses or your Charm, from anywhere.
+Hold **⌃⌥Space**, say it, let go. Or from your phone, your glasses or your Charm, from anywhere. Or hold a small button on your desk.
 
 > "Put today's screenshots in one PDF and send it to Ada."
 
@@ -63,8 +63,9 @@ On the Mac: Settings, Devices. Pick one.
 | **Phone**, or any laptop | Scan the code. Done |
 | **Glasses** | Ray-Ban Meta, Oakley Meta, Google: press the glasses in the iPhone app. A screen in yours? Look at the code. [How](docs/glasses.md) |
 | **Charm** | Give its page to your Muse, type what it shows. [How](docs/muse-charm.md) |
+| **ESP32** | Plug it in, press Connect. Any of them, with a screen or without. [How](docs/esp32.md) |
 
-<img src="docs/pictures/settings-phones.png" width="300" alt="Phone, glasses and Charm, on the Mac">
+<img src="docs/pictures/settings-phones.png" width="300" alt="Phone, glasses, Charm and ESP32, on the Mac">
 
 Your Mac tells you who came in.
 
@@ -86,6 +87,7 @@ Prefer an iPhone app, with a trackpad and controls? Open `Phone/Perch.xcodeproj`
 | **From any browser** | Ask, talk, say yes or no, see and click your Mac's screen |
 | **From your glasses** | Say it, and keep walking. In your ear, or on the lens. [How to get it](docs/glasses.md) |
 | **From a Muse Charm** | Say it, hold to go. [How to get it](docs/muse-charm.md) |
+| **From an ESP32** | Hold it, say it, let go. One click puts Perch on it. [How to get it](docs/esp32.md) |
 | **From the iPhone app** | All of that, plus controls, a trackpad and "Ask my Mac" for Siri |
 
 ### Some things to say
@@ -120,13 +122,25 @@ Most have no screen, so it talks: tap the frame twice, say it, and the answer is
 
 Say it, hold to go. A cross drops it. That's all there is. [Try it](https://saitec.github.io/perch/charm/) · [Put it on yours](docs/muse-charm.md)
 
+## From an ESP32
+
+<a href="docs/esp32.md"><img src="docs/film/esp32.webp" width="300" align="right" alt="A round screen on a desk: hold to talk, working, a question, a held yes, done"></a>
+
+A little round screen, an M5Stack from a drawer, or a bare board with one button: each becomes a button for your Mac. Hold it and talk. Hold it for a yes, tap it for a no.
+
+**One click sets it up.** In Perch: Settings, Devices, ESP32. Plug it in, press Connect, pick your Wi-Fi. The browser puts Perch on the chip and introduces it to your Mac.
+
+Your Mac's own microphone listens, so it's for the room your Mac is in. It's tested in Espressif's emulator, not on a real board yet. [Which ones, and how](docs/esp32.md)
+
+<br clear="right">
+
 The web app works on a laptop, too.
 
 ![In a laptop's browser](docs/pictures/web-laptop.png)
 
 ## How it works
 
-![The iPhone app reaches the Mac over the network, browsers, glasses and a Charm go through a relay that sees only sealed bytes. Inside the Mac, one Brain hands work to Claude Code and to Hands.](docs/diagrams/parts.svg)
+![The iPhone app reaches the Mac over the network, browsers, glasses, a Charm and an ESP32 go through a relay that sees only sealed bytes. Inside the Mac, one Brain hands work to Claude Code and to Hands.](docs/diagrams/parts.svg)
 
 Everything goes through one place, the Brain. Simple sentences it does itself. For a whole job it starts your own Claude Code in a sandbox, and lends it a few careful tools: look at a window, click, type, arrange, ask you.
 
