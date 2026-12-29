@@ -134,7 +134,7 @@ inside() { limit 30 osascript -e "tell application \"System Events\" to tell pro
   click at {x + $1, y + $2}
 end tell"; }
 open /Applications/Perch.app; sleep 2; screencapture -x together/mac-settings.png
-press Devices || true; sleep 1; inside 96 315; sleep 2; screencapture -x together/mac-code.png; inside 207 430; sleep 1
+press Devices || true; sleep 1; inside 138 258; sleep 2; screencapture -x together/mac-code.png; inside 207 430; sleep 1
 code=$(pbpaste); printf '' | pbcopy
 [[ "$code" == "$site/#"* ]] || { echo "✗ a code to scan"; screencapture -x together/mac.png; exit 1; }
 
@@ -170,8 +170,8 @@ phone -page ask; sleep 5; xcrun simctl io "$id" screenshot together/phone-ask.pn
 
 # And the browser.
 open /Applications/Perch.app; sleep 2; press Devices || true; sleep 1; screencapture -x together/mac-phones.png
-# The phone in the list pushed the three up by half its row.
-inside 96 285; sleep 2; screencapture -x together/mac-code-again.png; inside 207 430; sleep 1
+# The phone in the list pushed the tiles up by half its row.
+inside 138 228; sleep 2; screencapture -x together/mac-code-again.png; inside 207 430; sleep 1
 code=$(pbpaste)
 if [[ "$code" == "$site/#"* ]]; then limit 240 node Web/together.js "$code" together || failed=1; else echo "✗ a link for the browser"; failed=1; fi
 screencapture -x together/mac-after-web.png

@@ -111,7 +111,11 @@ public struct PhonesPage: View {
     public var body: some View {
         VStack(spacing: 18) {
             if phones.isExpecting {
-                Text("Looking for it")
+                if phones.setup != nil {
+                    Image(systemName: Self.symbol(.board)).font(.system(size: 60, weight: .regular)).frame(height: 84).accessibilityHidden(true)
+                    Text("Plug it in").font(.fig(30)).tracking(-0.8)
+                    Text("Go on in Chrome").foregroundStyle(Ink.soft)
+                } else { Text("Looking for it") }
                 HStack(spacing: 12) {
                     if let setup = phones.setup {
                         icon("Open the page again", "arrow.up.right") { Self.open(setup) }
