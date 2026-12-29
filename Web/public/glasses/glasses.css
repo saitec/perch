@@ -1,0 +1,42 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* A lens adds light to what's behind it. Black is clear glass, so the sky here is only a glow around
+   the bloom, and big bright areas stay away. The window is about 600 by 600: one --u is a hundredth. */
+@font-face { font-family: Figtree; src: url(../figtree.woff2) format('woff2'); font-weight: 300 900 }
+* { box-sizing: border-box; margin: 0 }
+[hidden] { display: none !important }
+:root { color-scheme: dark only; --u: min(1vw, 1vh); --ease: cubic-bezier(.32, .72, 0, 1) }
+html, body { height: 100%; overflow: hidden; background: #000 }
+body { color: #fff; font: 700 calc(9 * var(--u))/1.1 Figtree, system-ui, sans-serif; -webkit-font-smoothing: antialiased }
+button, input { font: inherit; color: inherit; border: 0; padding: 0; background: none }
+
+#stage { position: fixed; left: 50%; top: 50%; width: calc(100 * var(--u)); height: calc(100 * var(--u)); transform: translate(-50%, -50%) }
+#sky { position: absolute; left: calc(18 * var(--u)); top: 0; width: calc(64 * var(--u)); height: calc(64 * var(--u)); opacity: .62; -webkit-mask-image: radial-gradient(closest-side, #000 26%, #0009 48%, transparent 96%); mask-image: radial-gradient(closest-side, #000 26%, #0009 48%, transparent 96%); transition: opacity .8s, transform .6s var(--ease) }
+#bloom { position: absolute; left: calc(27 * var(--u)); top: calc(9 * var(--u)); width: calc(46 * var(--u)); height: calc(46 * var(--u)); transition: transform .6s var(--ease), opacity .6s }
+[data-mood=away] #sky { opacity: .2 }
+[data-mood=away] #bloom { opacity: .5 }
+#say { position: absolute; left: calc(6 * var(--u)); right: calc(6 * var(--u)); top: calc(59 * var(--u)); font: inherit; letter-spacing: -.02em; text-align: center; white-space: nowrap }
+#say.long { font-size: calc(6.6 * var(--u)); line-height: 1.5 }
+#say.fresh { animation: rise .4s var(--ease) }
+@keyframes rise { from { opacity: 0; transform: translateY(calc(2 * var(--u))) } }
+
+/* Something to read: the bloom makes room, and all of it is there. */
+.reads #sky { transform: translateY(calc(-19 * var(--u))) scale(.4) }
+.reads #bloom { transform: translateY(calc(-19 * var(--u))) scale(.36) }
+.reads #say { display: none }
+#whole { position: absolute; left: calc(8 * var(--u)); right: calc(8 * var(--u)); top: calc(25 * var(--u)); height: calc(47 * var(--u)); overflow-y: auto; scrollbar-width: none; display: grid; align-content: safe center; text-align: center; font-size: calc(6.4 * var(--u)); line-height: 1.2; letter-spacing: -.01em; overflow-wrap: anywhere; white-space: pre-line; animation: rise .4s var(--ease) }
+#whole.much { font-size: calc(4.7 * var(--u)); font-weight: 600; line-height: 1.34 }
+#whole.code { font: 600 calc(4.3 * var(--u))/1.4 ui-monospace, 'Roboto Mono', monospace; letter-spacing: 0 }
+#whole.signs { font: 700 calc(11 * var(--u))/1.25 ui-monospace, 'Roboto Mono', monospace; letter-spacing: .1em }
+
+.row { position: absolute; left: calc(8 * var(--u)); right: calc(8 * var(--u)); bottom: calc(8 * var(--u)); height: calc(16 * var(--u)); display: flex; align-items: center; justify-content: center; gap: calc(3.5 * var(--u)); font-size: calc(6 * var(--u)) }
+.row > * { height: calc(15 * var(--u)); border-radius: calc(7.5 * var(--u)); background: #2f80f04d; box-shadow: inset 0 0 0 calc(.35 * var(--u)) #7deaff66; transition: transform .2s var(--ease), background .2s }
+[data-mood=asking] .row > * { background: #ff9a5f42; box-shadow: inset 0 0 0 calc(.35 * var(--u)) #ffd2a880 }
+#no { width: calc(15 * var(--u)); display: grid; place-items: center; flex: none }
+#no svg { width: calc(7 * var(--u)); fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round }
+#yes { min-width: calc(34 * var(--u)); padding: 0 calc(6 * var(--u)) }
+#ask { width: calc(56 * var(--u)); text-align: center; caret-color: transparent; text-overflow: ellipsis }
+#ask::placeholder { color: inherit; opacity: 1 }
+/* The one your next press lands on. Nothing else on the lens is this bright. */
+.row > :focus { outline: none; background: #fff; color: #04104f; box-shadow: 0 0 calc(5 * var(--u)) #7deaffb0; transform: scale(1.05) }
+[data-mood=asking] .row > :focus { box-shadow: 0 0 calc(5 * var(--u)) #ffb27ac0 }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important } }

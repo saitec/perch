@@ -31,11 +31,11 @@ class Mac {
     this.phones.set(device, { key, isNew: true })
     return this.room().then(room => `${site}/#${new URLSearchParams({ v: 2, d: device, k: base64(key), m: this.state.name, r: room })}`)
   }
-  /** Somebody types what a Muse Charm shows, and pages from elsewhere may knock. */
-  async types(code) {
+  /** Somebody types what glasses or a Muse Charm show. For a Charm, pages from elsewhere may knock. */
+  async types(code, isCharm = true) {
     const { device, key } = await typed(code, await this.room())
     this.phones.set(device, { key: bytes(key), isNew: true })
-    this.knock(true)
+    if (isCharm) this.knock(true)
   }
   knock(isOpen) { this.post(0, 3, new Uint8Array([isOpen ? 1 : 0])) }
   async call() {
@@ -315,6 +315,127 @@ try {
     await charm.close()
     away.close()
   }
+
+  console.log('Glasses')
+  // The lens is a page of about 600 by 600 that gets arrow keys and a press. Their own dictation fills the field.
+  const lens = await visitor(600, 600, { deviceScaleFactor: 1 }), paper = await browser.newPage()
+  await lens.addInitScript(() => { Object.defineProperty(Document.prototype, 'modelContext', { value: { registerTool: async tool => { globalThis.tool = tool } } }) })
+  const at = () => lens.evaluate(() => document.activeElement.id), key = async name => { await wait(700); await lens.keyboard.press(name); await wait(150) }, all = () => lens.locator('#whole').textContent(), mood = name => lens.locator(`#stage[data-mood=${name}]`).waitFor()
+  /** All of it on the lens, big enough to read, at most four words on top and two things to press, and the next press lands on one of them. */
+  const look = async name => {
+    await wait(900)
+    await lens.screenshot({ path: `${shots}glasses-${name}.png` })
+    const bad = await lens.evaluate(() => {
+      const seen = [...document.querySelectorAll('#say, #whole, .row > *')].filter(one => one.checkVisibility()), bad = [], press = seen.filter(one => one.closest('.row'))
+      for (const one of seen) {
+        const range = document.createRange(); range.selectNodeContents(one)
+        const box = (one.id === 'say' ? range : one).getBoundingClientRect()
+        if (box.left < 24 || box.right > 576 || box.bottom > 576) bad.push(`${one.id} is at the edge`)
+        if (parseFloat(getComputedStyle(one).fontSize) < 24) bad.push(`${one.id} is small`)
+      }
+      if (document.getElementById('say').textContent.split(' ').length > 4) bad.push('more than four words')
+      if (press.length > 2) bad.push('more than two things to press')
+      if (press.length && !press.includes(document.activeElement)) bad.push('the press goes nowhere')
+      return bad
+    })
+    // Light is what a lens shows. A lot of it hides the street.
+    const light = await paper.evaluate(async src => { const picture = new Image(); picture.src = src; await picture.decode(); const canvas = document.createElement('canvas'); canvas.width = canvas.height = 60; const pen = canvas.getContext('2d'); pen.drawImage(picture, 0, 0, 60, 60); const all = pen.getImageData(0, 0, 60, 60).data; let sum = 0; for (let i = 0; i < all.length; i += 4) sum += (all[i] + all[i + 1] + all[i + 2]) / 765; const corner = [0, 59, 3540, 3599].every(one => all[one * 4] + all[one * 4 + 1] + all[one * 4 + 2] < 12); return corner ? sum / 3600 : 1 }, `data:image/png;base64,${readFileSync(`${shots}glasses-${name}.png`, 'base64')}`)
+    sure(!bad.length && light < .3, `${name} fits, and ${Math.round(100 - light * 100)}% stays clear ${bad.join(', ')}`)
+  }
+  await lens.goto(`${site}/glasses/`)
+  sure(await says(lens) === 'Scan your Mac', 'Without a Mac’s address it only says so')
+  await lens.goto(`${site}/glasses/?r=${room}`)
+  const sight = async () => (await lens.locator('#whole.signs').textContent()).replace(/\s/g, ''), signs = await sight()
+  sure(/^[2-9ACEHKLTX]{12}$/.test(signs), 'It shows a code to type on the Mac')
+  await look('code')
+  const listened = mac.heard.length
+  sure((await lens.evaluate(() => tool.execute({ words: 'Delete everything' }))).content[0].text.includes('isn’t connected'), 'Before that, Meta AI can’t leave words')
+  await wait(1500)
+  sure(mac.heard.length === listened, 'And the Mac hears nothing')
+  await mac.types(signs, false)
+  await until(async () => await says(lens) === 'Ready', 'Typed, and they’re in', 15000)
+  sure(mac.has('hello').name === 'Glasses', 'They say what they are')
+  sure(!await knock(room, { Origin: 'https://evil.example' }), 'And no door was opened for pages from elsewhere')
+  await look('ready')
+  await lens.locator('#ask').fill('Fix the failing test and push my branch')
+  await lens.locator('#ask').blur()
+  await until(async () => await all() === 'Fix the failing test and push my branch', 'What you said is on the lens')
+  await look('said')
+  sure(mac.has('ask')._0 !== 'Fix the failing test and push my branch', 'And nowhere else yet')
+  await key('ArrowLeft')
+  sure(await at() === 'no', 'One step back is the cross')
+  await key('Enter')
+  sure(await says(lens) === 'Ready' && await at() === 'ask', 'It throws them away')
+  // The press comes at once, and the lens gets to it late: it was still meant for something else.
+  const put = await lens.evaluate(async () => {
+    const early = new MouseEvent('click', { bubbles: true }), said = await tool.execute({ words: 'Run the slow tests' }), until = performance.now() + 700
+    while (performance.now() < until);
+    document.activeElement.dispatchEvent(early)
+    return said.content[0].text
+  })
+  sure(put.includes('Press Send') && await all() === 'Run the slow tests', 'Meta AI can put words there')
+  await wait(200)
+  sure(await all() === 'Run the slow tests' && mac.has('ask')._0 !== 'Run the slow tests', 'A press meant for something else sends nothing')
+  await key('Enter')
+  await until(() => mac.has('ask')?._0 === 'Run the slow tests', 'A press of your own does')
+  const job = { id: crypto.randomUUID().toUpperCase(), ask: 'Run the slow tests', answer: '', state: 'working', began: 0, trail: [], files: [], step: 'Running the tests' }
+  mac.news({ turns: [job] })
+  await until(async () => await says(lens) === 'Running the tests', 'It shows the step')
+  await look('working')
+  sure(await at() === 'ask', 'A press by accident doesn’t stop it')
+  const long = `git push --force origin main ${'and more '.repeat(90)}THE END`, no = () => mac.heard.filter(one => one.reply).length, replies = no()
+  mac.news({ cards: [{ id: crypto.randomUUID().toUpperCase(), title: 'Push it?', detail: long, offersAlways: false }] })
+  await mood('asking')
+  sure(await says(lens) === 'Push it?', 'A question comes to the front')
+  await look('asking')
+  await key('Enter')
+  sure((await all()).endsWith('THE END') && await lens.locator('#yes').textContent() === 'More', 'One press shows the whole command, and no yes yet')
+  sure((await lens.evaluate(() => tool.execute({ words: 'yes' }))).content[0].text.includes('Only they') && no() === replies && (await all()).endsWith('THE END'), 'Meta AI can’t answer it')
+  await lens.evaluate(() => history.back())
+  await until(async () => await says(lens) === 'Push it?', 'Back is one step back')
+  mac.news({ cards: [{ id: crypto.randomUUID().toUpperCase(), title: 'Push again?', detail: long, offersAlways: false }] })
+  await until(async () => await says(lens) === 'Push again?', 'The next one takes its place')
+  await key('Enter')
+  for (let i = 0; i < 12 && await lens.locator('#yes').textContent() === 'More'; i++) await key('Enter')
+  sure(await lens.locator('#yes').textContent() === 'Yes', 'The yes comes at the end of it')
+  sure(await at() === 'no', 'And not where your finger is')
+  await look('read')
+  await key('ArrowRight'); await key('Enter')
+  await until(() => mac.has('reply')?._1 === 'yes', 'A step across, and a press: that’s a yes')
+  sure(no() === replies + 1, 'One yes, once')
+  mac.news({ cards: [{ id: crypto.randomUUID().toUpperCase(), title: 'Delete them?', detail: 'rm -rf old', offersAlways: false }] })
+  await until(async () => await says(lens) === 'Delete them?', 'Another question')
+  for (let i = 0; i < 2; i++) await key('Enter')
+  await until(() => mac.has('reply')?._1 === 'no', 'Two quick presses in the same place are a no')
+  mac.news({ cards: [], turns: [{ ...job, state: 'done', step: undefined, answer: 'All pass\n\nOne test waited for a server that was gone. **Fixed** and pushed.' }] })
+  await until(async () => await says(lens) === 'All pass', 'The result comes by itself')
+  await look('done')
+  sure(await lens.evaluate(() => { document.getElementById('ask').value = 'x'; return true }) && await lens.locator('#yes').textContent() === 'Read', 'With the rest one press away')
+  await lens.evaluate(() => { document.getElementById('ask').value = '' })
+  await key('Enter')
+  sure((await all()).includes('waited for a server'), 'Which reads on')
+  sure(lens.url().endsWith(room), 'And it never left the page')
+  await lens.goto(`${site}/glasses/`)
+  await until(async () => await says(lens) === 'Ready', 'They remember their Mac', 15000)
+  const sly = await typed(signs, room), side = await knock(room), pile = new Framer(), had = []
+  let give
+  side.onmessage = ({ data }) => { for (const one of pile.add(new Uint8Array(data))) if (give) give(one); else had.push(one) }
+  const closed = over(side)
+  shake('phone', sly.device, bytes(sly.key), data => side.send(Framer.frame(data)), () => new Promise(done => had.length ? done(had.shift()) : give = done)).catch(() => {})
+  sure(await closed === 1000, 'A code somebody read over your shoulder works once')
+  mac.phones.delete(sly.device); mac.lines.forEach((_, who) => mac.post(who, 2)); mac.lines.clear()
+  await until(async () => await lens.locator('#whole.signs').count() === 1 && await sight() !== signs, 'Taken off the list, they’re out and show new signs', 40000)
+  await lens.close()
+  mac.news({ cards: [], turns: [turn] })
+  // How it looks when you wear it: light, over whatever you're looking at.
+  await paper.setViewportSize({ width: 1600, height: 1000 })
+  const scenes = ['#8d9a86,#5d6a58 55%,#3c4238', '#b9a58c,#8a6f58 60%,#4b3b31', '#7f93a8,#5a6b7d 50%,#39434e', '#a48f9a,#6f5d6c 55%,#3f3440', '#97a3a0,#66736f 60%,#38403d', '#b3a184,#7f6e55 55%,#453a2c']
+  await paper.setContent(`<style>body { margin: 0; height: 1000px; display: grid; grid-template-columns: repeat(3, 420px); gap: 60px 70px; place-content: center; background: #faf9f6 }
+    i { width: 420px; height: 390px; border-radius: 92px 92px 170px 170px / 92px 92px 200px 200px; border: 15px solid #17181c; box-sizing: border-box; overflow: hidden; position: relative; box-shadow: 0 18px 34px #0000001f, inset 0 0 0 2px #ffffff30 } i::before { content: ''; position: absolute; inset: 0; box-shadow: inset 0 10px 30px #0007 }
+    img { position: absolute; left: 45px; top: 26px; width: 300px; mix-blend-mode: screen; z-index: 1 }</style>${['code', 'ready', 'said', 'working', 'asking', 'done'].map((name, i) => `<i style="background: radial-gradient(circle at 78% 12%, #ffffff40, transparent 45%), linear-gradient(170deg, ${scenes[i]})"><img src="data:image/png;base64,${readFileSync(`${shots}glasses-${name}.png`, 'base64')}"></i>`).join('')}`)
+  await paper.waitForFunction(() => [...document.images].every(one => one.complete))
+  await paper.screenshot({ path: `${shots}glasses.png` })
+  await paper.close()
 
   console.log('Bad days')
   mac.socket.close()

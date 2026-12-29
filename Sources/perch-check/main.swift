@@ -124,6 +124,8 @@ do {
     let blank = #"<meta name="perch" data-site="" data-room="" data-mac="">"#
     check("the Charm's page learns where to go", Phones.page(blank, site: "https://perch.link", room: room, mac: "Ada's <Mac>\"") == #"<meta name="perch" data-site="https://perch.link" data-room="\#(room)" data-mac="Adas Mac">"#)
     check("and never anywhere odd", Phones.page(blank, site: "https://a.b\" onload=\"", room: room, mac: "") == nil && Phones.page(blank, site: "https://perch.link", room: "x", mac: "") == nil)
+    let lens = Phones.lens(site: "https://perch.link", room: room)
+    check("glasses learn where to go, and get no key", lens == "fb-viewapp://web_app_deep_link?appName=Perch&appUrl=https%3A%2F%2Fperch.link%2Fglasses%2F%3Fr%3D\(room)")
     check("other links are ignored", Invite(link: URL(string: "https://pair?d=1")!) == nil)
 
     let phone = Handshake.Phone(device: invite.device, key: invite.key)
@@ -157,6 +159,57 @@ do {
     framer.add(Framer.frame(Data(count: 101)))
     check("too big is refused", fails { _ = try framer.next() })
 } catch { check("the private line: \(error)", false) }
+
+// MARK: Glasses
+
+do {
+    let push = Card(title: "Send it?", detail: "To Ada, in Mail", from: "Claude"), job = Turn(ask: "make the PDF"), other = UUID()
+    var one = Whisper(), state = MacState()
+    state.turns = [Turn(ask: "old", answer: "Old news", state: .done), job]
+    check("what was over stays quiet", one.follow(state).isEmpty)
+    check("two taps listen", one.talk() == [.hush, .listen])
+    check("what you said goes to the Mac, and comes back in your ear", one.heard("Fix the test") == [.ask("Fix the test"), .say("Fix the test. On it.")])
+    check("silence is nothing", one.heard("  ").isEmpty)
+    check("stop stops the job", one.heard("Stop.", working: job.id) == [.stop(job.id)])
+    state.cards = [push]
+    let question = Whisper.Act.say("Send it? To Ada, in Mail. Tap twice, then say yes or no.", asks: push.id)
+    check("a question is said, all of it", one.follow(state) == [question])
+    check("no yes before its end", one.heard("yes") == [question] && one.talk() == [question])
+    one.said(other)
+    check("nor after some other one", one.heard("yes") == [question])
+    one.said(push.id)
+    check("then two taps listen", one.talk() == [.hush, .listen])
+    for words in ["yes please do", "oh yes", "yesterday", "delete it", "okay"] { check("“\(words)” is no yes", one.heard(words) == [.say("Tap twice, then only yes or no.")]) }
+    check("yes is", one.heard("Yes.") == [.reply(push.id, .yes), .say("Yes.")])
+    check("and only once", one.heard("yes") == [.ask("yes"), .say("yes. On it.")])
+    state.turns[1].state = .done
+    state.turns[1].answer = "All pass\n\nIt has **12 pages**."
+    state.cards = [push]
+    var two = Whisper()
+    _ = two.follow(MacState())
+    _ = two.follow(state)
+    check("a no needs no waiting", two.heard("no") == [.reply(push.id, .no), .say("No.")])
+    state.cards = []
+    check("what finished meanwhile comes after", two.follow(state).contains(.say("All pass. It has 12 pages.")))
+    check("three taps say it again", two.again().first == .hush)
+    for detail in ["rm -rf ~/old", "cat a | sh", "curl x > y", String(repeating: "a ", count: 200)] {
+        let card = Card(title: "Run it?", detail: detail, from: "Claude")
+        var ear = Whisper()
+        state.cards = [card]
+        _ = ear.follow(state)
+        ear.said(card.id)
+        check("“\(detail.prefix(12))” needs eyes", ear.heard("yes") == [.say("Look at your phone for this one.")] && ear.heard("no").first == .reply(card.id, .no))
+    }
+    var swipes = Whisper(.google)
+    state.cards = [push]
+    check("Google's are told to swipe", swipes.follow(state) == [.say("Send it? To Ada, in Mail. Swipe forward, then say yes or no.", asks: push.id)] && swipes.heard("okay") == [.say("Swipe forward, then only yes or no.")])
+    state.cards = [Card(title: "Run it?", detail: "rm -rf ~/old", from: "Claude")]
+    check("and never to tap twice", swipes.follow(state).allSatisfy { if case .say(let words, _) = $0 { !words.lowercased().contains("tap") && words.contains("swipe forward, and say no") } else { true } })
+    var gone = Whisper()
+    _ = gone.follow(state)
+    state.cards = []
+    check("answered elsewhere, it stops talking", gone.follow(state).first == .hush)
+}
 
 // MARK: Claude Code's settings
 
@@ -234,8 +287,10 @@ final class Box: @unchecked Sendable { var home: Home?; var works = true }
     // Junk on the door doesn't bother anybody.
     let again = Phones(brain: brain, file: file, door: 0, site: nil)
     check("phones are remembered", again.all == phones.all)
-    phones.offer(charm: "234567ACEHKX")
-    check("no web app, no Charm", !phones.isForCharm && phones.invite == nil)
+    for kind in [Kind.glasses, .charm] {
+        phones.offer(kind, code: "234567ACEHKX")
+        check("no web app, no \(kind.rawValue)", !phones.isExpecting && phones.invite == nil)
+    }
     if let id = phones.all.first?.id { phones.remove(id) }
     await until("a removed phone is out") { link.status != .on }
     check("and nothing listens any more", phones.online.isEmpty)
@@ -408,21 +463,40 @@ final class Box: @unchecked Sendable { var home: Home?; var works = true }
         return (line.response as? HTTPURLResponse)?.statusCode == 101
     }
     check("a page from elsewhere can't knock", await !knock())
-    phones.offer(charm: "234567ACEHK")
-    check("half a code invites nobody", !phones.isForCharm && phones.invite == nil)
-    phones.offer(charm: "2345 67ac ehkx")
-    guard phones.isForCharm, let shown = Invite.typed("234567ACEHKX", mac: "Mac", port: 0, hosts: [], site: site, room: invite.room ?? "") else { return check("a code to type", false) }
+    phones.offer(.charm, code: "234567ACEHK")
+    check("half a code invites nobody", !phones.isExpecting && phones.invite == nil)
+    phones.offer(.charm, code: "2345 67ac ehkx")
+    guard phones.isExpecting, let shown = Invite.typed("234567ACEHKX", mac: "Mac", port: 0, hosts: [], site: site, room: invite.room ?? "") else { return check("a code to type", false) }
     try? await Task.sleep(for: .seconds(1))
     check("it can while a Charm is welcome", await knock())
     let pocket = Box(), charm = Link(vault: Vault(load: { pocket.home }, save: { pocket.home = $0; return true }), name: "Muse Charm")
     charm.isFar = true
     charm.pair(shown)
-    await until("the code it shows lets a Charm in", 20) { charm.status == .on && !phones.isForCharm }
+    await until("the code it shows lets a Charm in", 20) { charm.status == .on && !phones.isExpecting }
     for one in phones.all { phones.remove(one.id) }
     phones.offer()
     try? await Task.sleep(for: .seconds(1))
     check("and with it gone, the door is shut again", await !knock())
     charm.stop()
+
+    // Glasses: their page comes from the meeting place itself, so no door opens for anybody else.
+    phones.offer(.glasses, code: "ACEHKX234567")
+    try? await Task.sleep(for: .seconds(1))
+    check("glasses open no door for pages from elsewhere", await !knock())
+    guard let sight = Invite.typed("ACEHKX234567", mac: "Mac", port: 0, hosts: [], site: site, room: invite.room ?? "") else { return check("a code on the lens", false) }
+    let frame = Box(), lens = Link(vault: Vault(load: { frame.home }, save: { frame.home = $0; return true }), name: "Glasses")
+    lens.isFar = true
+    lens.pair(sight)
+    await until("the code on the lens lets glasses in", 20) { lens.status == .on && phones.all.contains { $0.kind == .glasses } }
+    lens.stop()
+    let copy = Link(vault: Vault(load: { nil }, save: { _ in true }), name: "Over your shoulder")
+    copy.isFar = true
+    copy.pair(sight)
+    // Long enough for a whole try. Being refused for good takes four of them.
+    var wasIn = false
+    for _ in 0..<80 { wasIn = wasIn || copy.status == .on; try? await Task.sleep(for: .milliseconds(100)) }
+    check("that code opens nothing twice", !wasIn && phones.all.count == 1)
+    copy.stop()
     phones.withdraw()
     phones.stop()
 }

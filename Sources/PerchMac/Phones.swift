@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-//  Lets your phones and browsers in: straight over your own network, or
+//  Lets your phones, browsers, glasses and Charms in: straight over your own network, or
 //  through the meeting place when a site is set (Relay). With nobody added,
 //  nothing listens and nothing calls out.
 
@@ -14,8 +14,14 @@ package struct Phone: Codable, Identifiable, Equatable {
     package var name: String
     package var key: Data
     var seen: Date
-    /// A Muse Charm. Nil on the ones from before.
-    var isCharm: Bool?
+    /// Nil on the ones from before.
+    var isCharm: Bool?, isGlasses: Bool?
+    package var kind: Kind { isCharm == true ? .charm : isGlasses == true ? .glasses : .phone }
+}
+/// What you can connect. A new one starts here.
+public enum Kind: String, CaseIterable, Identifiable, Sendable {
+    case phone = "Phone", glasses = "Glasses", charm = "Charm"
+    public var id: String { rawValue }
 }
 
 @MainActor @Observable
@@ -25,8 +31,9 @@ public final class Phones {
     package private(set) var all: [Phone] = []
     /// The code on screen right now. It works once, for ten minutes.
     public private(set) var invite: Invite?
-    /// The code came from a Charm, and this Mac waits for it to knock.
-    public private(set) var isForCharm = false
+    /// Whose turn it is. Glasses and a Charm show a code of their own, and this Mac waits for them to knock.
+    public private(set) var expected = Kind.phone
+    public var isExpecting: Bool { invite != nil && expected != .phone }
     package private(set) var trouble: String?
     public private(set) var online: Set<String> = []
     @ObservationIgnored private let brain: Brain
@@ -59,7 +66,7 @@ public final class Phones {
         knock()
     }
     /// Pages from elsewhere may only knock when there's a Charm to let in.
-    private func knock() { relay?.isOpen = isForCharm || all.contains { $0.isCharm == true } }
+    private func knock() { relay?.isOpen = isExpecting && expected == .charm || all.contains { $0.isCharm == true } }
     /// Starts waiting at another web app, once that has answered as one.
     public func move(to words: String) async -> Bool {
         guard let site = Invite.site(words), let page = URL(string: site + "/manifest.webmanifest"),
@@ -101,7 +108,7 @@ public final class Phones {
         let settings = NWParameters(tls: nil, tcp: tcp)
         settings.allowLocalEndpointReuse = true
         settings.includePeerToPeer = true
-        guard let line = (try? NWListener(using: settings, on: NWEndpoint.Port(rawValue: wanted) ?? .any)) ?? (try? NWListener(using: settings)) else { return trouble = "Phones can't connect right now." }
+        guard let line = (try? NWListener(using: settings, on: NWEndpoint.Port(rawValue: wanted) ?? .any)) ?? (try? NWListener(using: settings)) else { return trouble = "Nothing can connect right now." }
         line.service = NWListener.Service(name: Host.current().localizedName ?? "Mac", type: Invite.service)
         line.stateUpdateHandler = { [weak self] state in MainActor.assumeIsolated { self?.changed(state, wanted) } }
         line.newConnectionHandler = { [weak self] line in MainActor.assumeIsolated { self?.greet(Cable(line)) } }
@@ -115,7 +122,7 @@ public final class Phones {
             listener?.cancel()
             listener = nil
             // Something else has that door. Any other one works too, and the phone finds it by name.
-            if wanted != 0 { start(port: 0) } else { trouble = "Phones can't connect right now." }
+            if wanted != 0 { start(port: 0) } else { trouble = "Nothing can connect right now." }
         default: break
         }
     }
@@ -129,16 +136,15 @@ public final class Phones {
 
     // MARK: Adding and removing
 
-    /// With twelve signs somebody read off a Charm, that Charm is the one that's welcome.
-    public func offer(charm: String? = nil) {
+    /// With twelve signs somebody read off their glasses or a Charm, those are the one that's welcome.
+    public func offer(_ kind: Kind = .phone, code: String? = nil) {
         closing?.cancel()
-        isForCharm = false
+        expected = kind
         // Listen first, so the code can say which door.
         invite = .fresh(mac: Host.current().localizedName ?? "Mac", port: port == 0 ? Invite.port : port, hosts: Self.addresses, site: relay?.site, room: relay?.name)
-        if let charm {
-            invite = relay.flatMap { relay in Invite.code(charm).flatMap { Invite.typed($0, mac: "Mac", port: Invite.port, hosts: [], site: relay.site, room: relay.name) } }
-            isForCharm = invite != nil
-            guard isForCharm else { return withdraw() }
+        if kind != .phone {
+            invite = relay.flatMap { relay in Invite.code(code ?? "").flatMap { Invite.typed($0, mac: "Mac", port: Invite.port, hosts: [], site: relay.site, room: relay.name) } }
+            guard invite != nil else { return withdraw() }
         }
         knock()
         start()
@@ -157,6 +163,11 @@ public final class Phones {
         guard blank.contains(empty), Invite.site(site) == site, room.count == 64, room.allSatisfy(\.isHexDigit) else { return nil }
         return blank.replacing(empty, with: #"data-site="\#(site)" data-room="\#(room)" data-mac="\#(name)""#, maxReplacements: 1)
     }
+    /// What glasses look at to put Perch on their lens. There's no key in it either: they show a code, and you type it here.
+    public nonisolated static func lens(site: String, room: String) -> String {
+        "fb-viewapp://web_app_deep_link?appName=Perch&appUrl=" + "\(site)/glasses/?r=\(room)".addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(.init(charactersIn: "-._~")))!
+    }
+    public var lens: String? { relay.map { Self.lens(site: $0.site, room: $0.name) } }
     /// Puts it beside Perch's own files, for somebody to hand to their Muse.
     public func page() -> URL? {
         guard let relay, let blank = Bundle.main.url(forResource: "Charm", withExtension: "html"), let text = try? String(contentsOf: blank, encoding: .utf8),
@@ -165,7 +176,7 @@ public final class Phones {
         do { try mine.write(to: place, atomically: true, encoding: .utf8) } catch { return nil }
         return place
     }
-    public func withdraw() { closing?.cancel(); (invite, isForCharm) = (nil, false); knock(); if all.isEmpty { stop() } }
+    public func withdraw() { closing?.cancel(); (invite, expected) = (nil, .phone); knock(); if all.isEmpty { stop() } }
 
     public func remove(_ id: String) {
         all.removeAll { $0.id == id }
@@ -212,7 +223,7 @@ public final class Phones {
         if let at = all.firstIndex(where: { $0.id == device }) { (all[at].name, all[at].seen) = (name, .now); save() } else if let invite, invite.device == device {
             // The key in the picture could have been photographed, so it's swapped for one nobody saw.
             let fresh = Invite.fresh(mac: "", port: 0, hosts: []).key
-            guest.pending = Phone(id: device, name: name, key: fresh, seen: .now, isCharm: isForCharm ? true : nil)
+            guest.pending = Phone(id: device, name: name, key: fresh, seen: .now, isCharm: expected == .charm ? true : nil, isGlasses: expected == .glasses ? true : nil)
             guest.send(.welcome(key: fresh))
             return
         } else { return guest.close() }
@@ -225,10 +236,10 @@ public final class Phones {
         all.append(phone)
         save()
         closing?.cancel()
-        (invite, isForCharm) = (nil, false)
+        (invite, expected) = (nil, .phone)
         knock()
         // Nobody gets in quietly.
-        brain.tell("Add a phone", "\(phone.name.words(3)) added\n\nNot you? Remove it in Settings, under Phones. That ends it at once.")
+        brain.tell("Connect a device", "\(phone.name.words(3)) added\n\nNot you? Remove it in Settings, under Devices. That ends it at once.")
         enter(guest, phone.name)
     }
     private func enter(_ guest: Guest, _ name: String) {

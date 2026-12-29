@@ -2,16 +2,18 @@
 
 **Found a hole?** Report it privately from the repository's Security tab. No button there? Open an issue that says only that you found one, and we'll find a private way.
 
-## How a phone gets in
+## How a phone, glasses or a Charm get in
 
 ![How a phone gets in](docs/diagrams/signin.svg)
 
-- Straight over your network: the Mac listens only while a phone is added or a code is on screen (port 47872, or another if that's taken).
+- Straight over your network: the Mac listens only while a device is added or a code is on screen (port 47872, or another if that's taken).
 - Through the web: the Mac keeps one line open to the relay, also only while somebody is added or a code is on screen. Browsers always come this way, the iPhone app only when it can't reach the Mac directly.
 - The relay passes sealed bytes along. It can see that a Mac and a guest are talking, when, how much, and from which addresses. It can't read, change or start anything. The Mac proves its room with a secret of its own.
 - The code holds a random 256-bit key and works once, for ten minutes. After the first connection both sides switch to a new key that was never on screen.
 - Each connection uses fresh X25519 keys, proven with the shared key. Every message is sealed with AES-256-GCM and numbered, so it can't be read, changed or replayed.
-- Each phone has its own key. Removing it on the Mac ends it at once. Your Mac says who came in, each time a phone is added.
+- Glasses and a Charm show twelve signs that you type on the Mac. The square your glasses look at holds an address, never a key. A yes on them is always two steps: on the lens the whole command and then a step across, in your ear the whole question and then one word.
+- In your ear, the iPhone app may open a phone call while you talk, because iOS gives a call the microphone when the phone is locked. Nobody is called and no sound leaves the phone.
+- Each device has its own key. Removing it on the Mac ends it at once. Your Mac says who came in, each time one is added.
 - A Muse Charm shows twelve signs instead, and you type them on the Mac. They work once, change every ten minutes, and are slow to guess. What you say through Muse only becomes words on its screen, until a finger holds the button. Its page lives at Meta, so the relay lets pages from other sites knock, but only while your Mac has a Charm or is waiting for one. Whoever serves that page could change it. [What that means](docs/muse-charm.md#who-can-see-what)
 - The Mac keeps the keys in `~/Library/Application Support/Perch`, readable by you alone. The iPhone keeps its own in the keychain, never in a backup. A browser keeps its key in that site's storage, so anybody who can use that browser can use your Mac. Don't add a shared computer.
 - Whoever runs the web app's site could change its page and take a browser's key. Perch comes with a shared one, run by its author. Use that, one you trust, or [your own](docs/web-app.md). Perch takes only an `https` address, and checks that a Perch answers there.
@@ -45,7 +47,7 @@ Each time, nothing was done, and the real phone never noticed.
 
 ## What to keep in mind
 
-- An added phone can do what you can do at the Mac: type, click, see the screen. Lock your phone.
+- An added device can do what you can do at the Mac: type, click, see the screen. Lock your phone.
 - Programs running as you on this Mac can talk to Perch through its local socket.
 - Requests that aren't simple go to Claude Code, and so to Anthropic, with a picture of the screen when it looks.
 - Speech becomes text on the device. If the device can't do that, Perch says so.

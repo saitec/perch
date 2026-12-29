@@ -11,12 +11,12 @@ import Speech
 import SwiftUI
 
 public enum Page: String, CaseIterable, Identifiable {
-    case hello = "Perch", phones = "Phones", more = "More"
+    case hello = "Perch", phones = "Devices", more = "More"
     public var id: String { rawValue }
     var symbol: String {
         switch self {
         case .hello: "sparkle"
-        case .phones: "iphone"
+        case .phones: "iphone.gen3.badge.plus"
         case .more: "slider.horizontal.3"
         }
     }
@@ -85,54 +85,91 @@ public struct PhonesPage: View {
     @State private var phones: Phones
     @State private var isAsking = false
     @State private var wasWrong = false
-    /// What's typed so far of the code on a Charm. Nil when nobody is adding one.
-    @State private var charm: String?
+    /// What's being added by its own code, and what's typed of that so far.
+    @State private var adding: Kind?
+    @State private var typed: String
+    /// Most glasses have no screen. Those that do get a page of their own.
+    @State private var onLens: Bool
     @FocusState private var isTyping: Bool
-    public init(_ phones: Phones? = nil, charm: String? = nil) { (_phones, _charm) = (State(initialValue: phones ?? .shared), State(initialValue: charm)) }
+    public init(_ phones: Phones? = nil, adding: Kind? = nil, onLens: Bool = false, typed: String = "") { (_phones, _adding, _onLens, _typed) = (State(initialValue: phones ?? .shared), State(initialValue: adding), State(initialValue: onLens), State(initialValue: typed)) }
     public var body: some View {
         VStack(spacing: 18) {
-            if phones.isForCharm {
+            if phones.isExpecting {
                 Text("Looking for it")
                 icon("Cancel", "xmark") { phones.withdraw() }
-            } else if let typed = charm {
-                TextField("", text: Binding { typed } set: { type($0) }, prompt: Text("Its code").foregroundStyle(Ink.faint))
-                    .textFieldStyle(.plain).multilineTextAlignment(.center).font(.system(size: 34, weight: .bold, design: .monospaced)).autocorrectionDisabled().focused($isTyping).onAppear { isTyping = typed.isEmpty }
-                    .frame(width: 360).padding(.vertical, 14).background(.white.opacity(0.14), in: .rect(cornerRadius: 24, style: .continuous)).accessibilityLabel("The code your Charm shows")
+            } else if adding == .glasses, !onLens {
+                HStack(spacing: 20) { Image(systemName: "iphone"); Image(systemName: "arrow.right").font(.system(size: 22)).foregroundStyle(Ink.soft); Image(systemName: "eyeglasses") }.font(.system(size: 60, weight: .regular)).frame(height: 84).accessibilityHidden(true)
+                Text("In your ear").font(.fig(30)).tracking(-0.8)
+                Text("Start it on iPhone").foregroundStyle(Ink.soft)
                 HStack(spacing: 12) {
-                    icon("Show the page to give your Muse", "doc") { if let page = phones.page() { NSWorkspace.shared.activateFileViewerSelecting([page]) } else { visit(Self.guide) } }
-                    icon("Copy what to tell Muse", "text.bubble") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(Self.request, forType: .string) }
-                    icon("How it works", "questionmark") { visit(Self.guide) }
-                    icon("Cancel", "xmark") { charm = nil }
+                    icon("Connect your iPhone", "qrcode") { adding = nil; phones.offer() }
+                    icon("How it works", "questionmark") { visit(Self.guides[.glasses]!) }
+                    icon("Cancel", "xmark") { adding = nil }
+                }
+                if phones.site != nil { Button("Screen in yours?") { (typed, onLens) = ("", true) }.buttonStyle(Pill(tall: 32)) }
+            } else if let adding {
+                // Glasses look at the square, then show a code. A Charm gets its page from its Muse, then shows one too.
+                if adding == .glasses, let lens = phones.lens { square(lens, 190, "Look at this with your glasses") }
+                TextField("", text: Binding { typed } set: { type($0, adding) }, prompt: Text("Its code").foregroundStyle(Ink.faint))
+                    .textFieldStyle(.plain).multilineTextAlignment(.center).font(.system(size: adding == .glasses ? 28 : 34, weight: .bold, design: .monospaced)).autocorrectionDisabled().focused($isTyping).onAppear { isTyping = typed.isEmpty }
+                    .frame(width: 360).padding(.vertical, adding == .glasses ? 10 : 14).background(.white.opacity(0.14), in: .rect(cornerRadius: 24, style: .continuous)).accessibilityLabel("The code it shows")
+                HStack(spacing: 12) {
+                    if adding == .charm {
+                        icon("Show the page to give your Muse", "doc") { if let page = phones.page() { NSWorkspace.shared.activateFileViewerSelecting([page]) } else { visit(Self.guides[.charm]!) } }
+                        icon("Copy what to tell Muse", "text.bubble") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(Self.request, forType: .string) }
+                    }
+                    icon("How it works", "questionmark") { visit(Self.guides[adding]!) }
+                    icon("Cancel", "xmark") { (self.adding, onLens) = (nil, false) }
                 }
             } else if let invite = phones.invite {
-                if let code = Self.code(invite.link.absoluteString) { Image(nsImage: code).interpolation(.none).resizable().frame(width: 240, height: 240).padding(16).background(.white, in: .rect(cornerRadius: 24, style: .continuous)).accessibilityLabel("Code to scan with your phone") }
+                square(invite.link.absoluteString, 240, "Code to scan with your phone")
                 HStack(spacing: 12) {
                     icon("Copy link", "link") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(invite.link.absoluteString, forType: .string) }
                     icon("Cancel", "xmark") { phones.withdraw() }
                 }
             } else {
-                Image(systemName: "iphone.radiowaves.left.and.right").font(.system(size: 64, weight: .light)).foregroundStyle(Ink.soft).padding(.bottom, 6)
-                Button("Add a phone") { phones.offer() }.buttonStyle(Pill(main: true, tall: 40)).accessibilityLabel("Add a phone")
-                Button("Add a Charm") { if phones.site == nil { visit(Self.guide) } else { charm = "" } }.buttonStyle(Pill(tall: 34)).accessibilityLabel("Add a Muse Charm")
-                ForEach(phones.all) { phone in
-                    HStack(spacing: 10) {
-                        Circle().fill(phones.online.contains(phone.id) ? Ink.good : Ink.faint).frame(width: 8, height: 8)
-                        Text(phone.name.words())
-                        icon("Remove", "trash") { phones.remove(phone.id) }
-                    }
-                }
+                Text("Connect").font(.fig(30)).tracking(-0.8)
+                HStack(spacing: 12) { ForEach(Kind.allCases) { tile($0) } }
+                // Three fit. More of them scroll.
+                if !phones.all.isEmpty { ScrollView { list }.scrollBounceBehavior(.basedOnSize).frame(height: CGFloat(min(phones.all.count, 3)) * 42) }
             }
             if let trouble = phones.trouble { Text(trouble).foregroundStyle(Ink.bad) }
         }
-        .font(.fig(15)).foregroundStyle(Ink.words).frame(maxWidth: .infinity, maxHeight: .infinity).background { Sky(at: 2.4) }.overlay(alignment: .bottom) { if phones.invite == nil { web.padding(.bottom, 26) } }.environment(\.isOnSky, true).environment(\.colorScheme, .dark)
+        .font(.fig(15)).foregroundStyle(Ink.words).frame(maxWidth: .infinity, maxHeight: .infinity).background { Sky(at: 2.4) }.overlay(alignment: .bottom) { if phones.invite == nil, adding != .glasses { web.padding(.bottom, 26) } }.environment(\.isOnSky, true).environment(\.colorScheme, .dark)
     }
-    private static let guide = "https://github.com/saitec/perch/blob/main/docs/muse-charm.md"
+    private func tile(_ kind: Kind) -> some View {
+        Button { add(kind) } label: {
+            VStack(spacing: 12) { Image(systemName: Self.symbol(kind)).font(.system(size: 32, weight: .regular)).frame(height: 38); Text(kind.rawValue).font(.fig(16)) }
+                .frame(width: 122, height: 118).background(.white.opacity(0.16), in: .rect(cornerRadius: 28, style: .continuous)).contentShape(.rect(cornerRadius: 28, style: .continuous))
+        }
+        .buttonStyle(.plain).accessibilityLabel("Add \(kind.rawValue)")
+    }
+    private var list: some View {
+        VStack(spacing: 8) {
+            ForEach(phones.all) { phone in
+                HStack(spacing: 10) {
+                    Circle().fill(phones.online.contains(phone.id) ? Ink.good : Ink.faint).frame(width: 8, height: 8)
+                    Image(systemName: Self.symbol(phone.kind)).font(.system(size: 14)).frame(width: 20)
+                    Text(phone.name.words())
+                    icon("Remove", "trash") { phones.remove(phone.id) }
+                }
+            }
+        }
+    }
+    private static func symbol(_ kind: Kind) -> String { switch kind { case .phone: "iphone"; case .glasses: "eyeglasses"; case .charm: "sparkles.square.filled.on.square" } }
+    private func add(_ kind: Kind) {
+        if kind == .phone { phones.offer() } else if phones.site == nil, kind == .charm { visit(Self.guides[kind]!) } else { (typed, adding, onLens) = ("", kind, false) }
+    }
+    private func square(_ words: String, _ size: CGFloat, _ label: String) -> some View {
+        Self.code(words).map { Image(nsImage: $0).interpolation(.none).resizable().frame(width: size, height: size).padding(16).background(.white, in: .rect(cornerRadius: 24, style: .continuous)).accessibilityLabel(label) }
+    }
+    private static let guides: [Kind: String] = [.glasses: "https://github.com/saitec/perch/blob/main/docs/glasses.md", .charm: "https://github.com/saitec/perch/blob/main/docs/muse-charm.md"]
     private static let request = "Make this file a Space for my Charm, following https://github.com/saitec/perch/blob/main/Charm/AGENTS.md. Don't change the page. Then show me its card."
     /// Four, four and four. The last one sends it off.
-    private func type(_ words: String) {
+    private func type(_ words: String, _ kind: Kind) {
         let signs = String(words.uppercased().filter(Invite.signs.contains).prefix(12))
-        charm = stride(from: 0, to: signs.count, by: 4).map { String(signs.dropFirst($0).prefix(4)) }.joined(separator: " ")
-        if let code = Invite.code(signs) { charm = nil; phones.offer(charm: code) }
+        typed = stride(from: 0, to: signs.count, by: 4).map { String(signs.dropFirst($0).prefix(4)) }.joined(separator: " ")
+        if let code = Invite.code(signs) { (adding, onLens) = (nil, false); phones.offer(kind, code: code) }
     }
     private func visit(_ page: String) { NSWorkspace.shared.open(URL(string: page)!) }
     /// The way in from anywhere: your own web app.

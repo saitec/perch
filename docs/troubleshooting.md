@@ -9,7 +9,7 @@
 | "Get Claude Code" | Whole jobs need it. Install it, run `claude` once in Terminal and sign in |
 | "Paste web address" doesn't take it | Copy the address first. It must start with `https` and show Perch when you open it |
 | The phone says "Can't reach your Mac" | The Mac is asleep, offline, or Perch isn't open. It comes back by itself |
-| "Scan again" | The code was used or is older than ten minutes, or that phone was removed. Make a new code |
+| "Scan again" | The code was used or is older than ten minutes, or that device was removed. Make a new code |
 | No sound in the browser's ear | Allow the microphone. Some browsers can't turn speech into text: type instead |
 | The screen's picture is black | Allow Screen Recording for Perch on the Mac |
 | It closed too much, or deleted something | Undo, or look in the Trash |

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<head>
+  <meta charset="utf-8">
+  <title>Perch</title>
+  <meta name="application-name" content="Perch">
+  <meta name="description" content="Say it once, and your Mac does it.">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark only">
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="glasses.css">
+  <script type="module" src="glasses.js"></script>
+</head>
+<body>
+  <main id="stage" data-mood="away">
+    <canvas id="sky" aria-hidden="true"></canvas>
+    <canvas id="bloom" width="480" height="480" aria-hidden="true"></canvas>
+    <h1 id="say" aria-live="polite"></h1>
+    <p id="whole" hidden></p>
+    <div class="row">
+      <button id="no" aria-label="Dismiss" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <input id="ask" type="text" placeholder="Ask your Mac" aria-label="Ask your Mac" autocomplete="off" maxlength="4000" hidden>
+      <button id="yes" hidden></button>
+    </div>
+  </main>
+</body>
+</html>

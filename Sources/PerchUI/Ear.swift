@@ -13,10 +13,14 @@ public final class Ear {
     public private(set) var level = 0.0
     public private(set) var isOn = false
     public private(set) var trouble: String?
+    /// The microphone itself was refused, not a permission or the words.
+    @ObservationIgnored public private(set) var isRefused = false
     @ObservationIgnored private var engine: AVAudioEngine?
     @ObservationIgnored private var request: SFSpeechAudioBufferRecognitionRequest?
     @ObservationIgnored private var task: SFSpeechRecognitionTask?
     @ObservationIgnored private var isFinal = false
+    /// Somebody else looks after the sound (Glasses), so it leaves that alone.
+    @ObservationIgnored public var isGuest = false
     /// Goes up with every start and stop, so an answer that comes late finds nobody home.
     @ObservationIgnored private var round = 0
 
@@ -36,7 +40,7 @@ public final class Ear {
     public func start() async {
         round += 1
         let mine = round
-        (words, level, trouble, isFinal, isOn) = ("", 0, nil, false, true)
+        (words, level, trouble, isFinal, isOn, isRefused) = ("", 0, nil, false, true, false)
         guard await Self.ask() else { return fail("Perch needs the microphone and speech recognition. Both are in Settings, under Privacy.", mine) }
         // They may have let go while macOS was asking.
         guard mine == round else { return }
@@ -49,15 +53,17 @@ public final class Ear {
         let engine = AVAudioEngine()
         do {
             #if os(iOS)
-                try AVAudioSession.sharedInstance().setCategory(.record, mode: .measurement, options: .duckOthers)
-                try AVAudioSession.sharedInstance().setActive(true)
+                if !isGuest {
+                    try AVAudioSession.sharedInstance().setCategory(.record, mode: .measurement, options: .duckOthers)
+                    try AVAudioSession.sharedInstance().setActive(true)
+                }
             #endif
             let format = engine.inputNode.outputFormat(forBus: 0)
-            guard format.sampleRate > 0, format.channelCount > 0 else { return fail("No microphone is connected.", mine) }
+            guard format.sampleRate > 0, format.channelCount > 0 else { return fail("No microphone is connected.", mine, isRefused: true) }
             Self.listen(engine.inputNode, format, request) { [weak self] loud in Task { @MainActor in self?.hear(loud, mine) } }
             engine.prepare()
             try engine.start()
-        } catch { return fail("The microphone didn't start. \(error.localizedDescription)", mine) }
+        } catch { return fail("The microphone didn't start. \(error.localizedDescription)", mine, isRefused: true) }
         (self.engine, self.request) = (engine, request)
         task = Self.follow(hearing, request) { [weak self] text, final in Task { @MainActor in self?.understand(text, final, mine) } }
     }
@@ -85,13 +91,13 @@ public final class Ear {
         engine?.stop()
         engine = nil
         #if os(iOS)
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            if !isGuest { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
         #endif
     }
-    private func fail(_ words: String, _ mine: Int) {
+    private func fail(_ words: String, _ mine: Int, isRefused: Bool = false) {
         guard mine == round else { return }
         cancel()
-        trouble = words
+        (trouble, self.isRefused) = (words, isRefused)
     }
     private func hear(_ loud: Double, _ mine: Int) { if mine == round { level = level * 0.6 + loud * 0.4 } }
     private func understand(_ text: String?, _ final: Bool, _ mine: Int) {

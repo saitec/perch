@@ -11,7 +11,7 @@ mkdir -p together
 # macOS has no `timeout`.
 limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 failed=0
-prove() { local what=$1; shift; for _ in $(seq 1 20); do if "$@" >/dev/null 2>&1; then echo "✓ $what"; return; fi; sleep 1; done; echo "✗ $what"; failed=1; }
+prove() { local what=$1; shift; for _ in $(seq 1 "${tries:-20}"); do if "$@" >/tmp/why.txt 2>&1; then echo "✓ $what"; return; fi; sleep 1; done; echo "✗ $what"; grep -E "✗|error|failed" /tmp/why.txt | tail -8 || true; failed=1; }
 
 xcodebuild -project Phone/Perch.xcodeproj -scheme Perch -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim CODE_SIGN_IDENTITY=- -quiet build
 id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-26") or contains("iOS-27")) | .value[] | select(.name | test("^iPhone [0-9]+ Pro$"))] | last | .udid')
@@ -35,7 +35,7 @@ site=http://127.0.0.1:8791
 (cd Web && WRANGLER_SEND_METRICS=false npx wrangler dev --port 8791 --ip 127.0.0.1 --show-interactive-dev-session=false > ../together/relay.txt 2>&1 &)
 for _ in $(seq 1 60); do curl -sf "$site" >/dev/null && break; sleep 1; done
 defaults write studio.perch.mac web "$site"
-prove "a phone far away gets through" env PERCH_RELAY="$site" ./build.sh check
+tries=2 prove "phone, glasses and Charm get through from far away" env PERCH_RELAY="$site" ./build.sh check
 open /Applications/Perch.app
 sleep 6
 perch=/Applications/Perch.app/Contents/Helpers/perch
@@ -134,7 +134,7 @@ inside() { limit 30 osascript -e "tell application \"System Events\" to tell pro
   click at {x + $1, y + $2}
 end tell"; }
 open /Applications/Perch.app; sleep 2; screencapture -x together/mac-settings.png
-press Phones || true; sleep 1; inside 230 309; sleep 2; screencapture -x together/mac-code.png; inside 207 430; sleep 1
+press Devices || true; sleep 1; inside 96 315; sleep 2; screencapture -x together/mac-code.png; inside 207 430; sleep 1
 code=$(pbpaste); printf '' | pbcopy
 [[ "$code" == "$site/#"* ]] || { echo "✗ a code to scan"; screencapture -x together/mac.png; exit 1; }
 
@@ -169,9 +169,9 @@ xcrun simctl io "$id" screenshot together/phone-screen.png; screencapture -x tog
 phone -page ask; sleep 5; xcrun simctl io "$id" screenshot together/phone-ask.png
 
 # And the browser.
-open /Applications/Perch.app; sleep 2; press Phones || true; sleep 1; screencapture -x together/mac-phones.png
-# The phone in the list pushed the button up by half its row.
-inside 230 281; sleep 2; screencapture -x together/mac-code-again.png; inside 207 430; sleep 1
+open /Applications/Perch.app; sleep 2; press Devices || true; sleep 1; screencapture -x together/mac-phones.png
+# The phone in the list pushed the three up by half its row.
+inside 96 285; sleep 2; screencapture -x together/mac-code-again.png; inside 207 430; sleep 1
 code=$(pbpaste)
 if [[ "$code" == "$site/#"* ]]; then limit 240 node Web/together.js "$code" together || failed=1; else echo "✗ a link for the browser"; failed=1; fi
 screencapture -x together/mac-after-web.png
