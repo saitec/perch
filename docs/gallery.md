@@ -48,7 +48,7 @@ From a browser as big and as round as a Charm. [More about it](muse-charm.md)
 |---|---|
 | ![Phone, glasses, Charm, ESP32](pictures/settings-phones.png) | ![A phone](pictures/settings-code.png) |
 | ![Glasses](pictures/settings-glasses.png) | ![A Charm](pictures/settings-charm.png) |
-| ![Glasses with a screen](pictures/settings-lens.png) | |
+| ![Glasses with a screen](pictures/settings-lens.png) | ![An ESP32](pictures/settings-esp32.png) |
 
 ![The installer](pictures/installer.png)
 
