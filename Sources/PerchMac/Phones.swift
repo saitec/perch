@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-//  Lets your phones, browsers, glasses and Charms in: straight over your own network, or
-//  through the meeting place when a site is set (Relay). With nobody added,
+//  Lets your phones, browsers, glasses, Charms and ESP32s in: straight over your own
+//  network, or through the meeting place when a site is set (Relay). With nobody added,
 //  nothing listens and nothing calls out.
 
 import AppKit
@@ -15,12 +15,12 @@ package struct Phone: Codable, Identifiable, Equatable {
     package var key: Data
     var seen: Date
     /// Nil on the ones from before.
-    var isCharm: Bool?, isGlasses: Bool?
-    package var kind: Kind { isCharm == true ? .charm : isGlasses == true ? .glasses : .phone }
+    var isCharm: Bool?, isGlasses: Bool?, isBoard: Bool?
+    package var kind: Kind { isCharm == true ? .charm : isGlasses == true ? .glasses : isBoard == true ? .board : .phone }
 }
 /// What you can connect. A new one starts here.
 public enum Kind: String, CaseIterable, Identifiable, Sendable {
-    case phone = "Phone", glasses = "Glasses", charm = "Charm"
+    case phone = "Phone", glasses = "Glasses", charm = "Charm", board = "ESP32"
     public var id: String { rawValue }
 }
 
@@ -47,6 +47,11 @@ public final class Phones {
     @ObservationIgnored private var closing: Task<Void, Never>?
     @ObservationIgnored private var pushing: Task<Void, Never>?
     @ObservationIgnored public private(set) var port: UInt16 = 0
+    /// An ESP32 talks with this Mac's ears: yes starts, no sends it, nil forgets it. The notch does the listening.
+    @ObservationIgnored package var listen: (Bool?) -> Void = { _ in }
+    @ObservationIgnored package var hearing: () -> String? = { nil }
+    @ObservationIgnored private weak var talker: Guest?
+    @ObservationIgnored private var hushing: Task<Void, Never>?
 
     /// The web app's address: this build's, or your own with `defaults write studio.perch.mac web https://…`.
     public nonisolated static var site: String? {
@@ -142,7 +147,8 @@ public final class Phones {
         expected = kind
         // Listen first, so the code can say which door.
         invite = .fresh(mac: Host.current().localizedName ?? "Mac", port: port == 0 ? Invite.port : port, hosts: Self.addresses, site: relay?.site, room: relay?.name)
-        if kind != .phone {
+        if kind == .board, invite?.site == nil { return withdraw() }
+        if kind == .glasses || kind == .charm {
             invite = relay.flatMap { relay in Invite.code(code ?? "").flatMap { Invite.typed($0, mac: "Mac", port: Invite.port, hosts: [], site: relay.site, room: relay.name) } }
             guard invite != nil else { return withdraw() }
         }
@@ -167,6 +173,12 @@ public final class Phones {
     public nonisolated static func lens(site: String, room: String) -> String {
         "fb-viewapp://web_app_deep_link?appName=Perch&appUrl=" + "\(site)/glasses/?r=\(room)".addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(.init(charactersIn: "-._~")))!
     }
+    /// The page that puts Perch on an ESP32. It gets the invitation behind the #, which browsers never send anywhere.
+    package nonisolated static func setup(_ invite: Invite) -> URL? {
+        guard let site = invite.site, let facts = invite.link.fragment(percentEncoded: true), let place = site.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { return nil }
+        return URL(string: "https://saitec.github.io/perch/esp32/#\(facts)&s=\(place)")
+    }
+    public var setup: URL? { expected == .board ? invite.flatMap(Self.setup) : nil }
     public var lens: String? { relay.map { Self.lens(site: $0.site, room: $0.name) } }
     /// Puts it beside Perch's own files, for somebody to hand to their Muse.
     public func page() -> URL? {
@@ -212,6 +224,8 @@ public final class Phones {
     }
     fileprivate func left(_ guest: Guest) {
         guests[ObjectIdentifier(guest)] = nil
+        // Nobody's holding it any more. What was said so far isn't sent.
+        if talker === guest { hush(nil) }
         if let device = guest.device, !guests.values.contains(where: { $0.device == device }) { online.remove(device) }
     }
     fileprivate func key(for device: String) -> Data? { all.first { $0.id == device }?.key ?? (invite?.device == device ? invite?.key : nil) }
@@ -223,7 +237,7 @@ public final class Phones {
         if let at = all.firstIndex(where: { $0.id == device }) { (all[at].name, all[at].seen) = (name, .now); save() } else if let invite, invite.device == device {
             // The key in the picture could have been photographed, so it's swapped for one nobody saw.
             let fresh = Invite.fresh(mac: "", port: 0, hosts: []).key
-            guest.pending = Phone(id: device, name: name, key: fresh, seen: .now, isCharm: expected == .charm ? true : nil, isGlasses: expected == .glasses ? true : nil)
+            guest.pending = Phone(id: device, name: name, key: fresh, seen: .now, isCharm: expected == .charm ? true : nil, isGlasses: expected == .glasses ? true : nil, isBoard: expected == .board ? true : nil)
             guest.send(.welcome(key: fresh))
             return
         } else { return guest.close() }
@@ -244,16 +258,46 @@ public final class Phones {
     }
     private func enter(_ guest: Guest, _ name: String) {
         guest.isIn = true
+        guest.isBoard = all.first { $0.id == guest.device }?.isBoard == true
         online.insert(guest.device ?? "")
         brain.refresh()
-        guest.send(.state(brain.full))
+        guest.send(.state(news(guest)))
     }
+    private func news(_ guest: Guest) -> MacState { guest.isBoard ? Self.brief(brain.full, hearing: talker === guest ? hearing() : nil) : brain.full }
+    /// What an ESP32 gets: the one job and the one question that matter, short enough for its memory, and nothing else about this Mac.
+    package nonisolated static func brief(_ full: MacState, hearing: String? = nil) -> MacState {
+        var out = MacState()
+        (out.name, out.hearing) = (String(full.name.prefix(40)), hearing.map { String($0.suffix(200)) })
+        if let turn = full.turns.last(where: { $0.state == .working }) ?? full.turns.last {
+            let answer = [String(turn.headline.prefix(60)), turn.more.map { String($0.prefix(240)) }].compactMap(\.self).joined(separator: "\n\n")
+            out.turns = [Turn(id: turn.id, ask: "", step: turn.step.map { String($0.prefix(60)) }, answer: turn.state == .working ? "" : answer, state: turn.state)]
+        }
+        // Half a command is no command: then it only says to look at the Mac.
+        out.cards = full.cards.prefix(1).map { $0.isSmall ? $0 : Card(id: $0.id, title: String($0.title.prefix(40)) + "…", detail: "", from: "") }
+        return out
+    }
+    /// An ESP32 is one button, so that's all it may be. Anything else from it isn't ours.
+    private func press(_ words: FromPhone, _ guest: Guest) {
+        switch words {
+        case .stop(let turn): brain.stop(turn)
+        case .reply(let card, .no): brain.reply(card, .no)
+        // Only a yes to the question it really has on its screen, whole.
+        case .reply(let card, .yes): if let shown = guest.last?.cards.first, shown.id == card, shown.isSmall, brain.cards.contains(shown) { brain.reply(card, .yes) }
+        case .listen(true): if talker == nil { talker = guest; listen(true); hushing = Task { [weak self] in try? await Task.sleep(for: .seconds(65)); if !Task.isCancelled { self?.hush(nil) } } }
+        case .listen(false): if talker === guest { hush(false) }
+        default: guest.close()
+        }
+    }
+    private func hush(_ isSent: Bool?) { hushing?.cancel(); (talker, hushing) = (nil, nil); listen(isSent) }
 
     fileprivate func hear(_ words: FromPhone, _ guest: Guest) {
         switch words {
         case .hello(let name): if !guest.isIn, guest.pending == nil { came(guest, name) }
         case .kept: kept(guest)
         case _ where !guest.isIn: guest.close()
+        case _ where guest.isBoard: press(words, guest)
+        // Everybody else has ears of their own.
+        case .listen: guest.close()
         case .ask(let text): brain.ask(String(text.prefix(4000)), fromPhone: true)
         case .stop(let turn): brain.stop(turn)
         case .fresh: brain.fresh()
@@ -272,8 +316,7 @@ public final class Phones {
     /// Sends what changed, and only to those who are in.
     private func push() {
         guard isWatched else { return }
-        let state = brain.full
-        for guest in guests.values where guest.isIn && guest.last != state { guest.send(.state(state)) }
+        for guest in guests.values where guest.isIn { let state = news(guest); if guest.last != state { guest.send(.state(state)) } }
     }
 }
 
@@ -283,7 +326,7 @@ private final class Guest {
     private weak var home: Phones?
     private var framer = Framer(limit: 2048), sealed: Line?
     private(set) var device: String?
-    var isIn = false, pending: Phone?, last: MacState?, watcher: Watcher?
+    var isIn = false, isBoard = false, pending: Phone?, last: MacState?, watcher: Watcher?
     private var isClosed = false
 
     init(_ line: any Road, _ home: Phones) { (self.line, self.home) = (line, home) }
@@ -300,7 +343,7 @@ private final class Guest {
         isClosed = true
         watcher?.stop()
         // A finger that was holding something down has gone.
-        if isIn { Hands.hold(false) }
+        if isIn, !isBoard { Hands.hold(false) }
         line.close()
         home?.left(self)
     }

@@ -107,7 +107,7 @@ static bool isPressed = false;
 
 static bool hasNet() {
 #ifdef PERCH_EMULATOR
-    return true;
+    return !stored("wifi").empty();
 #else
     return WiFi.status() == WL_CONNECTED;
 #endif
@@ -138,6 +138,9 @@ static void answer(Print &to, const std::string &words) {
             (one["name"] = name, one["strength"] = WiFi.RSSI(at), one["locked"] = WiFi.encryptionType(at) != WIFI_AUTH_OPEN);
         }
         WiFi.scanDelete();
+#else
+        auto one = list.add<JsonObject>();
+        (one["name"] = "Home", one["strength"] = -50, one["locked"] = true);
 #endif
         say(to, out);
     } else if (what == "join") {
@@ -148,6 +151,8 @@ static void answer(Print &to, const std::string &words) {
         WiFi.disconnect();
         WiFi.begin(name.c_str(), password.empty() ? nullptr : password.c_str());
         went = WiFi.waitForConnectResult(15000) == WL_CONNECTED;
+#else
+        went = password != "wrong";
 #endif
         // Only one that works is worth remembering.
         if (went) (store("wifi", name), store("password", password));

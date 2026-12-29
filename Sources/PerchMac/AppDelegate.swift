@@ -26,6 +26,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         shortcut()
         Music.shared.start()
         Island.shared.start()
+        Phones.shared.listen = { Island.shared.remote($0) }
+        Phones.shared.hearing = { Island.shared.isRemote && Island.shared.isHearing ? Island.shared.ear.words : nil }
         Phones.shared.start()
         if !UserDefaults.standard.bool(forKey: "met") { UserDefaults.standard.set(true, forKey: "met"); Self.settings(.hello) }
     }

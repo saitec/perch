@@ -41,6 +41,8 @@ public final class Island {
     public private(set) var isNew = !UserDefaults.standard.bool(forKey: "asked")
     /// The words are on their way from your mouth, not from your fingers.
     public private(set) var isHearing = false
+    /// Somebody's ESP32 started it, so only that one may hear what was heard.
+    @ObservationIgnored private(set) var isRemote = false
     /// All of the answer is open.
     public var isReading = false
     /// The next words go to the job on show.
@@ -258,9 +260,24 @@ public final class Island {
     public func listen(adding: Bool = false) {
         leaving?.cancel()
         (isAdding, spot) = (adding, nil)
-        (isHearing, isHeld) = (true, true)
+        (isHearing, isHeld, isRemote) = (true, true, false)
         Task { await ear.start() }
     }
+    /// Somebody holds the button of their ESP32: yes starts, no sends it, nil forgets it.
+    func remote(_ on: Bool?) {
+        switch on {
+        case true?:
+            // Never in a room where nobody could see it. And you can hear that it starts.
+            guard !isHearing, !Self.isLocked else { return }
+            NSSound(named: "Pop")?.play()
+            listen()
+            isRemote = true
+        // The keyboard's own hold isn't theirs to end.
+        case false?: if isRemote { isRemote = false; heard() }
+        case nil: if isRemote { (isRemote, isHearing) = (false, false); ear.cancel(); close() }
+        }
+    }
+    private static var isLocked: Bool { (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true }
     public func heard() {
         guard isHearing else { return }
         Task {
