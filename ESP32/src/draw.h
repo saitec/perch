@@ -19,6 +19,8 @@ public:
     bool fits(const std::string &words) const;
     /// Before the first line of each picture. `held` is 0 to 1.
     void begin(const Look &look, uint32_t now, float held);
+    /// The lines that change while nothing else does.
+    std::pair<int, int> moving() const;
     /// `count` lines from `top`, `wide` pixels each.
     void lines(uint16_t *out, int top, int count, bool isSwapped = false) const;
 private:
@@ -28,6 +30,7 @@ private:
     const uint8_t *bloom = nullptr;
     int side = 0;
     std::vector<Row> rows;
+    mutable std::vector<uint8_t> row;
     Look look;
     uint32_t now = 0;
     float held = 0, petals = 0, turn = 0, breath = 1;

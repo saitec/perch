@@ -99,7 +99,7 @@ bool Draw::lay(const std::string &words, const Font &font, int top, int bottom, 
 }
 bool Draw::fits(const std::string &words) const {
     if (!isReady()) return false;
-    return lay(words, font(.042f), int(screen.tall * .24f), int(screen.tall * .80f), true, 1, nullptr);
+    return lay(words, font(.05f), int(screen.tall * .24f), int(screen.tall * .80f), true, 1, nullptr);
 }
 
 // MARK: The picture
@@ -117,7 +117,7 @@ void Draw::begin(const Look &look, uint32_t now, float held) {
     if (!look.hint.empty()) for (float part = .075f; part > .03f && !lay(look.hint, font(part), int(tall * (screen.isRound ? .81f : .84f)), int(tall * .98f), false, .85f, &rows); part *= .85f) {}
     // Big words when they're few, smaller ones until all of them fit.
     auto put = [&](const std::string &words, float part, float top, float bottom, float ink) {
-        for (; part > .036f; part *= .85f) if (lay(words, font(part), int(top), int(bottom), true, ink, &rows)) return;
+        for (; part > .045f; part *= .85f) if (lay(words, font(part), int(top), int(bottom), true, ink, &rows)) return;
         // Not all of it fits: as much as does. Never for a question, which is asked about first.
         std::string less = words;
         while (less.size() > 4) {
@@ -134,6 +134,8 @@ void Draw::begin(const Look &look, uint32_t now, float held) {
     put(look.whole, .085f, tall * .46f, foot, .92f);
 }
 
+std::pair<int, int> Draw::moving() const { return { std::max(0, int(middle - petals * .56f)), std::min(screen.tall, int(middle + petals * .56f) + 2) }; }
+
 struct Ink { float r, g, b; };
 static Ink mix(Ink a, Ink b, float much) { return { a.r + (b.r - a.r) * much, a.g + (b.g - a.g) * much, a.b + (b.b - a.b) * much }; }
 /// The sky of Web/public/sky.js, from top to bottom.
@@ -146,48 +148,62 @@ static Ink sky(float at, Mood mood) {
     return out;
 }
 
+/// One colour over another. `much` is 0 to 256.
+static inline void cover(uint8_t *dot, int r, int g, int b, int much) { dot[0] += (r - dot[0]) * much >> 8; dot[1] += (g - dot[1]) * much >> 8; dot[2] += (b - dot[2]) * much >> 8; }
+
 void Draw::lines(uint16_t *out, int top, int count, bool isSwapped) const {
     static const uint8_t GRAIN[4][4] = { { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } };
-    const int wide = screen.wide;
-    const float half = petals * breath / 2, zoom = side / (2 * half), c = std::cos(turn) * zoom, s = std::sin(turn) * zoom;
-    const float cx = wide / 2.f, cy = screen.tall / 2.f, edge = std::min(cx, cy);
+    const int wide = screen.wide, tall = screen.tall;
+    const float half = petals * breath / 2, reach = half * (turn ? 1.42f : 1.f), zoom = side / (2 * half), c = std::cos(turn) * zoom, s = std::sin(turn) * zoom;
+    const float cx = wide / 2.f, cy = tall / 2.f, edge = std::min(cx, cy), glow = edge * .22f;
     const bool isLit = look.mood == Mood::working || look.mood == Mood::asking || look.mood == Mood::hearing;
     const float light = isLit ? .55f + .25f * std::sin(now / 500.f) : 0;
-    const float washX = cx, washY = screen.tall * .88f, wash = held * std::sqrt(cx * cx + washY * washY) * 1.02f;
-    static thread_local std::vector<uint8_t> row;
+    const float washY = tall * .88f, wash = held * std::sqrt(cx * cx + washY * washY) * 1.02f;
     row.resize(wide * 3);
+    // Every pixel costs time on a small chip, so each part only visits its own.
     for (int y = top; y < top + count; y++) {
-        Ink base = sky(float(y) / screen.tall, look.mood);
-        for (int x = 0; x < wide; x++) {
-            float r = base.r, g = base.g, b = base.b, dx = x + .5f - cx, dy = y + .5f - cy;
-            // Light around the edge, as on the Mac.
-            if (light > 0) {
-                float far = screen.isRound ? edge - std::sqrt(dx * dx + dy * dy) : std::min(std::min(x, wide - 1 - x), std::min(y, screen.tall - 1 - y)), glow = edge * .22f;
-                if (far < glow) { float much = 1 - std::max(far, 0.f) / glow; much = much * much * light; r += (255 - r) * much; g += (250 - g) * much; b += (255 - b) * much; }
+        const Ink base = sky(float(y) / tall, look.mood);
+        for (int x = 0; x < wide; x++) (row[x * 3] = base.r, row[x * 3 + 1] = base.g, row[x * 3 + 2] = base.b);
+        const float dy = y + .5f - cy;
+        // Light around the edge, as on the Mac.
+        if (light > 0) {
+            auto shine = [&](int x, float far) { if (far < glow) { float much = 1 - std::max(far, 0.f) / glow; cover(&row[x * 3], 255, 250, 255, int(much * much * light * 256)); } };
+            if (screen.isRound) {
+                float inner = edge - glow, across = std::fabs(dy) < inner ? std::sqrt(inner * inner - dy * dy) : 0;
+                for (int x = 0; x < std::min<int>(cx - across + 1, (wide + 1) / 2); x++) { float dx = x + .5f - cx, far = edge - std::sqrt(dx * dx + dy * dy); shine(x, far); if (wide - 1 - x != x) shine(wide - 1 - x, far); }
+            } else {
+                int near = std::min(y, tall - 1 - y);
+                for (int x = 0; x < (near < glow ? (wide + 1) / 2 : std::min<int>(glow + 1, wide / 2)); x++) { float far = std::min(x, near); shine(x, far); if (wide - 1 - x != x) shine(wide - 1 - x, far); }
             }
-            // The gray that grows while you hold. Under the words, so you read on.
-            if (wash > 0) {
-                float wx = x - washX, wy = y - washY, far = wx * wx + wy * wy;
-                if (far < wash * wash) { float deep = std::sqrt(far) / screen.tall; r = 109 - 92 * std::min(deep, 1.f); g = 114 - 95 * std::min(deep, 1.f); b = 128 - 104 * std::min(deep, 1.f); }
+        }
+        // The gray that grows while you hold. Under the words, so you read on.
+        if (float wy = y - washY; wash > std::fabs(wy)) {
+            float across = std::sqrt(wash * wash - wy * wy);
+            for (int x = std::max(0, int(cx - across)); x < std::min<int>(wide, cx + across); x++) {
+                int deep = std::min(256, int((x - cx) * (x - cx) + wy * wy) / std::max(1, tall * tall / 256));
+                (row[x * 3] = 104 - (84 * deep >> 8), row[x * 3 + 1] = 109 - (87 * deep >> 8), row[x * 3 + 2] = 123 - (96 * deep >> 8));
             }
-            float py = y + .5f - middle;
-            if (std::fabs(dx) < half * 1.42f && std::fabs(py) < half * 1.42f) {
-                float u = dx * c + py * s + side / 2.f - .5f, v = -dx * s + py * c + side / 2.f - .5f;
-                int ux = int(std::floor(u)), vy = int(std::floor(v));
-                if (ux >= 0 && vy >= 0 && ux < side - 1 && vy < side - 1) {
-                    float fx = u - ux, fy = v - vy, all[4] = { 0, 0, 0, 0 };
-                    for (int corner = 0; corner < 4; corner++) {
-                        const uint8_t *dot = bloom + ((vy + corner / 2) * side + ux + corner % 2) * 4;
-                        float much = (corner % 2 ? fx : 1 - fx) * (corner / 2 ? fy : 1 - fy) * dot[3] / 255.f;
-                        (all[0] += dot[0] * much, all[1] += dot[1] * much, all[2] += dot[2] * much, all[3] += much);
-                    }
-                    if (look.mood == Mood::away) { float gray = (all[0] + all[1] + all[2]) / 3; for (int one = 0; one < 3; one++) all[one] = (all[one] + gray * 2) / 3 * .8f; }
-                    // Warm when it asks: red and blue change places.
-                    if (look.mood == Mood::asking) std::swap(all[0], all[2]);
-                    (r = r * (1 - all[3]) + all[0], g = g * (1 - all[3]) + all[1], b = b * (1 - all[3]) + all[2]);
-                }
+        }
+        // The petals, turned and breathing.
+        if (float py = y + .5f - middle; std::fabs(py) < reach) {
+            int from = std::max(0, int(cx - reach)), to = std::min<int>(wide, cx + reach + 1), stepU = int(c * 65536), stepV = int(-s * 65536);
+            float dx = from + .5f - cx;
+            int u = int((dx * c + py * s + side / 2.f - .5f) * 65536), v = int((-dx * s + py * c + side / 2.f - .5f) * 65536);
+            for (int x = from; x < to; x++, u += stepU, v += stepV) {
+                int ux = u >> 16, vy = v >> 16;
+                if (ux < 0 || vy < 0 || ux >= side - 1 || vy >= side - 1) continue;
+                const uint8_t *dot = bloom + (vy * side + ux) * 4, *under = dot + side * 4;
+                int fx = u >> 8 & 255, fy = v >> 8 & 255, much[4] = { (256 - fx) * (256 - fy), fx * (256 - fy), (256 - fx) * fy, fx * fy };
+                const uint8_t *corner[4] = { dot, dot + 4, under, under + 4 };
+                uint32_t r = 0, g = 0, b = 0, a = 0;
+                for (int one = 0; one < 4; one++) { uint32_t part = (uint32_t(much[one]) >> 4) * corner[one][3] >> 8; (r += corner[one][0] * part, g += corner[one][1] * part, b += corner[one][2] * part, a += part); }
+                if (!a) continue;
+                (r /= a, g /= a, b /= a);
+                if (look.mood == Mood::away) { uint32_t gray = (r + g + b) / 3; (r = (r + gray * 2) * 4 / 15, g = (g + gray * 2) * 4 / 15, b = (b + gray * 2) * 4 / 15); }
+                // Warm when it asks: red and blue change places.
+                if (look.mood == Mood::asking) std::swap(r, b);
+                cover(&row[x * 3], r, g, b, std::min<int>(256, (a + 8) >> 4));
             }
-            (row[x * 3] = std::min(r, 255.f), row[x * 3 + 1] = std::min(g, 255.f), row[x * 3 + 2] = std::min(b, 255.f));
         }
         for (auto &one : rows) {
             int line = y - one.y;
@@ -201,8 +217,7 @@ void Draw::lines(uint16_t *out, int top, int count, bool isSwapped) const {
                     int x = at + left + dx, spot = dy * w + dx;
                     if (x < 0 || x >= wide) continue;
                     uint8_t pair = one.font->dots[four(shape + 4) + spot / 2];
-                    int much = int((spot % 2 ? pair & 15 : pair >> 4) * 17 * one.ink);
-                    for (int c = 0; c < 3; c++) row[x * 3 + c] += (255 - row[x * 3 + c]) * much / 255;
+                    if (int much = (spot % 2 ? pair & 15 : pair >> 4) * int(17.1f * one.ink)) cover(&row[x * 3], 255, 255, 255, much);
                 }
                 at += shape[12];
             }
