@@ -55,6 +55,13 @@ figcaption b { display: block; font-size: 26px; letter-spacing: -.03em; color: v
 .charm { position: relative; width: min(100%, 390px); aspect-ratio: 1; margin: 0 auto; border-radius: 34%; background: linear-gradient(160deg, #33363f, #0b0c10 45%) }
 .charm iframe { inset: 11.5%; width: 77%; height: 77%; border-radius: 30% }
 
+.chip { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 420px); justify-content: center; align-items: center; gap: clamp(32px, 7vw, 110px); margin-top: clamp(64px, 9vw, 120px); text-align: left }
+.chip img { width: 100%; height: auto; filter: drop-shadow(0 18px 30px #04104f30) }
+.chip h3 { font-size: clamp(34px, 4.4vw, 56px); line-height: 1.02; letter-spacing: -.04em; text-wrap: balance }
+.chip p { font-size: 20px; color: var(--soft); margin: 14px 0 24px }
+.chip .pill { background: var(--blue); color: #fff }
+.chip small { display: block; margin-top: 16px; font-size: 15px; color: var(--soft) }
+
 .lock { text-align: center }
 .wire { display: flex; align-items: center; justify-content: center; gap: 24px; margin: 44px 0 40px }
 .end { display: grid; justify-items: center; gap: 8px; font-weight: 600; white-space: nowrap }
@@ -73,6 +80,7 @@ footer { display: flex; gap: 24px; justify-content: center; padding: 20px 20px 5
 
 @media (max-width: 860px) {
   .split, .three, .get ol { grid-template-columns: 1fr }
+  .chip { grid-template-columns: minmax(0, 420px); text-align: center }
   .phone { margin: 0 auto; width: min(100%, 375px); height: 740px }
   .lock ul { grid-template-columns: 1fr 1fr }
   .end svg { width: 48px; height: 48px }

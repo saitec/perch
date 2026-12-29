@@ -97,12 +97,45 @@ jobs:
         if: always()
         with: { name: web, path: Web/shots }
 
+  esp32:
+    # The firmware for every chip, then its code here, and the real thing in Espressif's emulator.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/cache@v4
+        with: { path: ~/.platformio, key: "platformio-${{ hashFiles('ESP32/platformio.ini') }}" }
+      - run: pipx install platformio==6.2.0
+      - run: node ESP32/build.mjs
+      - run: zip -qj Perch-ESP32.zip ESP32/out/* && mv ESP32/out firmware
+      - uses: actions/upload-artifact@v4
+        with: { name: firmware, path: firmware, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        with: { name: Perch-ESP32, path: Perch-ESP32.zip, if-no-files-found: error }
+      - name: Get the emulator
+        run: |
+          sudo apt-get update -q && sudo apt-get install -qy libmbedtls-dev libslirp0 libsdl2-2.0-0 libpixman-1-0
+          curl -sfLo qemu.tar.xz https://github.com/espressif/qemu/releases/download/esp-develop-9.2.2-20250817/qemu-xtensa-softmmu-esp_develop_9.2.2_20250817-x86_64-linux-gnu.tar.xz
+          echo "588bfaccd0f929650655d10a580f020c6ba9c131712d8fa519280081b8d126eb  qemu.tar.xz" | sha256sum -c
+          tar -xf qemu.tar.xz
+      - run: npm install && npx playwright install --with-deps chromium
+        working-directory: Web
+      - run: node ESP32/check.mjs
+      - run: node ESP32/build.mjs test pio emulator && node Site/build.mjs
+      - run: node ESP32/emulate.mjs qemu/bin/qemu-system-xtensa
+      - run: node ESP32/setup.mjs qemu/bin/qemu-system-xtensa
+
   site:
     # The public page, with a pretend Mac, and every link in the guides.
+    needs: esp32
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: firmware, path: ESP32/out }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm install && npx playwright install --with-deps chromium
@@ -148,7 +181,7 @@ jobs:
   public:
     # Puts the public page up, then visits it there.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [site, release]
+    needs: [esp32, site, release]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -157,6 +190,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: firmware, path: ESP32/out }
+      - run: npm install --ignore-scripts
+        working-directory: Web
       - name: Put it up
         run: |
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -174,7 +211,7 @@ jobs:
   release:
     # Every push to main that passes becomes the newest download.
     if: github.event_name == 'push'
-    needs: [mac, phone, web, site, together]
+    needs: [mac, phone, web, esp32, site, together]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -182,6 +219,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { pattern: "Perch-*", merge-multiple: true }
-      - run: cp Charm/Perch.html Perch-Charm.html && gh release create "v1.0.${{ github.run_number }}" Perch.dmg Perch-iPhone.ipa Perch-Charm.html --target "$GITHUB_SHA" --title "Perch 1.0.${{ github.run_number }}" --generate-notes
+      - run: cp Charm/Perch.html Perch-Charm.html && gh release create "v1.0.${{ github.run_number }}" Perch.dmg Perch-iPhone.ipa Perch-Charm.html Perch-ESP32.zip --target "$GITHUB_SHA" --title "Perch 1.0.${{ github.run_number }}" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

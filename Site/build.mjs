@@ -20,7 +20,7 @@ mkdirSync(`${out}charm`)
 cpSync(`${root}Charm/Perch.html`, `${out}charm/index.html`)
 mkdirSync(`${out}pictures`)
 for (const name of ['icon.png', 'still-working.jpg', 'still-asking.jpg', 'still-done.jpg', 'share.jpg']) cpSync(`${root}docs/pictures/${name}`, `${out}pictures/${name}`)
-for (const name of ['perch.webm', 'perch.mp4', 'poster.jpg']) cpSync(`${root}docs/film/${name}`, out + name)
+for (const name of ['perch.webm', 'perch.mp4', 'poster.jpg', 'esp32.webp']) cpSync(`${root}docs/film/${name}`, out + name)
 // The page that puts Perch on an ESP32, with Espressif's own tool to write it (Apache-2.0) and the firmware from ESP32/build.mjs.
 cpSync(`${root}Site/esp32`, `${out}esp32`, { recursive: true })
 cpSync(`${root}Web/node_modules/esptool-js/bundle.js`, `${out}esp32/esptool.js`)

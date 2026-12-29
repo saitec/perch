@@ -18,13 +18,14 @@ About five minutes, once.
 
 For whole jobs, install [Claude Code](https://claude.com/claude-code) and sign in once. Perch finds it by itself.
 
-## Phone, glasses, Charm
+## Phone, glasses, Charm, ESP32
 
 In Perch: Settings, Devices. It lists what you can connect.
 
 - **Phone**, or any laptop: below.
 - **Glasses**: [in your ear, or on the lens](glasses.md). Ray-Ban Meta, Oakley Meta, Google.
 - **Charm**: [your Mac on a Muse Charm](muse-charm.md).
+- **ESP32**: [one click](esp32.md), with a screen or without.
 
 ## Any phone or laptop
 

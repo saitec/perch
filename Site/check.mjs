@@ -115,6 +115,72 @@ await Promise.all([
     await leave(one)
   })(),
 ])
+
+// MARK: The page that puts Perch on an ESP32
+// The board is made of words here. ESP32/setup.mjs has the real firmware on the cable.
+if (!process.argv[2]) {
+  const open = async (more, hash = '') => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }), wrong = [], asked = []
+    page.on('pageerror', error => wrong.push(error.message))
+    page.on('request', one => asked.push(one.url()))
+    await page.route('**/firmware/manifest.json', way => way.fulfill({ json: { version: 'new', chips: {} } }))
+    if (more) await page.addInitScript(more)
+    await page.goto(`${at}esp32/${hash}`)
+    return { page, wrong, asked, says: words => page.locator('#say').filter({ hasText: words }).waitFor({ timeout: 15000 }).then(() => true, () => false) }
+  }
+  const plain = await open(() => Object.defineProperty(navigator, 'serial', { value: { requestPort() {} } }))
+  sure(await plain.says('Start on your Mac'), 'The ESP32’s page without an invitation says where to start')
+  const other = await open(() => Object.defineProperty(navigator, 'serial', { value: undefined }))
+  sure(await other.says('Open this in Chrome'), 'In a browser without cables it says which one to use')
+  const key = 'c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0MTI=', hash = `#d=6E0C0D52-2C1B-4B53-9E62-7B1F7F2C9A10&k=${encodeURIComponent(key)}&m=Studio&p=1&h=&r=${'a'.repeat(64)}&s=${encodeURIComponent('https://perch.example')}`
+  const { page, wrong, asked, says } = await open(() => {
+    const board = globalThis.board = { is: '', wifi: false, mac: 'none', heard: [], opened: 0 }
+    let give
+    const say = words => give?.enqueue(new TextEncoder().encode(`noise\nperch ${JSON.stringify(words)}\r\n`))
+    const who = () => say({ who: { version: 'new', chip: 'esp32s3', board: 'ESP32', is: board.is, wide: board.is ? 466 : 0, wifi: board.wifi, network: board.wifi ? 'Home' : '', mac: board.mac } })
+    const port = {
+      getInfo: () => ({ usbVendorId: 1 }), setSignals: async () => {}, async close() { this.readable = this.writable = give = null },
+      async open() {
+        let rest = ''
+        this.readable = new ReadableStream({ start: one => { give = one } })
+        this.writable = new WritableStream({ write: data => {
+          const lines = (rest + new TextDecoder().decode(data)).split('\n')
+          rest = lines.pop()
+          for (const line of lines) if (line.startsWith('perch ')) {
+            const words = JSON.parse(line.slice(6))
+            board.heard.push(words)
+            if (words.what === 'who') who()
+            if (words.what === 'networks') say({ networks: [{ name: '<img src=x onerror=alert(1)>', strength: -40, locked: true }, { name: 'Home', strength: -50, locked: true }] })
+            if (words.what === 'board') { board.is = words.is; say({ board: true }) }
+            if (words.what === 'join') { board.wifi = words.password === 'right'; say({ joined: board.wifi }) }
+            if (words.what === 'pair') { board.mac = 'looking'; setTimeout(() => { board.mac = 'on' }, 900); say({ paired: true }) }
+          }
+        } })
+        setTimeout(who, 50)
+      },
+    }
+    Object.defineProperty(navigator, 'serial', { value: { requestPort: async () => port, getPorts: async () => [port] } })
+  }, hash)
+  sure(!page.url().includes('#') && await says('Plug it in'), 'With one, the key leaves the address at once')
+  await page.waitForTimeout(700)
+  await page.screenshot({ path: `${shots}/esp32-plug.png` })
+  await page.getByRole('button', { name: 'Connect' }).click()
+  sure(await says('Which one?'), 'It asks which screen an S3 has')
+  await page.getByRole('button', { name: 'Waveshare 1.75', exact: true }).click()
+  sure(await says('Which Wi-Fi?') && await page.locator('#choices img').count() === 0, 'It lists the networks, and a nasty name stays a name')
+  await page.screenshot({ path: `${shots}/esp32-wifi.png` })
+  for (const word of ['wrong', 'right']) {
+    await page.getByRole('button', { name: 'Home' }).click()
+    await page.locator('#secret').fill(word)
+    await page.keyboard.press('Enter')
+    if (word === 'wrong') { sure(await says('That didn’t work'), 'A wrong password can be tried again'); await page.getByRole('button', { name: 'Try again' }).click() }
+  }
+  sure(await says('Hold it and talk'), 'And the board is Perch')
+  await page.screenshot({ path: `${shots}/esp32-done.png` })
+  const heard = await page.evaluate(() => globalThis.board.heard)
+  sure(heard.some(one => one.what === 'board' && one.is === 'waveshare') && heard.some(one => one.what === 'pair' && one.home.k === key && one.home.s === 'https://perch.example'), 'It got its screen and its invitation')
+  sure(!wrong.length && asked.every(one => one.startsWith(at) && !one.includes('c2Vj')), `The page called nobody else, and told nobody the key ${wrong.join(', ')}`)
+}
 await browser.close()
 server?.close()
 console.log(failed ? `${failed} wrong` : 'All good')
