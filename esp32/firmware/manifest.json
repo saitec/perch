@@ -1,0 +1,81 @@
+{
+ "version": "e7245814",
+ "chips": {
+  "ESP32": {
+   "files": [
+    {
+     "at": 4096,
+     "file": "classic-bootloader.bin",
+     "sha": "5ec0756f2ef2b3c921799e02d9df74613eb7a3ae37b4c7f668c13390e41433c1"
+    },
+    {
+     "at": 32768,
+     "file": "classic-partitions.bin",
+     "sha": "44d2604d84911d82decff6cf49666c6a849ad9a3e3b7f2fb04cc5b36ce294496"
+    },
+    {
+     "at": 65536,
+     "file": "classic-firmware.bin",
+     "sha": "a77a68dc78508126cefb21e27a8399e32ed0bcdffb0341a8e40b2d58574c58a6"
+    }
+   ]
+  },
+  "ESP32-S3": {
+   "files": [
+    {
+     "at": 0,
+     "file": "s3-bootloader.bin",
+     "sha": "48b806683ab370a4af76185c9724fa1df939e92682e4ad1ed4fc50fa5578a662"
+    },
+    {
+     "at": 32768,
+     "file": "s3-partitions.bin",
+     "sha": "44d2604d84911d82decff6cf49666c6a849ad9a3e3b7f2fb04cc5b36ce294496"
+    },
+    {
+     "at": 65536,
+     "file": "s3-firmware.bin",
+     "sha": "234ca1d27d1c5566f10242e0ede9291c533c2360326210495c02a73096c351cb"
+    }
+   ]
+  },
+  "ESP32-C3": {
+   "files": [
+    {
+     "at": 0,
+     "file": "c3-bootloader.bin",
+     "sha": "aef06602ac62ac1adbaf05d9f0fa085d0ae0efab291e0da5bf732743165d0e40"
+    },
+    {
+     "at": 32768,
+     "file": "c3-partitions.bin",
+     "sha": "44d2604d84911d82decff6cf49666c6a849ad9a3e3b7f2fb04cc5b36ce294496"
+    },
+    {
+     "at": 65536,
+     "file": "c3-firmware.bin",
+     "sha": "dea6ba8756c0a92e5ee21ad8ab868afe163ecf614239dc867cfe908103e41977"
+    }
+   ]
+  },
+  "ESP32-C6": {
+   "files": [
+    {
+     "at": 0,
+     "file": "c6-bootloader.bin",
+     "sha": "7d1565da9b13f9e7f7cfc4ca847989cda1c14e42efcee1c0914b26d4614061d7"
+    },
+    {
+     "at": 32768,
+     "file": "c6-partitions.bin",
+     "sha": "44d2604d84911d82decff6cf49666c6a849ad9a3e3b7f2fb04cc5b36ce294496"
+    },
+    {
+     "at": 65536,
+     "file": "c6-firmware.bin",
+     "sha": "297d2879c176fae9111003d9890f7f05298b97a3dca04175a3afa4a81d1e2898"
+    }
+   ]
+  }
+ }
+}

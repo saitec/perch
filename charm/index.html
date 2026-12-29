@@ -151,7 +151,7 @@ function invite(link) {
   } catch { return null }
 }
 
-/** A Muse Charm can't scan, so it shows twelve signs and somebody types them on the Mac. None looks like
+/** Glasses and a Muse Charm show twelve signs and somebody types them on the Mac. None looks like
     another. The same as Invite.typed in Sealed.swift. Slow on purpose, so guessing them all takes longer than they live. */
 const SIGNS = '23456789ACEHKLTX'
 async function typed(code, room, name) {
@@ -161,7 +161,8 @@ async function typed(code, room, name) {
   return { device: hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5'), key: base64(made.slice(0, 32)), room, name: name || 'Mac' }
 }
 
-const store = 'perch'
+/** On the glasses the same page address shows less, and it keeps its own Mac. */
+const onGlasses = /\/glasses\//.test(globalThis.location?.pathname ?? ''), store = onGlasses ? 'perch glasses' : 'perch'
 const load = () => { try { return JSON.parse(localStorage.getItem(store)) } catch { return null } }
 // Some places a page can live in keep nothing. Then it knows its Mac until it closes.
 const save = home => { try { if (home) localStorage.setItem(store, JSON.stringify(home)); else localStorage.removeItem(store) } catch {} }
@@ -208,6 +209,8 @@ class Link {
       // Somebody answered the door and said no, every time: this browser was removed on the Mac.
       if (asked && !line && event.code === 1000) this.refusals++
       this.become(this.refusals >= 4 ? 'refused' : event.code === 4404 || this.status === 'away' ? 'away' : 'looking')
+      // Whoever was told may have hung up for good.
+      if (this.socket !== socket) return
       this.timer = setTimeout(() => this.call(), line ? 300 : this.wait)
       this.wait = line ? 1000 : Math.min(this.wait * 1.6, 8000)
     }
@@ -237,7 +240,7 @@ class Link {
 /** How this browser introduces itself on the Mac. */
 function call() {
   const about = globalThis.navigator?.userAgent ?? ''
-  return /Muse Charm/.test(about) ? 'Muse Charm' : /iPhone/.test(about) ? 'iPhone' : /iPad/.test(about) ? 'iPad' : /Android/.test(about) ? 'Android' : /Macintosh/.test(about) ? 'Mac browser' : /Windows/.test(about) ? 'Windows' : 'Browser'
+  return onGlasses ? 'Glasses' : /Muse Charm/.test(about) ? 'Muse Charm' : /iPhone/.test(about) ? 'iPhone' : /iPad/.test(about) ? 'iPad' : /Android/.test(about) ? 'Android' : /Macintosh/.test(about) ? 'Mac browser' : /Windows/.test(about) ? 'Windows' : 'Browser'
 }
 return { join, base64, bytes, shake, Framer, invite, SIGNS, typed, Link }
 })()
@@ -354,7 +357,7 @@ const ARROW = [[0, -.56], [.52, .46], [0, .2], [-.52, .46]]
 
 function grow(canvas, mood) {
   const pen = canvas.getContext('2d'), size = canvas.width, middle = size / 2
-  let swell = 0, turn = 0, spin = 0, heat = 0, last = performance.now()
+  let swell = 0, turn = 0, spin = 0, heat = 0, last = performance.now(), asked = last
 
   const outline = (time, grown) => {
     pen.beginPath()
@@ -394,7 +397,7 @@ function grow(canvas, mood) {
   }
 
   const draw = now => {
-    const { loud = 0, works = false, asks = false, rests = false } = mood(), pace = Math.min((now - last) / 1000, .1), time = now / 1000
+    const { loud = 0, works = false, asks = false, rests = false } = mood(), pace = Math.min((now - last) / 1000, .1), time = now / 1000, late = now - asked
     last = now
     const ease = 1 - Math.exp(-pace * 5)
     swell += ((works ? .45 : 0) + loud - swell) * ease
@@ -430,7 +433,9 @@ function grow(canvas, mood) {
     pen.fill()
     pen.stroke()
     // Waiting needs half the pictures, and a hidden page none.
-    if (still || rests || (swell < .02 && spin < .02)) setTimeout(() => requestAnimationFrame(draw), still || rests ? 400 : 25); else requestAnimationFrame(draw)
+    const wait = still || rests ? 400 : swell < .02 && spin < .02 ? 25 : 0, next = () => { asked = performance.now(); requestAnimationFrame(draw) }
+    // Where pictures come late, it leaves twice that time for everything else.
+    if (late > 60) setTimeout(next, Math.max(wait, Math.min(late * 2, 400))); else if (wait) setTimeout(next, wait); else next()
   }
   draw(last)
 }
@@ -512,20 +517,24 @@ function sky(canvas, mood, box) {
 
   const place = Object.fromEntries(['size', 'time', 'scale', 'work', 'heat'].map(name => [name, gl.getUniformLocation(program, name)]))
   const still = matchMedia('(prefers-reduced-motion: reduce)')
-  let work = 0, heat = 0, before = 0, drawn = ''
+  let work = 0, heat = 0, before = 0, drawn = '', seen = 0, slow = 0, fine = 1
   canvas.addEventListener('webglcontextlost', () => canvas.remove())
   function frame(now) {
     if (!canvas.isConnected) return
     requestAnimationFrame(frame)
+    // Where drawing is slow it gets softer, which nobody sees on a sky, and then calmer. A press comes first.
+    slow = now - seen > 60 ? slow + 1 : Math.max(slow - 1, 0)
+    seen = now
+    if (slow > 4 && fine > .3) [fine, slow] = [fine * .6, 0]
     // Thirty a second is plenty for a sky.
-    if (now - before < 32) return
+    if (now - before < (slow > 4 ? 400 : 32)) return
     const { works, asks, rests } = mood()
     if (rests && now - before < 400) return
     const step = still.matches ? 1 : Math.min((now - before) / 700, 1)
     before = now
     work += ((works ? 1 : 0) - work) * step
     heat += ((asks ? 1 : 0) - heat) * step
-    const scale = Math.min(devicePixelRatio, 2), width = Math.round((box?.clientWidth ?? innerWidth) * scale), height = Math.round((box?.clientHeight ?? innerHeight) * scale)
+    const scale = Math.min(devicePixelRatio, 2) * fine, width = Math.round((box?.clientWidth ?? innerWidth) * scale), height = Math.round((box?.clientHeight ?? innerHeight) * scale)
     if (still.matches) { const same = [works, asks, width, height].join(); if (same === drawn) return; drawn = same }
     if (canvas.width !== width || canvas.height !== height) { [canvas.width, canvas.height] = [width, height]; gl.viewport(0, 0, width, height) }
     gl.uniform2f(place.size, width, height)

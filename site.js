@@ -9,7 +9,7 @@ const film = document.querySelector('video')
 if (still) { film.removeAttribute('autoplay'); film.pause() }
 
 // The chips type into the web app on the phone, and it does the rest.
-const phone = document.querySelector('iframe')
+const phone = document.querySelector('.phone iframe')
 for (const chip of document.querySelectorAll('.asks button')) chip.onclick = () => {
   const page = phone.contentDocument, field = page?.getElementById('words')
   if (!field) return
