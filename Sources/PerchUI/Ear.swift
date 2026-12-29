@@ -16,11 +16,13 @@ public final class Ear {
     @ObservationIgnored private var engine: AVAudioEngine?
     @ObservationIgnored private var request: SFSpeechAudioBufferRecognitionRequest?
     @ObservationIgnored private var task: SFSpeechRecognitionTask?
-    @ObservationIgnored private var isFinal = false, isEnding = false
+    @ObservationIgnored private var isFinal = false
+    @ObservationIgnored private var isEnding = false
     /// Goes up with every start and stop, so an answer that comes late finds nobody home.
     @ObservationIgnored private var round = 0
     /// Heard before the microphone changed, or before the recogniser gave up. A sentence is never cut in half.
-    @ObservationIgnored private var kept = "", again = 0
+    @ObservationIgnored private var kept = ""
+    @ObservationIgnored private var again = 0
     @ObservationIgnored private var watcher: NSObjectProtocol?
     /// Names it may well hear. They only lean its ear.
     @ObservationIgnored public var hints: [String] = []
