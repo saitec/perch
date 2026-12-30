@@ -1,0 +1,45 @@
+name: First open
+on:
+  push:
+    branches: [first-open]
+permissions:
+  contents: read
+jobs:
+  open:
+    strategy:
+      fail-fast: false
+      matrix: { how: [plain, blocked, downloads] }
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - name: Open the public download like a person
+        run: |
+          set +e
+          mkdir -p out; sw_vers; uname -m; csrutil status; spctl --status
+          log() { echo "== $(date +%T) $*"; }
+          curl -sSL -o Perch.dmg https://github.com/saitec/perch/releases/latest/download/Perch.dmg
+          mark="0083;$(printf %x "$(date +%s)");Safari;$(uuidgen)"
+          [ ${{ matrix.how }} = plain ] || xattr -w com.apple.quarantine "$mark" Perch.dmg
+          hdiutil attach Perch.dmg -nobrowse -quiet
+          app=/Applications/Perch.app; [ ${{ matrix.how }} = downloads ] && app=$HOME/Downloads/Perch.app
+          ditto /Volumes/Perch/Perch.app "$app"
+          [ ${{ matrix.how }} = plain ] || xattr -w com.apple.quarantine "$mark" "$app"
+          xattr -l "$app"; spctl -a -vv "$app"; lipo -archs "$app/Contents/MacOS/Perch"
+          look() { screencapture -x "out/$1.png"; ps -axo pid,stat,etime,%cpu,command | grep -i "[P]erch.app"; lsappinfo info -app studio.perch.mac | head -20
+            perl -e 'alarm 8; exec @ARGV' osascript -e 'tell application "Finder" to get name' >/dev/null
+            for p in $(pgrep -x Perch); do echo "-- answers? $p"; sudo sample $p 2 -file out/$1-$p.txt >/dev/null 2>&1; sed -n '/Call graph/,/Total number/p' out/$1-$p.txt | head -45; done; }
+          log first open; perl -e 'alarm 25; exec @ARGV' open "$app"; echo "open said $?"; sleep 8; look 1
+          if [ ${{ matrix.how }} != plain ]; then
+            log second try while the first is held; perl -e 'alarm 25; exec @ARGV' open "$app"; echo "open said $?"; sleep 4; look 2
+            log what Open Anyway does; xattr -w com.apple.quarantine "00c3;${mark#*;}" "$app"
+            perl -e 'alarm 40; exec @ARGV' open "$app"; echo "open said $?"; sleep 8; look 3
+            log after a kill; pkill -9 -x Perch; killall CoreServicesUIAgent; sleep 2
+            perl -e 'alarm 40; exec @ARGV' open "$app"; echo "open said $?"; sleep 8; look 4
+          else
+            log again; perl -e 'alarm 25; exec @ARGV' open "$app"; echo "open said $?"; sleep 25; look 2
+          fi
+          log what macOS wrote; ls ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports
+          sudo log show --last 4m --style compact --predicate '(process == "Perch") OR (eventMessage CONTAINS[c] "studio.perch") OR (process == "syspolicyd" AND eventMessage CONTAINS "Perch")' > out/log.txt; grep -iE "error|fail|hang|deny|timeout|terminat|respond" out/log.txt | cut -c1-260 | tail -40
+          cp ~/Library/Logs/DiagnosticReports/Perch* out/ 2>/dev/null; true
+      - uses: actions/upload-artifact@v4
+        with: { name: "first-${{ matrix.how }}", path: out }
