@@ -2,7 +2,8 @@
 
 | You see | Do this |
 |---|---|
-| "Perch can't be opened" | System Settings, Privacy & Security, scroll down, **Open Anyway** |
+| "Perch" Not Opened | Press **Done**, not Move to Bin. Then System Settings, Privacy & Security, scroll down, **Open Anyway** |
+| "You can't open the application because it is not responding" | macOS still holds the first, blocked try. Restart the Mac and open Perch again. Or in Terminal: `pkill -9 -x Perch; sleep 1; open /Applications/Perch.app` |
 | A round button won't get its tick | Switch Perch off and on again in that list in System Settings, then open Perch again |
 | Permissions are gone after you built it yourself | macOS ties them to the signature. Build with `SIGN_AS="your certificate"` |
 | **⌃⌥Space** does nothing | Another app has it. Or Accessibility is off for Perch |

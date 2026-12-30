@@ -50,7 +50,7 @@ You need a Mac with macOS 26. Bigger jobs also need [Claude Code](https://claude
 
 **1. The Mac**
 
-Open [`Perch.dmg`](https://github.com/saitec/perch/releases/latest/download/Perch.dmg) and drag it home. Blocked? System Settings, Privacy & Security, Open Anyway. Then tap the round buttons until each has a tick.
+Open [`Perch.dmg`](https://github.com/saitec/perch/releases/latest/download/Perch.dmg) and drag it home. Blocked? Press Done, then System Settings, Privacy & Security, Open Anyway. ["Not responding"?](docs/troubleshooting.md) Then tap the round buttons until each has a tick.
 
 ![The installer](docs/pictures/installer.png)
 

@@ -5,7 +5,7 @@ About five minutes, once.
 ## The Mac
 
 1. Open [`Perch.dmg`](https://github.com/saitec/perch/releases/latest/download/Perch.dmg) and drag Perch to Applications.
-2. Open it. Blocked? System Settings, Privacy & Security, scroll down, Open Anyway. Perch isn't notarized yet.
+2. Open it. Blocked? Press Done first, then System Settings, Privacy & Security, scroll down, Open Anyway. Perch isn't notarized yet. If it now says ["not responding"](troubleshooting.md), restart the Mac and open it again.
 3. Tap each round button until it has a tick.
 
 | It asks for | So that it can |
