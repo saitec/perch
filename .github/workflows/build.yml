@@ -30,6 +30,15 @@ jobs:
           hdiutil attach build/Perch.dmg -nobrowse
           ls -la /Volumes/Perch; codesign --verify --strict /Volumes/Perch/Perch.app; test "$(readlink /Volumes/Perch/Applications)" = /Applications
           open /Volumes/Perch; sleep 6; screencapture -x build/pictures/installer.png || true
+      - name: Open Perch for the first time, with nothing allowed yet
+        run: |
+          set -euo pipefail
+          ditto /Volumes/Perch/Perch.app /Applications/Perch.app
+          open /Applications/Perch.app
+          for _ in $(seq 20); do sleep 1; said=$(perl -e 'alarm 10; exec @ARGV' /Applications/Perch.app/Contents/Helpers/perch "7 x 6" 2>&1 || true); [[ "$said" == *42* ]] && break; done
+          screencapture -x build/pictures/first-open.png || true
+          pkill -x Perch || true
+          [[ "$said" == *42* ]] || { echo "Perch doesn't answer: $said"; exit 1; }
       - uses: actions/upload-artifact@v4
         with: { name: Perch-Mac, path: build/Perch.dmg, if-no-files-found: error }
       - uses: actions/upload-artifact@v4
